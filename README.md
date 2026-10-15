@@ -40,7 +40,7 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
    - ⚡ **Meta NLLB-200 1.3B (Fast Mode):** ~60 ms inference, ~1.5 GB VRAM. Ideal for competitive gaming, fast dialogues, and live streaming.
    - 📖 **Google MADLAD-400 3B (Literary Mode):** ~200 ms inference, ~3.5 GB VRAM. Rich contextual understanding, natural SOV grammar, ideal for story-heavy anime, Donghua (Xianxia), and cinema.
 5. **🎛️ Direct Hardware Audio Loopback:** Kernel-level digital audio capture via **Windows WASAPI Loopback** and **Linux Native PipeWire / PulseAudio** (< 4 ms capture latency).
-6. **👁️ 60 FPS Transparent Click-Through HUD:** Modern, frameless, hardware-accelerated subtitle overlay built with PySide6 / Qt6. Clicks pass straight into your game without losing focus or dropping frames!
+6. **👁️ 60 FPS Transparent Click-Through HUD:** Modern, frameless, hardware-accelerated subtitle overlay. Clicks pass straight through into your game without losing focus or dropping frames!
 7. **♿ Universal Accessibility (EAA 2025 & WCAG 2.2):** Full screen-reader support (`setAccessibleName`), keyboard focus rings (`:focus`), and multi-tone acoustic audio cues.
 
 ---
@@ -88,13 +88,15 @@ python src/main.py
 
 ---
 
-## ⌨️ Global Hotkeys (Win32 & Linux Global Shortcuts)
+## ⌨️ Global Hotkeys
 
 Control your subtitles directly from inside fullscreen games without alt-tabbing:
 
-- **`Ctrl + Alt + H`** : **Ghost Mode** — Instantly show or hide the subtitle overlay.
-- **`Ctrl + Alt + P`** : **Pause / Resume** — Freeze and resume audio capture and translation.
-- **`Ctrl + Alt + L`** : **Click-Through Lock** — Toggle click transparency so mouse clicks pass straight through into your game.
+| Shortcut | Action | Description |
+| :--- | :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>H</kbd> | **Ghost Mode** | Instantly show or hide the subtitle overlay |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> | **Pause / Resume** | Freeze and resume audio capture and translation |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> | **Click-Through Lock** | Toggle mouse click transparency into your game |
 
 ---
 
@@ -184,6 +186,10 @@ GroundEar adapts dynamically to your hardware tier:
 
 Easily add or swap models by simply dropping folders:
 
+<details>
+<summary><b>📂 Click to view Default Model Directory Layout (models/stt, models/mt, models/vad)</b></summary>
+<br/>
+
 ```text
 GroundEar/
 └── models/
@@ -201,6 +207,8 @@ GroundEar/
     └── vad/                          # ⚡ Voice Activity Filter
         └── silero_vad.onnx
 ```
+
+</details>
 
 - **Zero-Code Model Swapping:** Download any CTranslate2 or ONNX model into `models/mt/` or `models/stt/`; the UI detects and lists it automatically.
 - **Ollama Integration:** If Ollama is running on your system, local models (`qwen2.5`, `llama3.2`, etc.) populate the Control Panel automatically.

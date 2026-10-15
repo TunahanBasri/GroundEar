@@ -39,7 +39,7 @@ Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu paha
    - ⚡ **Meta NLLB-200 1.3B (Hızlı Mod):** ~60 ms çıkarım, ~1.5 GB VRAM. Rekabetçi oyunlar, canlı yayınlar ve hızlı diyaloglar için idealdir.
    - 📖 **Google MADLAD-400 3B (Edebi Mod):** ~200 ms çıkarım, ~3.5 GB VRAM. Zengin bağlamsal kavrayış, doğal Türkçe dilbilgisi; hikaye odaklı oyunlar, Donghua (Xianxia) ve sinema için mükemmeldir.
 5. **🎛️ Doğrudan Donanım Ses Loopback:** Çekirdek düzeyinde **Windows WASAPI Loopback** ve **Linux Native PipeWire / PulseAudio** (< 4 ms yakalama gecikmesi).
-6. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** PySide6 / Qt6 ile geliştirilmiş donanım hızlandırmalı modern arayüz. Tıklamalar arkadaki oyuna kesintisiz geçer.
+6. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** Donanım hızlandırmalı, çerçevesiz modern arayüz. Tıklamalar arkadaki oyuna ve masaüstüne kesintisiz geçer; odağı asla kaybettirmez.
 
 ---
 
@@ -86,12 +86,15 @@ python src/main.py
 
 ---
 
-## ⌨️ Global Kısayol Tuşları (Win32 & Linux Global Kısayolları)
+## ⌨️ Global Kısayol Tuşları (Win32 & Linux)
 
 Tam ekran oyun oynarken veya video izlerken masaüstüne dönmeden altyazıyı klavyenizden anında yönetin:
-- **`Ctrl + Alt + H`** : Altyazı HUD'ını Anında Gizle / Göster (Ghost Mode)
-- **`Ctrl + Alt + P`** : Dinleme ve Çeviri Akışını Duraklat / Devam Ettir (Pause / Resume)
-- **`Ctrl + Alt + L`** : **Click-Through (Tıklama Geçirgenliği) Kilidi** — Fare tıklamaları altyazı penceresini görmezden gelip doğrudan arkadaki oyuna geçer.
+
+| Kısayol | Eylem | Açıklama |
+| :--- | :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>H</kbd> | **Hayalet Modu (Ghost)** | Altyazı HUD penceresini anında gizle veya göster |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> | **Duraklat / Sürdür** | Dinleme ve çeviri akışını dondur veya devam ettir |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>L</kbd> | **Tıklama Kilidi (Click-Through)** | Fare tıklamalarının doğrudan arkadaki oyuna geçmesini sağla |
 
 ---
 
@@ -177,6 +180,12 @@ Test Ortamı: **Intel Core i7-12700H (14 Çekirdek) + NVIDIA RTX 3050 Ti Laptop 
 
 ## 📁 Tak-Çalıştır Model Mimarisi (3 Ayrı Klasör)
 
+Model eklemek veya değiştirmek için klasörleri ilgili konuma sürükleyip bırakmanız yeterlidir:
+
+<details>
+<summary><b>📂 Varsayılan Model Klasör Hiyerarşisini Görüntülemek İçin Tıklayın (models/stt, models/mt, models/vad)</b></summary>
+<br/>
+
 ```text
 GroundEar/
 └── models/
@@ -194,6 +203,11 @@ GroundEar/
     └── vad/                          # ⚡ Ses Aktivite Filtresi
         └── silero_vad.onnx
 ```
+
+</details>
+
+- **Sıfır Kodla Model Değişimi:** İndirdiğiniz CTranslate2 veya ONNX modelini `models/mt/` veya `models/stt/` altına atın; arayüz otomatik olarak algılar ve listeler.
+- **Ollama Entegrasyonu:** Sisteminizde Ollama çalışıyorsa yerel modeller (`qwen2.5`, `llama3.2` vb.) Kontrol Masasında otomatik listelenir.
 
 ---
 
