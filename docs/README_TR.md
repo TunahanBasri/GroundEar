@@ -32,14 +32,10 @@ Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu paha
 
 **GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde GroundEar yalnızca kısıtlı donanımlara hapsolmaz; **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** (Qwen 2.5 7B/14B, OpenAI Whisper Large-v3, Meta NLLB 3.3B gibi amiral gemisi modellere) kadar tam kapasite ölçeklenen endüstriyel bir standarttır:
 
-1. **🎮 Evrensel Oyun Çevirisi (%100 Anti-Cheat Güvenli):** Sesi doğrudan ses kartınızın dijital mikserinden yakalar. Steam oyunları, çevrilmemiş JRPG'ler, görsel romanlar, emülatörler veya AAA oyunlarla DLL enjeksiyonu veya bellek modifikasyonu yapmadan çalışır!
-2. **🛡️ %100 Çevrimdışı ve Gizli:** Bilgisayarınızdan tek bir bayt ses dışarı çıkmaz. İnternet gerektirmez, API anahtarı istemez, telemetri barındırmaz.
-3. **⚡ Asimetrik Donanım Dağılımı:** Konuşma Tanıma (STT) CPU çekirdeklerinde **0 MB VRAM** etkisiyle çalışır; tüm GPU VRAM havuzu yüksek kapasiteli Nöral Çeviriye (MT) ve oyununuzun grafiklerine ayrılır!
-4. **🧠 Çift Motorlu Çeviri:**
-   - ⚡ **Meta NLLB-200 1.3B (Hızlı Mod):** ~60 ms çıkarım, ~1.5 GB VRAM. Rekabetçi oyunlar, canlı yayınlar ve hızlı diyaloglar için idealdir.
-   - 📖 **Google MADLAD-400 3B (Edebi Mod):** ~200 ms çıkarım, ~3.5 GB VRAM. Zengin bağlamsal kavrayış, doğal Türkçe dilbilgisi; hikaye odaklı oyunlar, Donghua (Xianxia) ve sinema için mükemmeldir.
-5. **🎛️ Doğrudan Donanım Ses Loopback:** Çekirdek düzeyinde **Windows WASAPI Loopback** ve **Linux Native PipeWire / PulseAudio** (< 4 ms yakalama gecikmesi).
-6. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** Donanım hızlandırmalı, çerçevesiz modern arayüz. Tıklamalar arkadaki oyuna ve masaüstüne kesintisiz geçer; odağı asla kaybettirmez.
+1. **🛡️ %100 Çevrimdışı & Anti-Cheat Korumalı:** Sıfır bulut çağrısı, sıfır telemetri ve sıfır oyun içi kod enjeksiyonu (DLL-free). Sesi doğrudan donanım ses mikserinizden (Windows WASAPI Loopback & Linux PipeWire, < 4 ms gecikme) yakalar.
+2. **⚡ Asimetrik Sıfır VRAM Mimarisi:** Konuşma Tanıma (STT) motoru tamamen CPU çekirdeklerinde **0 MB VRAM** etkisiyle çalışır; tüm ekran kartı kapasitesi oyununuza ve nöral çeviriye kalır.
+3. **🧠 Çift Motorlu Nöral Çeviri:** Hızlı rekabetçi diyaloglar için **Hızlı Mod** (NLLB-200 1.3B, ~60 ms) ile hikaye odaklı edebi yapımlar için **Edebi Mod** (MADLAD-400 3B, ~200 ms) arasında anlık geçiş.
+4. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** Donanım hızlandırmalı, çerçevesiz PySide6 altyazı arayüzü ve erişilebilirlik desteği (EAA 2025/WCAG 2.2). Tıklamalar odağı kaybetmeden arkadaki oyuna kesintisiz geçer.
 
 ---
 
@@ -217,16 +213,9 @@ GroundEar/
 
 ---
 
-## 🤝 Topluluk Çağrısı & Yeni Dil Modelleri Ekosistemi
+## 🤝 Topluluk Çağrısı & Model Ekosistemi
 
-> 💡 **Testlerde Neden Çince & İngilizce Ağırlıklı Çalışıldı?**  
-> Açık kaynak dünyasındaki en gelişmiş ve yüksek optimize uç (edge) yapay zeka modelleri (Alibaba SenseVoice, Paraformer, Qwen, Whisper, Meta NLLB) veri seti derinliği olarak **ağırlıklı olarak Çince ve İngilizce** üzerinde eğitilmiştir. Çince; tonlamalı yapısı, hızlı hece akışı ve fonetik yoğunluğu sebebiyle modellerin gecikmesini ve gürültü direncini en zorlu şartlarda test etmek için ideal bir referans dili olarak seçilmiştir.
-
-### Projeyi Büyütelim: Siz de Model Önerin!
-GroundEar'ı faydalı buluyorsanız ve desteklerseniz, çok daha fazla dil çifti için (Japonca, Korece, Almanca, İspanyolca, Fransızca, Rusça, Arapça vb.) yeni modelleri test edip sisteme dahil edeceğiz:
-- **Tavsiye Edebileceğiniz Model Var mı?** Belirli bir dil çifti için (Örn: Japonca ➔ Türkçe, Korece ➔ İngilizce, Almanca ➔ Türkçe) hızlı çalışan kuantize (CTranslate2, ONNX, GGUF) bir model denediyseniz veya biliyorsanız, lütfen **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)** üzerinden bizimle paylaşın!
-- Topluluktan gelen talepler ve geri bildirimler doğrultusunda her dil için en iyi, en hafif modelleri boru hattına entegre edeceğiz.
-- ⭐ Projeyi yıldızlayarak (**Star**) açık kaynak geliştiricilere ulaşmamıza destek olabilirsiniz!
+GroundEar her dil ailesine ölçeklenecek şekilde tasarlanmıştır. Diliniz için hızlı çalışan kuantize bir model (CTranslate2, ONNX, GGUF) test ettiyseniz **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)** üzerinden önerilerinizi paylaşın — detaylı mimari ve test metodolojisi için [docs/architecture/system_architecture.md](architecture/system_architecture.md) ve [docs/benchmarks/benchmark_report.md](benchmarks/benchmark_report.md) sayfalarını inceleyebilirsiniz.
 
 ---
 

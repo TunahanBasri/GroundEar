@@ -33,15 +33,10 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 
 **GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. Engineered with a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar is not confined to entry-level hardware — it is a production-grade standard that scales seamlessly from **4 GB VRAM entry laptops** all the way to **8 GB / 16 GB / 24 GB+ workstation GPUs** (running flagship models like Qwen 2.5 7B/14B, OpenAI Whisper Large-v3, and Meta NLLB 3.3B):
 
-1. **🎮 Universal Game Translation (100% Anti-Cheat Safe):** Captures digital sound straight from your hardware audio mixer. Works with any Steam game, untranslated JRPG, visual novel, emulator, or AAA title without injecting DLLs or modifying game memory!
-2. **🛡️ 100% Offline & Private:** Not a single audio byte leaves your machine. No internet required, no API keys, zero external telemetry.
-3. **⚡ Asymmetric Hardware Partitioning:** STT (Speech-to-Text) runs on CPU cores with **0 MB VRAM impact**, reserving the entire GPU VRAM pool for high-capacity Neural Machine Translation (NMT) and your game graphics!
-4. **🧠 Dual Translation Engine:**
-   - ⚡ **Meta NLLB-200 1.3B (Fast Mode):** ~60 ms inference, ~1.5 GB VRAM. Ideal for competitive gaming, fast dialogues, and live streaming.
-   - 📖 **Google MADLAD-400 3B (Literary Mode):** ~200 ms inference, ~3.5 GB VRAM. Rich contextual understanding, natural SOV grammar, ideal for story-heavy anime, Donghua (Xianxia), and cinema.
-5. **🎛️ Direct Hardware Audio Loopback:** Kernel-level digital audio capture via **Windows WASAPI Loopback** and **Linux Native PipeWire / PulseAudio** (< 4 ms capture latency).
-6. **👁️ 60 FPS Transparent Click-Through HUD:** Modern, frameless, hardware-accelerated subtitle overlay. Clicks pass straight through into your game without losing focus or dropping frames!
-7. **♿ Universal Accessibility (EAA 2025 & WCAG 2.2):** Full screen-reader support (`setAccessibleName`), keyboard focus rings (`:focus`), and multi-tone acoustic audio cues.
+1. **🛡️ 100% Offline & Anti-Cheat Safe:** Zero cloud calls, zero telemetry, and zero game process injection (DLL-free). Captures digital audio directly from your hardware mixer via Windows WASAPI Loopback and Linux PipeWire (< 4 ms latency).
+2. **⚡ Asymmetric Zero-VRAM Architecture:** Speech recognition (STT) runs entirely on CPU cores with **0 MB VRAM impact**, reserving your full GPU capacity for gameplay and neural translation.
+3. **🧠 Dual Neural Translation:** Instant on-the-fly switching between **Fast Mode** (NLLB-200 1.3B, ~60 ms) for high-speed dialogue and **Literary Mode** (MADLAD-400 3B, ~200 ms) for story-rich JRPGs and novels.
+4. **👁️ 60 FPS Click-Through Glass HUD:** Hardware-accelerated, frameless PySide6 overlay with full accessibility (EAA 2025/WCAG 2.2). Clicks pass seamlessly straight into your game without losing focus or sacrificing FPS.
 
 ---
 
@@ -231,16 +226,9 @@ Check out our rigorous stress testing under dense instrumental music, vocal isol
 
 ---
 
-## 🤝 Community Call & Multi-Language Model Expansion
+## 🤝 Community Call & Model Expansion
 
-> 💡 **Why Chinese / English Focus in Initial Testing?**  
-> Modern open-weights speech and language models (Alibaba SenseVoice, Paraformer, Qwen, Whisper, Meta NLLB) possess their deepest training corpora and highest optimizations in **Chinese and English**. Chinese was selected as our primary stress-test language due to its tonal acoustic properties, rapid syllable pacing, and dense phonetics, serving as an ideal benchmark for low-latency edge inference.
-
-### Help Us Expand to More Languages!
-If you find GroundEar helpful, we want to continuously expand support for more language pairs (Japanese, Korean, German, Spanish, French, Russian, Arabic, and beyond):
-- **Have model recommendations?** If you have tested fast quantized models (CTranslate2, ONNX, GGUF) for specific language pairs (e.g., Japanese ➔ English, Korean ➔ Turkish, German ➔ English), please share them in **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)**!
-- If the community shows strong interest, we will benchmark and integrate new specialized models for every language family!
-- ⭐ **Star the repo** to show your support and help the project reach more open-source contributors!
+GroundEar is designed to scale across every language family. Have benchmarked CTranslate2/ONNX models for Japanese, Korean, German, or Spanish? Share your recommendations in **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)** — see [docs/architecture/system_architecture.md](docs/architecture/system_architecture.md) and [docs/benchmarks/benchmark_report.md](docs/benchmarks/benchmark_report.md) for architectural details and contribution guidelines.
 
 ---
 
