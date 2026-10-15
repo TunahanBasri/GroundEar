@@ -215,7 +215,7 @@ GroundEar/
 
 ## 🤝 Topluluk Çağrısı & Model Ekosistemi
 
-GroundEar her dil ailesine ölçeklenecek şekilde tasarlanmıştır. Diliniz için hızlı çalışan kuantize bir model (CTranslate2, ONNX, GGUF) test ettiyseniz **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)** üzerinden önerilerinizi paylaşın — detaylı mimari ve test metodolojisi için [docs/architecture/system_architecture.md](architecture/system_architecture.md) ve [docs/benchmarks/benchmark_report.md](benchmarks/benchmark_report.md) sayfalarını inceleyebilirsiniz.
+GroundEar her dil ailesine ölçeklenecek şekilde tasarlanmıştır. Diliniz için hızlı çalışan kuantize bir model (CTranslate2, ONNX, GGUF) test ettiyseniz **[Topluluk Modelleri Başlığı #1](https://github.com/TunahanBasri/GroundEar/issues/1)** üzerinden önerilerinizi paylaşın — detaylı mimari ve test metodolojisi için [docs/architecture/system_architecture.md](architecture/system_architecture.md) ve [docs/benchmarks/benchmark_report.md](benchmarks/benchmark_report.md) sayfalarını inceleyebilirsiniz.
 
 ---
 

@@ -228,7 +228,7 @@ Check out our rigorous stress testing under dense instrumental music, vocal isol
 
 ## 🤝 Community Call & Model Expansion
 
-GroundEar is designed to scale across every language family. Have benchmarked CTranslate2/ONNX models for Japanese, Korean, German, or Spanish? Share your recommendations in **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)** — see [docs/architecture/system_architecture.md](docs/architecture/system_architecture.md) and [docs/benchmarks/benchmark_report.md](docs/benchmarks/benchmark_report.md) for architectural details and contribution guidelines.
+GroundEar is designed to scale across every language family. Have benchmarked CTranslate2/ONNX models for Japanese, Korean, German, or Spanish? Share your recommendations in **[Community Tracker #1](https://github.com/TunahanBasri/GroundEar/issues/1)** — see [docs/architecture/system_architecture.md](docs/architecture/system_architecture.md) and [docs/benchmarks/benchmark_report.md](docs/benchmarks/benchmark_report.md) for architectural details and contribution guidelines.
 
 ---
 
