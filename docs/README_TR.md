@@ -3,7 +3,7 @@
   <br/><br/>
   <p><strong>"Yerin kulağı var. Artık ekranınızın da var."</strong></p>
   <p><em>Endüstri Standardında, Gerçek Zamanlı ve Yerel (Edge-Native) Canlı Altyazı & Oyun Çevirmeni</em></p>
-  <p><em>🎮 Evrensel Oyun & Medya Altyazısı · %100 Çevrimdışı · Sıfır Bulut · Anti-Cheat Korumalı · 4GB VRAM Uç Donanım Optimize</em></p>
+  <p><em>🎮 Evrensel Oyun & Medya Altyazısı · %100 Çevrimdışı · Sıfır Bulut · Anti-Cheat Korumalı · Tak-Çıkar Modüler Motor · 4GB Laptoplardan 24GB+ GPU'lara Kadar Tam Ölçeklenebilir</em></p>
 
   <p>
     <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Sürüm-v1.0.0-brightgreen.svg" alt="Son Sürüm v1.0.0" /></a>
@@ -30,7 +30,7 @@
 
 Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu pahalı bulut API'lerine (OpenAI Whisper API, DeepL, Google Cloud) bağımlıdır. Bu araçlar 2 ila 5 saniyelik tahammül edilemez gecikmelere yol açar, özel oyun veya toplantı seslerinizi dış sunuculara sızdırır ve her kelimede fatura üretir. Ekran okuma (OCR) tabanlı araçlar ise GPU kare hızınızı (FPS) düşürür ve hızlı akan metinleri kaçırır.
 
-**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır — üstelik **4 GB VRAM bütçesine sahip bir RTX 3050 Ti Laptop GPU'da bile**:
+**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde GroundEar yalnızca kısıtlı donanımlara hapsolmaz; **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** (Qwen 2.5 7B/14B, OpenAI Whisper Large-v3, Meta NLLB 3.3B gibi amiral gemisi modellere) kadar tam kapasite ölçeklenen endüstriyel bir standarttır:
 
 1. **🎮 Evrensel Oyun Çevirisi (%100 Anti-Cheat Güvenli):** Sesi doğrudan ses kartınızın dijital mikserinden yakalar. Steam oyunları, çevrilmemiş JRPG'ler, görsel romanlar, emülatörler veya AAA oyunlarla DLL enjeksiyonu veya bellek modifikasyonu yapmadan çalışır!
 2. **🛡️ %100 Çevrimdışı ve Gizli:** Bilgisayarınızdan tek bir bayt ses dışarı çıkmaz. İnternet gerektirmez, API anahtarı istemez, telemetri barındırmaz.
@@ -40,6 +40,33 @@ Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu paha
    - 📖 **Google MADLAD-400 3B (Edebi Mod):** ~200 ms çıkarım, ~3.5 GB VRAM. Zengin bağlamsal kavrayış, doğal Türkçe dilbilgisi; hikaye odaklı oyunlar, Donghua (Xianxia) ve sinema için mükemmeldir.
 5. **🎛️ Doğrudan Donanım Ses Loopback:** Çekirdek düzeyinde **Windows WASAPI Loopback** ve **Linux Native PipeWire / PulseAudio** (< 4 ms yakalama gecikmesi).
 6. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** PySide6 / Qt6 ile geliştirilmiş donanım hızlandırmalı modern arayüz. Tıklamalar arkadaki oyuna kesintisiz geçer.
+
+---
+
+## 🚀 Hızlı Başlangıç
+
+### Yöntem 1: Taşınabilir Hazır Paket (Kurulumsuz)
+1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin.
+2. Arşivi istediğiniz bir klasöre çıkartın.
+3. `GroundEar.bat` veya `GroundEar.exe` dosyasına çift tıklayın!
+
+### Yöntem 2: Kaynak Koddan Çalıştırma
+
+```bash
+# Depoyu klonlayın
+git clone https://github.com/TunahanBasri/GroundEar.git
+cd GroundEar
+
+# Sanal ortamı oluşturun ve etkinleştirin
+python -m venv .venv
+.venv\Scripts\activate   # Linux: source .venv/bin/activate
+
+# Bağımlılıkları kurun ve başlatın
+pip install -r requirements.txt
+python src/main.py
+```
+
+> 🐧 **Linux Kullanıcıları:** PipeWire, ALSA ve Wayland ayarları için özel [docs/linux.md](linux.md) rehberimizi inceleyin.
 
 ---
 
@@ -114,6 +141,10 @@ flowchart TD
 
 ## 📊 Donanım Bütçesi & Performans Matrisi
 
+<details>
+<summary><b>📊 Detaylı 4GB Donanım Bütçesi ve Gecikme Dağılımını Görüntülemek İçin Tıklayın</b></summary>
+<br/>
+
 Test Ortamı: **Intel Core i7-12700H (14 Çekirdek) + NVIDIA RTX 3050 Ti Laptop (4GB VRAM Sınırı)**
 
 | Bileşen | Motor / Model | Çalıştığı Donanım | VRAM Kullanımı | Saf Çıkarım Gecikmesi (Post-VAD) | Başarı / Kalite |
@@ -128,6 +159,8 @@ Test Ortamı: **Intel Core i7-12700H (14 Çekirdek) + NVIDIA RTX 3050 Ti Laptop 
 | **TOPLAM (Edebi)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hibrit** | **~3.5 GB** | **~315 ms** | **Edebi Derinlik (2D / VN / Medya)** |
 
 > ⚠️ **4 GB VRAM Tahsis Notu:** 4 GB VRAM'e sahip kartlarda Windows DWM ve masaüstü kompozitörü 400–600 MB VRAM tüketir. **Hızlı Mod (NLLB 1.3B - ~1.5 GB VRAM)**, 3D AAA oyunların 60 FPS akıcılığını koruması için ~2.0 GB VRAM'i boş bırakır. **Edebi Mod (MADLAD 3B - ~3.5 GB VRAM)** ise tüm VRAM havuzunu kullanır; 2D oyunlar, Görsel Romanlar (Visual Novel), emülatörler ve video yayınları için uygundur.
+
+</details>
 
 ---
 
@@ -164,31 +197,6 @@ GroundEar/
 
 ---
 
-## 🚀 Hızlı Başlangıç
-
-### Yöntem 1: Taşınabilir Hazır Paket (Kurulumsuz)
-1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin.
-2. Arşivi istediğiniz bir klasöre çıkartın.
-3. `GroundEar.bat` veya `GroundEar.exe` dosyasına çift tıklayın!
-
-### Yöntem 2: Kaynak Koddan Çalıştırma
-
-```bash
-# Depoyu klonlayın
-git clone https://github.com/TunahanBasri/GroundEar.git
-cd GroundEar
-
-# Sanal ortamı oluşturun ve etkinleştirin
-python -m venv .venv
-.venv\Scripts\activate   # Linux: source .venv/bin/activate
-
-# Bağımlılıkları kurun ve başlatın
-pip install -r requirements.txt
-python src/main.py
-```
-
----
-
 ## 💾 %100 Güvenli & RAM-Only Altyazı Geçmişi (SRT / TXT Export)
 - **Gizlilik İlkesi:** Canlı çeviriler diske otomatik günlük olarak yazılmaz; yalnızca geçici RAM belleğinde tutulur. Program kapandığında bellek sıfırlanır.
 - Altyazı çubuğundaki `💾 Kaydet` butonu ile zaman damgalı `.srt` veya düz `.txt` dosyası üretilebilir.
@@ -205,6 +213,14 @@ GroundEar'ı faydalı buluyorsanız ve desteklerseniz, çok daha fazla dil çift
 - **Tavsiye Edebileceğiniz Model Var mı?** Belirli bir dil çifti için (Örn: Japonca ➔ Türkçe, Korece ➔ İngilizce, Almanca ➔ Türkçe) hızlı çalışan kuantize (CTranslate2, ONNX, GGUF) bir model denediyseniz veya biliyorsanız, lütfen **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)** üzerinden bizimle paylaşın!
 - Topluluktan gelen talepler ve geri bildirimler doğrultusunda her dil için en iyi, en hafif modelleri boru hattına entegre edeceğiz.
 - ⭐ Projeyi yıldızlayarak (**Star**) açık kaynak geliştiricilere ulaşmamıza destek olabilirsiniz!
+
+---
+
+## 🔒 Gizlilik Garantisi
+
+- **Sıfır Ağ Trafiği:** Canlı çalışma sırasında hiçbir internet bağlantısı gerektirmez.
+- **Sıfır Ses Kaydı:** Yakalanan ses tamponları yalnızca uçucu RAM belleğinde geçici olarak tutulur.
+- **Denetlenebilir Kaynak Kodu Açık (Source-Available) Mimari:** Tamamen şeffaf, incelenebilir ve çoğaltılabilir kod tabanı.
 
 ---
 

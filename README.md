@@ -2,8 +2,7 @@
   <img src="assets/banner.png" alt="GroundEar Banner" width="100%" />
   <br/><br/>
   <p><strong>"The ground has ears. Now your screen does too."</strong></p>
-  <p><em>Commercial-Grade, Real-Time Edge-Native Live Subtitle & Game Translator</em></p>
-  <p><em>🎮 Universal Game & Media Subtitler · 100% Offline · Zero-Cloud · Anti-Cheat Safe · 4GB VRAM Edge Optimized</em></p>
+  <p><em>🎮 Universal Game & Media Subtitler · 100% Offline · Zero-Cloud · Anti-Cheat Safe · Modular Plug-and-Play Engine · Scales from 4GB Laptops to 24GB+ GPUs</em></p>
 
   <p>
     <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Release-v1.0.0-brightgreen.svg" alt="Latest Release v1.0.0" /></a>
@@ -32,7 +31,7 @@
 
 Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential meeting or gaming audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools (ScreenOCR, GameOCR) lag behind, murder GPU frames, and fail on fast text.
 
-**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer** — even on entry-level hardware like an RTX 3050 Ti Laptop with a strict **4 GB VRAM budget**:
+**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. Engineered with a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar is not confined to entry-level hardware — it is a production-grade standard that scales seamlessly from **4 GB VRAM entry laptops** all the way to **8 GB / 16 GB / 24 GB+ workstation GPUs** (running flagship models like Qwen 2.5 7B/14B, OpenAI Whisper Large-v3, and Meta NLLB 3.3B):
 
 1. **🎮 Universal Game Translation (100% Anti-Cheat Safe):** Captures digital sound straight from your hardware audio mixer. Works with any Steam game, untranslated JRPG, visual novel, emulator, or AAA title without injecting DLLs or modifying game memory!
 2. **🛡️ 100% Offline & Private:** Not a single audio byte leaves your machine. No internet required, no API keys, zero external telemetry.
@@ -43,6 +42,33 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 5. **🎛️ Direct Hardware Audio Loopback:** Kernel-level digital audio capture via **Windows WASAPI Loopback** and **Linux Native PipeWire / PulseAudio** (< 4 ms capture latency).
 6. **👁️ 60 FPS Transparent Click-Through HUD:** Modern, frameless, hardware-accelerated subtitle overlay built with PySide6 / Qt6. Clicks pass straight into your game without losing focus or dropping frames!
 7. **♿ Universal Accessibility (EAA 2025 & WCAG 2.2):** Full screen-reader support (`setAccessibleName`), keyboard focus rings (`:focus`), and multi-tone acoustic audio cues.
+
+---
+
+## 🚀 Quickstart
+
+### Option 1: Portable Standalone Bundle (Recommended for Windows)
+1. Download **`GroundEar-v1.0.0-Windows.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases).
+2. Extract the archive anywhere.
+3. Double-click **`GroundEar.bat`** or **`GroundEar.exe`** to launch! It boots inside its isolated runtime automatically.
+
+### Option 2: Running from Source (Developers)
+
+```bash
+# Clone the repository
+git clone https://github.com/TunahanBasri/GroundEar.git
+cd GroundEar
+
+# Create and activate virtual environment
+python -m venv .venv
+.venv\Scripts\activate   # Linux: source .venv/bin/activate
+
+# Install dependencies and run
+pip install -r requirements.txt
+python src/main.py
+```
+
+> 🐧 **Linux Users:** See our dedicated [docs/linux.md](docs/linux.md) for PipeWire, ALSA, and Wayland configurations.
 
 ---
 
@@ -118,6 +144,10 @@ flowchart TD
 
 ## 📊 Hardware Budget & Performance Matrix
 
+<details>
+<summary><b>📊 Click to view Detailed 4GB Edge Hardware Budget & Latency Breakdown</b></summary>
+<br/>
+
 Validated Test Environment: **Intel Core i7-12700H (14 Cores) + NVIDIA RTX 3050 Ti Laptop (Strict 4 GB VRAM Cap)**
 
 | Component | Engine / Model | Hardware Target | VRAM Usage | Pure Inference Latency (Post-VAD) | Performance / Quality |
@@ -132,6 +162,8 @@ Validated Test Environment: **Intel Core i7-12700H (14 Cores) + NVIDIA RTX 3050 
 | **TOTAL (Literary)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hybrid** | **~3.5 GB** | **~315 ms** | **Literary Depth (2D / VN / Media)** |
 
 > ⚠️ **4 GB VRAM Allocation Note:** On 4 GB VRAM GPUs, Windows DWM and desktop compositing consume ~400–600 MB. **Fast Mode (NLLB 1.3B - ~1.5 GB VRAM)** leaves ~2.0 GB VRAM strictly available for 3D AAA games to maintain a solid 60 FPS without frame drops. **Literary Mode (MADLAD 3B - ~3.5 GB VRAM)** utilizes the full VRAM pool and is optimized for 2D games, Visual Novels, emulators, and video streams.
+
+</details>
 
 ---
 
@@ -175,33 +207,6 @@ GroundEar/
 
 ---
 
-## 🚀 Quickstart
-
-### Option 1: Portable Standalone Bundle (Recommended for Windows)
-1. Download **`GroundEar-v1.0.0-Windows.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases).
-2. Extract the archive anywhere.
-3. Double-click **`GroundEar.bat`** or **`GroundEar.exe`** to launch! It boots inside its isolated runtime automatically.
-
-### Option 2: Running from Source (Developers)
-
-```bash
-# Clone the repository
-git clone https://github.com/TunahanBasri/GroundEar.git
-cd GroundEar
-
-# Create and activate virtual environment
-python -m venv .venv
-.venv\Scripts\activate   # Linux: source .venv/bin/activate
-
-# Install dependencies and run
-pip install -r requirements.txt
-python src/main.py
-```
-
-> 🐧 **Linux Users:** See our dedicated [docs/linux.md](docs/linux.md) for PipeWire, ALSA, and Wayland configurations.
-
----
-
 ## 💾 Privacy-First Subtitle History (RAM-Only SRT / TXT Export)
 
 - **Zero Disk Writes:** Subtitles are **never** logged to persistent disk automatically. Translation state resides solely in volatile RAM and is completely erased on exit.
@@ -235,7 +240,7 @@ If you find GroundEar helpful, we want to continuously expand support for more l
 
 - **Zero Network Activity:** Requires no internet connection during live execution.
 - **Zero Audio Storage:** Captured audio buffers exist temporarily in volatile memory only.
-- **Auditable Open Source:** Fully transparent, open, and reproducible codebase.
+- **Auditable Source-Available Codebase:** Fully transparent, open, and reproducible codebase.
 
 ---
 
