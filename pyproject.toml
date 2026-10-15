@@ -1,0 +1,155 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "groundear"
+version = "1.0.0"
+description = "Real-Time Edge-Native Live Subtitle & Game Translator. The ground has ears. Now your screen does too."
+readme = "README.md"
+license = { text = "PolyForm-Noncommercial-1.0.0" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Tunahan Basri & GroundEar Contributors" }
+]
+keywords = ["subtitle", "translation", "whisper", "nllb", "offline", "local-ai", "real-time"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: End Users/Desktop",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "License :: Other/Proprietary License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+
+# Çekirdek bağımlılıklar — Platform/donanım bağımsız, minimal
+dependencies = [
+    "numpy>=1.24",
+    "pyyaml>=6.0",
+    "huggingface_hub>=0.20",
+]
+
+[project.optional-dependencies]
+# ── Platform Sürücüleri ───────────────────────────────────────────────────────
+windows = [
+    "sounddevice>=0.4.6",      # WASAPI Loopback
+    "pywin32>=306",            # Windows API
+]
+linux = [
+    "sounddevice>=0.4.6",      # PipeWire / PulseAudio (portaudio)
+]
+macos = [
+    "sounddevice>=0.4.6",      # CoreAudio
+]
+
+# ── Donanım Profilleri ────────────────────────────────────────────────────────
+gpu = [
+    # CUDA GPU profili — torch ayrıca kurulmalı (CUDA versiyonuna göre)
+    # pip install torch --index-url https://download.pytorch.org/whl/cu121
+    "faster-whisper>=1.0.0",   # CTranslate2 tabanlı Whisper (INT8 CUDA)
+    "ctranslate2>=4.0",        # NLLB-200 çıkarımı
+    "transformers>=4.40",      # Tokenizer
+    "sentencepiece>=0.1.99",   # NLLB tokenizer
+]
+cpu = [
+    "faster-whisper>=1.0.0",   # CPU INT8 modu (AVX2/AVX-512)
+    "ctranslate2>=4.0",
+    "transformers>=4.40",
+    "sentencepiece>=0.1.99",
+    "onnxruntime>=1.18",       # FunASR / SenseVoice ONNX
+    "funasr>=1.1",             # SenseVoice + Paraformer
+]
+vad = [
+    "silero-vad>=5.0",         # Ses Aktivite Tespiti (ONNX)
+    "onnxruntime>=1.18",
+]
+
+# ── Arayüz ───────────────────────────────────────────────────────────────────
+gui = [
+    "PySide6>=6.6",             # 60 FPS şeffaf overlay
+]
+# cli modu: Sıfır ek bağımlılık — zaten çalışır
+
+# ── Opsiyonel LLM Çeviri ─────────────────────────────────────────────────────
+ollama = [
+    "httpx>=0.27",             # Ollama local API istemcisi
+]
+
+# ── CPU Performans Artırıcılar ────────────────────────────────────────────────
+mkl = [
+    "intel-extension-for-pytorch",  # Intel MKL AVX-512 optimizasyonu
+]
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Hazır Kurulum Profilleri (Distro Mantığı)
+# Kullanıcı sadece bunlardan birini seçer:
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# pip install groundear[full-windows]
+full-windows = [
+    "groundear[windows,gpu,vad,gui]",
+]
+
+# pip install groundear[full-linux]
+full-linux = [
+    "groundear[linux,gpu,vad,gui]",
+]
+
+# pip install groundear[minimal-linux]  ← Sunucu / eski donanım / Raspberry Pi
+minimal-linux = [
+    "groundear[linux,cpu,vad]",
+    # cli mod — PySide6 / GUI yok
+]
+
+# pip install groundear[minimal-windows]
+minimal-windows = [
+    "groundear[windows,cpu,vad]",
+]
+
+# pip install groundear[dev]  ← Katkıda bulunan geliştiriciler için
+dev = [
+    "pytest>=8.0",
+    "pytest-cov",
+    "ruff",
+    "mypy",
+    "pre-commit",
+]
+
+[project.urls]
+Homepage = "https://github.com/TunahanBasri/GroundEar"
+Repository = "https://github.com/TunahanBasri/GroundEar"
+Issues = "https://github.com/TunahanBasri/GroundEar/issues"
+Documentation = "https://github.com/TunahanBasri/GroundEar/wiki"
+
+[project.scripts]
+groundear        = "groundear.cli.run:main"
+groundear-setup  = "groundear.cli.setup:main"
+groundear         = "groundear.cli.run:main"
+groundear-setup   = "groundear.cli.setup:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"groundear.plugins.glossaries" = ["*.json"]
+"groundear.plugins.glossaries" = ["*.json"]
+
+# ── Kod Kalite Araçları ───────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+strict = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

@@ -1,0 +1,94 @@
+# GroundEar :: Konfigürasyon
+# Donanım değerlerini EL İLE YAZMAYIN — hardware.py otomatik tespit eder.
+# Sadece davranış tercihlerinizi buraya yazın.
+
+# ── Ses Yakalama ──────────────────────────────────────────────────────────────
+audio:
+  # Windows: wasapi | Linux: auto (PipeWire → PulseAudio → ALSA cascade)
+  driver: auto
+  sample_rate: 48000      # Kaynak: sistem ses çıkışı
+  target_rate: 16000      # STT girişi (Whisper/SenseVoice)
+  channels: 2             # Stereo → mono dönüşüm otomatik
+
+# ── Ses Aktivite Tespiti (VAD) ────────────────────────────────────────────────
+vad:
+  # mode: energy (Önerilen: BGM/Anime müziğinde asla kilitlenmez) | silero (Yapay Zeka)
+  mode: energy
+  threshold: 0.005        # RMS ses eşiği (Düşük = daha hassas)
+  silence_threshold_sec: 0.75  # Cümle sonu sessizlik toleransı (750ms - şarkı ve donghua nefes payı)
+  chunk_duration_sec: 4.5      # Maksimum tek altyazı süresi (4.5 saniye)
+
+
+# ── Segmentasyon Profili ──────────────────────────────────────────────────────
+segmentation:
+  # preset: donghua | anime | movie | general | arabic | auto
+  # auto → İlk STT metninden unicode analizi ile otomatik seçilir
+  preset: donghua
+  # preset: custom olduğunda bu değerler geçerlidir:
+  custom_vad_silence_ms: 850
+  custom_max_chars: 40
+
+# ── Dil Çifti (Language Profile) ───────────────────────────────────────────────
+# auto: Otomatik dil tespiti (Whisper + MADLAD ile her dilden çeviri)
+# zh: Çince | en: İngilizce | ja: Japonca | ko: Korece | de: Almanca | el: Yunanca
+translation:
+  source_lang: "zh"       # "zh" | "en" | "ja" | "ko" | "auto"
+  target_lang: "tr"       # "tr" (Türkçe) | "en" | "de" vb.
+  engine: "nllb_ct2_1.3b" # Varsayılan başlangıç çeviri modeli
+
+# Bu dağıtımda yalnızca hafif SenseVoice STT modeli bulunur.
+stt:
+  engine: "sensevoice"
+
+# ── Motorlar (hardware.py tarafından override edilir) ─────────────────────────
+# Bu bölümü doldurmak ZORUNDA DEĞİLSİNİZ.
+# hardware.py donanımınıza göre otomatik seçer.
+# Elle override etmek istiyorsanız:
+engines:
+  force_stt: ""      # "" → otomatik | "sensevoice" | "paraformer" | "whisper_turbo"
+  force_mt:  ""      # "" → otomatik | "madlad" | "nllb" | "qwen"
+  force_device: ""   # "" → otomatik | "cuda" | "cpu" | "mps"
+
+# ── 2 Klasörlü Model Mimarisi ─────────────────────────────────────────────────
+# 1. models/stt/  → Sesi Yazıya Döken Modeller (SenseVoice, Paraformer, Whisper)
+# 2. models/mt/   → Nöral Çeviri Modelleri (MADLAD, NLLB, Qwen)
+# 3. models/vad/  → Ses Aktivite Filtresi (Silero VAD)
+models:
+  stt_dir: "models/stt"
+  mt_dir:  "models/mt"
+  vad_dir: "models/vad"
+
+# ── Harici LLM / Yerel Yapay Zeka Sunucusu (Ollama / LMStudio / API) ───────────
+# Cihazınızdaki Ollama modelleri arayüzde (ControlPanel) OTOMATİK listelenir.
+# Farklı bir port veya harici API anahtarı kullanmak isterseniz:
+custom_llm:
+  enabled: false           # Açılırsa metin seçilen sağlayıcıya gönderilebilir.
+  provider: "ollama"         # ollama | openai_compatible | lmstudio
+  base_url: "http://127.0.0.1:11434"
+  api_key: ""                # Harici API'ler için bearer token (yerel için boş)
+  model_name: "qwen2.5:3b"   # Cihazınızda kurulu herhangi bir model: qwen2.5:7b, smollm2:1.7b vb.
+
+
+# ── Sözlük / Glossary ─────────────────────────────────────────────────────────
+glossary:
+  enabled: true
+  paths:
+    - src/plugins/glossaries/donghua_xianxia.json
+    # - src/plugins/glossaries/general.json   # Genel içerik için yorum satırını kaldır
+
+# ── Arayüz ───────────────────────────────────────────────────────────────────
+ui:
+  mode: overlay          # overlay | cli
+  font_size: 22          # px
+  opacity: 0.92
+  position: bottom       # top | bottom | center
+  dual_language: true    # Hem kaynak hem Türkçe göster
+
+# ── Loglama ──────────────────────────────────────────────────────────────────
+logging:
+  level: INFO            # DEBUG | INFO | WARNING | ERROR
+  file: logs/groundear.log
+
+# Sistem/aygıt envanteri varsayılan olarak yazılmaz ve uygulama dışına gönderilmez.
+privacy:
+  collect_diagnostics: false

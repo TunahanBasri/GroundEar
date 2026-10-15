@@ -1,0 +1,77 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+
+# Virtual Environments
+.venv/
+*/.venv/
+venv/
+*/venv/
+env/
+*/env/
+
+# Pre-trained Model Weights and Checkpoints
+models/
+*/models/
+*/**/models/
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.tflite
+nllb_ct2/
+*/nllb_ct2/
+nllb_ct2_1.3b/
+*/nllb_ct2_1.3b/
+sherpa-onnx-*/
+*/sherpa-onnx-*/
+
+# Embedded Runtime and Bootstrapper Cache
+_runtime/
+_python_temp.zip
+_get_pip_temp.py
+
+# Build, Packaging, and Binary Outputs
+dist/
+build/
+releases/
+*.exe
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+
+# Logs, Diagnostic Dumps, and Test Artifacts
+logs/
+*.log
+*.tmp
+*.bak
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Captured Audio / Video Media
+*.wav
+*.mp3
+*.flac
+*.aac
+*.ogg
+*.m4a
+*.mp4
+*.mkv
+*.avi
+*.mov
+
+# Operating System and Editor Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

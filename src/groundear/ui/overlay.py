@@ -1,0 +1,1672 @@
+"""
+GroundEar :: Modern Kontrol Paneli ve Şeffaf Sinematik Altyazı Arayüzü (PySide6).
+Saf yerel C++ Qt motoru ile çalışır (Sıfır Electron hantallığı, ~40MB RAM).
+Ses karıştırıcı (Audio Mixer/Device Selector), Mini VU Metre ve Sinematik Altyazı Barı içerir.
+"""
+import os
+import sys
+from typing import Dict, Any, List, Optional
+
+try:
+    from PySide6.QtCore import Qt, Signal, QPoint, QTimer, QRect, QEvent, QSettings
+    from PySide6.QtWidgets import (
+        QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout,
+        QComboBox, QPushButton, QProgressBar, QFrame, QSizePolicy,
+        QSlider, QCheckBox, QTabWidget, QMessageBox, QGraphicsDropShadowEffect
+    )
+    from PySide6.QtGui import QFont, QColor, QPainter, QPen, QBrush, QMouseEvent, QIcon
+    HAS_GUI = True
+    HAS_QT = True
+    QT_BINDING = "PySide6"
+except ImportError:
+    HAS_GUI = False
+    HAS_QT = False
+    QT_BINDING = None
+    class QEvent:
+        class Type:
+            MouseButtonPress = 2
+            MouseButtonRelease = 3
+            MouseMove = 5
+    class QWidget:
+        def __init__(self, *args, **kwargs): pass
+        def setVisible(self, *args): pass
+        def isVisible(self): return False
+        def hide(self): pass
+        def show(self): pass
+        def setWindowTitle(self, *args): pass
+        def resize(self, *args): pass
+        def setStyleSheet(self, *args): pass
+        def setLayout(self, *args): pass
+        def setGeometry(self, *args): pass
+        def setWindowFlags(self, *args): pass
+        def setAttribute(self, *args): pass
+    class QLabel(QWidget):
+        def __init__(self, *args, **kwargs): pass
+        def setText(self, *args): pass
+        def text(self): return ""
+        def setFont(self, *args): pass
+        def setAlignment(self, *args): pass
+        def setObjectName(self, *args): pass
+    class QApplication:
+        def __init__(self, *args): pass
+        def exec(self): return 0
+        @staticmethod
+        def primaryScreen():
+            class DummyScreen:
+                def geometry(self):
+                    class DummyGeom:
+                        width = lambda self: 1920
+                        height = lambda self: 1080
+                    return DummyGeom()
+            return DummyScreen()
+    def Signal(*args):
+        class DummySignal:
+            def connect(self, *args): pass
+            def emit(self, *args): pass
+            def blockSignals(self, *args): pass
+        return DummySignal()
+    QColor = lambda *args: None
+    QPainter = QPen = QBrush = QMouseEvent = QPoint = QRect = QGraphicsDropShadowEffect = None
+    QVBoxLayout = QHBoxLayout = QComboBox = QPushButton = QProgressBar = QFrame = QSizePolicy = QTabWidget = QWidget
+    class QTimer:
+        def __init__(self, *args): pass
+        def setSingleShot(self, *args): pass
+        timeout = Signal()
+        def start(self, *args): pass
+    class QFont:
+        Weight = type('Weight', (), {'Bold': 75})
+        def __init__(self, *args): pass
+    class Qt:
+        WindowType = type('WindowType', (), {'FramelessWindowHint': 1, 'WindowStaysOnTopHint': 2, 'Tool': 3})
+        WidgetAttribute = type('WidgetAttribute', (), {'WA_TranslucentBackground': 1})
+        AlignmentFlag = type('AlignmentFlag', (), {'AlignCenter': 1, 'AlignLeft': 2, 'AlignVCenter': 4})
+        TextFlag = type('TextFlag', (), {'TextWordWrap': 1})
+        MouseButton = type('MouseButton', (), {'LeftButton': 1})
+
+# --- MODERN SİNEMATİK KOYU TEMA PALETİ ---
+THEME_BG = "#000000"           # Pure Black
+THEME_SURFACE = "#1C1C1E"      # Grouped Background
+THEME_ELEVATED = "#2C2C2E"     # Elevated Background
+THEME_ACCENT_BLUE = "#0A84FF"  # iOS Blue
+THEME_ACCENT_HOVER = "#409CFF"
+THEME_TEXT = "#FFFFFF"         # Pure White
+THEME_TEXT_MUTED = "#8E8E93"   # iOS Secondary Gray
+THEME_ACCENT_GREEN = "#30D158" # iOS Green
+
+
+def play_accessibility_cue(cue_type: str = "ok"):
+    """
+    EAA 2025 / WCAG 2.2 Erişilebilirlik Sesli Geri Bildirimi (Audio Cue).
+    Kullanıcı kısayol tuşuna bastığında (tam ekran oyun veya görme güçlüğü durumunda)
+    ekrana bakmaya gerek kalmadan durum onayını sesle bildirir.
+    """
+    try:
+        if sys.platform == "win32":
+            import winsound
+            if cue_type == "start":
+                winsound.MessageBeep(winsound.MB_OK)
+            elif cue_type == "stop":
+                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+            elif cue_type == "lock":
+                winsound.MessageBeep(winsound.MB_ICONASTERISK)
+            else:
+                winsound.MessageBeep(winsound.MB_OK)
+        else:
+            print('\a', end='', flush=True)
+    except Exception:
+        pass
+
+
+class ModernSubtitleWidget(QWidget):
+    """
+    Sinematik Çift Dilli Altyazı Gösterim Bileşeni.
+    - 1. Satır: Orijinal Çince (13pt, Altın Sarısı #ffda79, Microsoft YaHei, Segoe UI)
+    - 2. Satır: Akıcı Türkçe (18pt, Kalın Kar Beyazı #ffffff, Segoe UI, Roboto)
+    Sıfır metin kırpılması (no-clipping), donanım gölgeli, otomatik sarmalı (WordWrap).
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.source_flag = "🇨🇳"
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 2, 8, 4)
+        layout.setSpacing(2)
+
+        self.lbl_zh = QLabel("")
+        self.lbl_zh.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_zh.setWordWrap(True)
+        self.lbl_zh.setStyleSheet("""
+            QLabel {
+                color: #ffda79;
+                font-family: 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif;
+                font-size: 13px;
+                font-weight: 600;
+                background: transparent;
+            }
+        """)
+
+        self.lbl_tr = QLabel("")
+        self.lbl_tr.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_tr.setWordWrap(True)
+        self.lbl_tr.setStyleSheet("""
+            QLabel {
+                color: #ffffff;
+                font-family: 'Segoe UI', 'Roboto', 'Arial', sans-serif;
+                font-size: 18px;
+                font-weight: bold;
+                background: transparent;
+            }
+        """)
+
+        layout.addWidget(self.lbl_zh)
+        layout.addWidget(self.lbl_tr)
+        self.setLayout(layout)
+
+        try:
+            shadow_tr = QGraphicsDropShadowEffect(self)
+            shadow_tr.setBlurRadius(8)
+            shadow_tr.setColor(QColor(0, 0, 0, 245))
+            shadow_tr.setOffset(0, 2)
+            self.lbl_tr.setGraphicsEffect(shadow_tr)
+
+            shadow_zh = QGraphicsDropShadowEffect(self)
+            shadow_zh.setBlurRadius(6)
+            shadow_zh.setColor(QColor(0, 0, 0, 230))
+            shadow_zh.setOffset(0, 1)
+            self.lbl_zh.setGraphicsEffect(shadow_zh)
+        except Exception:
+            pass
+
+    def set_source_language(self, src_code: str):
+        try:
+            from groundear.core.languages import get_language_flag
+            self.source_flag = get_language_flag(src_code)
+        except Exception:
+            self.source_flag = "🌐"
+
+    def set_bilingual(self, zh_text: str, tr_text: str, is_idle: bool = False):
+        if is_idle:
+            self.lbl_zh.setText("")
+            self.lbl_tr.setText("")
+            return
+
+        # Kaynak metin geldiyse anında güncelle (Canlı STT akışı)
+        if zh_text and zh_text.strip():
+            clean_zh = zh_text.strip()
+            self.lbl_zh.setText(f"{self.source_flag} {clean_zh}")
+            self.lbl_zh.show()
+
+        # Türkçe çeviri geldiyse güncelle (gelmediyse eski çeviriyi ekranda tut, titreme yapma)
+        if tr_text and tr_text.strip():
+            clean_tr = tr_text.strip()
+            self.lbl_tr.setText(clean_tr)
+            self.lbl_tr.show()
+
+    def set_subtitle(self, text: str, is_idle: bool = False):
+        self.set_bilingual("", text, is_idle)
+
+    def apply_custom_style(self, font_size_pt: int = 18, font_family: str = "Segoe UI"):
+        zh_size = max(11, font_size_pt - 5)
+        self.lbl_zh.setStyleSheet(f"""
+            QLabel {{
+                color: #ffda79;
+                font-family: 'Microsoft YaHei', '{font_family}', sans-serif;
+                font-size: {zh_size}px;
+                font-weight: 600;
+                background: transparent;
+            }}
+        """)
+        self.lbl_tr.setStyleSheet(f"""
+            QLabel {{
+                color: #ffffff;
+                font-family: '{font_family}', sans-serif;
+                font-size: {font_size_pt}px;
+                font-weight: bold;
+                background: transparent;
+            }}
+        """)
+
+
+
+class SubtitleOverlay(QWidget):
+    """
+    Şeffaf, ekranın istenen yerine sürüklenebilir, canlı VU metre ve durum çubuğu
+    barındıran modern sinematik altyazı penceresi.
+    """
+
+    update_text_signal = Signal(str)
+    update_bilingual_signal = Signal(str, str)
+    update_level_signal = Signal(int)
+    update_status_signal = Signal(str, str)
+    request_open_panel = Signal()
+
+    def __init__(self, config: Dict[str, Any] = None):
+        super().__init__()
+        self.config = config or {}
+        self._drag_pos = None
+
+        from groundear.ui.history_dialog import SubtitleHistoryManager
+        self.history_manager = SubtitleHistoryManager()
+        self.settings = QSettings("GroundEar", "Overlay")
+        self._current_font_size = self.settings.value("font_size", 18, type=int)
+        self._current_opacity_pct = self.settings.value("opacity", 85, type=int)
+        self._current_font_family = self.settings.value("font_family", "Segoe UI", type=str)
+        self._is_locked = False
+        self._last_error_message = ""
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint |
+            Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        # Ana Kapsayıcı Kart (Modern Koyu Yarı-Saydam Kutu)
+        self.main_frame = QFrame(self)
+        self.main_frame.setObjectName("overlayFrame")
+        self._update_overlay_style()
+
+        card_layout = QVBoxLayout(self.main_frame)
+        card_layout.setContentsMargins(12, 6, 12, 8)
+        card_layout.setSpacing(4)
+
+        # 1. Üst Mini Durum Çubuğu
+        top_bar = QHBoxLayout()
+        top_bar.setSpacing(8)
+
+        self.lbl_live = QLabel("⏳ HAZIRLANIYOR...")
+        self.lbl_live.setObjectName("badgeLive")
+        self.lbl_live.setStyleSheet("color: #f39c12; font-weight: bold;")
+        self.lbl_live.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lbl_live.setToolTip("Durum ve hata detayları için tıklayın")
+        self.lbl_live.setAccessibleName("Canlı Çeviri ve Sistem Durumu")
+        self.lbl_live.setAccessibleDescription("Canlı ses dinleme ve çeviri akışının güncel durumunu gösterir.")
+        self.lbl_live.mousePressEvent = self._on_status_clicked
+
+        cfg_src = self.config.get("translation", {}).get("source_lang", "zh")
+        cfg_tgt = self.config.get("translation", {}).get("target_lang", "tr")
+        try:
+            from groundear.core.languages import get_language_display_tag
+            init_badge = get_language_display_tag(cfg_src, cfg_tgt)
+        except Exception:
+            init_badge = "🇨🇳 ZH ➔ 🇹🇷 TR"
+        self.lbl_lang = QLabel(init_badge)
+        self.lbl_lang.setObjectName("badgeLang")
+        self.lbl_lang.setAccessibleName("Aktif Dil Çifti")
+
+        self.mini_vu = QProgressBar()
+        self.mini_vu.setObjectName("miniVu")
+        self.mini_vu.setRange(0, 100)
+        self.mini_vu.setValue(0)
+        self.mini_vu.setTextVisible(False)
+        self.mini_vu.setAccessibleName("Mini Ses Giriş Düzeyi Göstergesi")
+
+        self.lbl_drag_hint = QLabel("✥ Taşı")
+        self.lbl_drag_hint.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 10px;")
+        self.lbl_drag_hint.setAccessibleName("Pencere Taşıma ve Kilit Göstergesi")
+
+        top_bar.addWidget(self.lbl_live)
+        top_bar.addWidget(self.lbl_lang)
+        top_bar.addWidget(self.mini_vu)
+        top_bar.addWidget(self.lbl_drag_hint)
+        top_bar.addStretch()
+
+        self.btn_panel = QPushButton("⚙️ Ayarlar")
+        self.btn_panel.setObjectName("miniBtn")
+        self.btn_panel.setToolTip("Kontrol Masasını Aç")
+        self.btn_panel.setAccessibleName("Altyazı Ayarları")
+        self.btn_panel.setAccessibleDescription("Kontrol masası ayarlar penceresini açar.")
+        self.btn_panel.clicked.connect(self.request_open_panel.emit)
+        top_bar.addWidget(self.btn_panel)
+
+        self.btn_close = QPushButton("✕")
+        self.btn_close.setObjectName("miniBtn")
+        self.btn_close.setToolTip("Altyazıyı Gizle")
+        self.btn_close.setAccessibleName("Altyazı Penceresini Kapat")
+        self.btn_close.setAccessibleDescription("Altyazı penceresini ekrandan gizler.")
+        self.btn_close.clicked.connect(self.hide)
+        top_bar.addWidget(self.btn_close)
+
+        card_layout.addLayout(top_bar)
+
+        # 2. Altyazı Metin Alanı (Tertemiz başlangıç, animasyonsuz, sinematik)
+        self.label = ModernSubtitleWidget(self)
+        self.label.set_source_language(cfg_src)
+        self.label.set_subtitle("", is_idle=True)
+
+        card_layout.addWidget(self.label)
+
+        # Pencere ana yerleşimi
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.addWidget(self.main_frame)
+        self.setLayout(root_layout)
+
+        # Sessizlik zamanlayıcısı (Altyazıyı 25 saniye ekranda sabit tutar, kesintisiz sinema deneyimi)
+        self.clear_timer = QTimer(self)
+        self.clear_timer.setSingleShot(True)
+        self.clear_timer.timeout.connect(self._clear_subtitle)
+
+        # Boyut ve konumlandırma (U1 & U4: QSettings ve Çoklu Monitör Desteği)
+        width = 980
+        height = 145  # Çift satırlı sinematik genişlik (kırpılma / clipping sıfırlandı)
+        saved_x = self.settings.value("pos_x", None, type=int)
+        saved_y = self.settings.value("pos_y", None, type=int)
+        restored = False
+        if saved_x is not None and saved_y is not None:
+            for scr in QApplication.screens():
+                if scr.geometry().contains(saved_x + 50, saved_y + 50):
+                    self.setGeometry(saved_x, saved_y, width, height)
+                    restored = True
+                    break
+        if not restored:
+            screen = QApplication.primaryScreen().geometry()
+            x = int((screen.width() - width) / 2)
+            y = int(screen.height() * 0.76)  # Web oynatıcı butonlarının hemen üstü
+            self.setGeometry(x, y, width, height)
+
+        # Sinyal bağlantıları
+        self.update_text_signal.connect(self._set_text)
+        self.update_bilingual_signal.connect(self._set_bilingual_text)
+        self.update_level_signal.connect(self._set_audio_level)
+        self.update_status_signal.connect(self.update_status_badge)
+
+        # Taşıma ve Sürükleme Olay Filtreleri (Wayland, X11 ve Windows Uyumlu)
+        drag_widgets = [
+            self, self.main_frame, self.label,
+            getattr(self.label, 'lbl_zh', None),
+            getattr(self.label, 'lbl_tr', None),
+            self.lbl_drag_hint, self.lbl_live, self.lbl_lang
+        ]
+        for w in drag_widgets:
+            if w is not None:
+                w.installEventFilter(self)
+                try:
+                    w.setCursor(Qt.CursorShape.SizeAllCursor)
+                except Exception:
+                    pass
+
+        try:
+            self.btn_panel.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
+        except Exception:
+            pass
+
+    def eventFilter(self, obj, event):
+        """Çocuk bileşenlerden gelen fare tıklama/sürükleme olaylarını pencereye iletir."""
+        if obj in (getattr(self, 'btn_panel', None), getattr(self, 'btn_close', None)):
+            return super().eventFilter(obj, event)
+
+        try:
+            ev_type = event.type()
+            if ev_type == QEvent.Type.MouseButtonPress:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    # 1. Linux Wayland / KDE Plasma / GNOME Sistem Taşımacısı
+                    handle = self.windowHandle()
+                    if handle is not None and hasattr(handle, "startSystemMove"):
+                        try:
+                            if handle.startSystemMove():
+                                return True
+                        except Exception:
+                            pass
+                    # 2. X11 / Windows / Fallback Manuel Sürükleme
+                    self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+                    return True
+
+            elif ev_type == QEvent.Type.MouseMove:
+                if event.buttons() == Qt.MouseButton.LeftButton and self._drag_pos is not None:
+                    self.move(event.globalPosition().toPoint() - self._drag_pos)
+                    return True
+
+            elif ev_type == QEvent.Type.MouseButtonRelease:
+                self._drag_pos = None
+                return True
+        except Exception:
+            pass
+
+        return super().eventFilter(obj, event)
+
+    def mousePressEvent(self, event: QMouseEvent):
+        if event.button() == Qt.MouseButton.LeftButton:
+            handle = self.windowHandle()
+            if handle is not None and hasattr(handle, "startSystemMove"):
+                try:
+                    if handle.startSystemMove():
+                        event.accept()
+                        return
+                except Exception:
+                    pass
+            self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent):
+        if event.buttons() == Qt.MouseButton.LeftButton and self._drag_pos is not None:
+            self.move(event.globalPosition().toPoint() - self._drag_pos)
+            event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent):
+        self._drag_pos = None
+
+    def _update_overlay_style(self):
+        alpha = int(max(20, min(100, self._current_opacity_pct)) * 2.55)
+        self.main_frame.setStyleSheet(f"""
+            QFrame#overlayFrame {{
+                background-color: rgba(28, 28, 30, {alpha});
+                border: 1px solid rgba(255, 255, 255, 30);
+                border-radius: 14px;
+            }}
+            QLabel#badgeLive {{
+                color: {THEME_ACCENT_GREEN};
+                font-weight: bold;
+                font-size: 11px;
+            }}
+            QLabel#badgeLang {{
+                background-color: rgba(255, 255, 255, 30);
+                color: #ffffff;
+                border-radius: 6px;
+                padding: 1px 7px;
+                font-size: 11px;
+                font-weight: bold;
+            }}
+            QProgressBar#miniVu {{
+                background-color: rgba(255, 255, 255, 20);
+                border-radius: 3px;
+                max-height: 5px;
+                min-height: 5px;
+                min-width: 55px;
+                max-width: 55px;
+            }}
+            QProgressBar#miniVu::chunk {{
+                background-color: {THEME_ACCENT_GREEN};
+                border-radius: 3px;
+            }}
+            QPushButton#miniBtn {{
+                background-color: transparent;
+                color: {THEME_TEXT_MUTED};
+                border: none;
+                border-radius: 4px;
+                padding: 2px 6px;
+                font-size: 12px;
+            }}
+            QPushButton#miniBtn:hover {{
+                background-color: rgba(255, 255, 255, 30);
+                color: #ffffff;
+            }}
+        """)
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        if hasattr(self, "settings"):
+            self.settings.setValue("pos_x", self.x())
+            self.settings.setValue("pos_y", self.y())
+
+    def apply_custom_style(self, font_size_pt: int = 18, opacity_pct: int = 85, font_family: str = "Segoe UI"):
+        self._current_font_size = font_size_pt
+        self._current_opacity_pct = opacity_pct
+        self._current_font_family = font_family
+        if hasattr(self, "settings"):
+            self.settings.setValue("font_size", font_size_pt)
+            self.settings.setValue("opacity", opacity_pct)
+            self.settings.setValue("font_family", font_family)
+        self._update_overlay_style()
+        if hasattr(self, "label"):
+            self.label.apply_custom_style(font_size_pt, font_family)
+
+    def toggle_lock_click_through(self):
+        """Altyazı penceresini kilitler veya kilidi açar (U2: Gerçek Win32 OS Click-through)."""
+        self._is_locked = not getattr(self, "_is_locked", False)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, self._is_locked)
+        if hasattr(Qt.WindowType, "WindowTransparentForInput"):
+            self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, self._is_locked)
+            self.show()
+
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                hwnd = int(self.winId())
+                GWL_EXSTYLE = -20
+                WS_EX_TRANSPARENT = 0x00000020
+                WS_EX_LAYERED = 0x00080000
+                GetWindowLongW = ctypes.windll.user32.GetWindowLongW
+                SetWindowLongW = ctypes.windll.user32.SetWindowLongW
+                ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE)
+                if self._is_locked:
+                    SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_TRANSPARENT | WS_EX_LAYERED)
+                else:
+                    SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_TRANSPARENT)
+            except Exception as e:
+                pass
+
+        if self._is_locked:
+            self.lbl_drag_hint.setText("🔒 KİLİTLİ")
+            self.lbl_drag_hint.setStyleSheet("color: #ff5252; font-weight: bold; font-size: 10px;")
+            self.lbl_drag_hint.setAccessibleName("Pencere Kilitli (Click-Through Aktif)")
+            play_accessibility_cue("lock")
+        else:
+            self.lbl_drag_hint.setText("✥ Taşı")
+            self.lbl_drag_hint.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 10px;")
+            self.lbl_drag_hint.setAccessibleName("Pencere Kilidi Açık (Taşınabilir)")
+            play_accessibility_cue("ok")
+
+    def _get_clear_timeout_ms(self) -> int:
+        sec = float(self.config.get("ui", {}).get("auto_clear_sec", 25.0))
+        return int(max(2.0, sec) * 1000)
+
+    def _set_bilingual_text(self, zh_text: str, tr_text: str):
+        if (zh_text and zh_text.strip()) or (tr_text and tr_text.strip()):
+            self.label.set_bilingual(zh_text, tr_text, is_idle=False)
+            self.clear_timer.start(self._get_clear_timeout_ms())
+            if hasattr(self, "history_manager") and tr_text and tr_text.strip():
+                self.history_manager.add_entry(zh_text, tr_text)
+
+    def _set_text(self, text: str):
+        if text and text.strip():
+            self.label.set_subtitle(text.strip(), is_idle=False)
+            self.clear_timer.start(self._get_clear_timeout_ms())
+
+    def _clear_subtitle(self):
+        # Sessizlik sonrası altyazıyı nazikçe temizle
+        self.label.set_bilingual("", "", is_idle=True)
+
+    def _set_audio_level(self, level_pct: int):
+        val = min(100, max(0, level_pct))
+        self.mini_vu.setValue(val)
+        if val > 15:
+            self.lbl_live.setText("● AKTİF")
+            self.lbl_live.setStyleSheet(f"color: {THEME_ACCENT_GREEN}; font-weight: bold;")
+        else:
+            self.lbl_live.setText("● CANLI")
+            self.lbl_live.setStyleSheet(f"color: {THEME_ACCENT_BLUE}; font-weight: bold;")
+
+    def update_bilingual(self, zh_text: str, tr_text: str):
+        self.update_bilingual_signal.emit(zh_text, tr_text)
+
+    def update_chinese_preview(self, zh_text: str):
+        self.update_bilingual_signal.emit(zh_text, "")
+
+    def update_chinese(self, zh_text: str):
+        self.update_chinese_preview(zh_text)
+
+    def update_subtitle(self, text: str):
+        self.update_text_signal.emit(text)
+
+    def update_audio_level(self, level_pct: int):
+        self.update_level_signal.emit(level_pct)
+
+    def update_status_badge(self, text: str, color_hex: str = "#00d2d3"):
+        self.lbl_live.setText(text)
+        self.lbl_live.setStyleSheet(f"color: {color_hex}; font-weight: bold;")
+
+    def update_status(self, text: str, color_hex: str = "#00d2d3", detail: str = ""):
+        if detail:
+            self._last_error_message = detail
+        self.update_status_signal.emit(text, color_hex)
+
+    def _on_status_clicked(self, event):
+        """U11: Durum rozetine tıklandığında hata detayını ve log klasörünü açar."""
+        text = self.lbl_live.text()
+        if "Hata" in text or "⚠️" in text or getattr(self, "_last_error_message", None):
+            msg_box = QMessageBox(self)
+            msg_box.setWindowTitle("GroundEar — Sistem Durum & Hata Detayı")
+            err_msg = getattr(self, "_last_error_message", "") or "Ayrıntılı hata kaydı bulunamadı."
+            msg_box.setText(f"<b>Durum:</b> {text}<br><br><b>Hata / Log Açıklaması:</b><br><pre>{err_msg}</pre>")
+            btn_open_logs = msg_box.addButton("📁 Log Klasörünü Aç", QMessageBox.ButtonRole.ActionRole)
+            btn_close = msg_box.addButton("Kapat", QMessageBox.ButtonRole.RejectRole)
+            msg_box.exec()
+            if msg_box.clickedButton() == btn_open_logs:
+                from pathlib import Path
+                log_dir = Path(__file__).resolve().parent.parent.parent.parent / "logs"
+                log_dir.mkdir(exist_ok=True)
+                if sys.platform == "win32":
+                    os.startfile(str(log_dir))
+                elif sys.platform.startswith("linux"):
+                    import subprocess
+                    subprocess.Popen(["xdg-open", str(log_dir)])
+
+
+    def set_language_badge(self, src_lang: str, tgt_lang: str):
+        try:
+            from groundear.core.languages import get_language_display_tag
+            self.lbl_lang.setText(get_language_display_tag(src_lang, tgt_lang))
+            if hasattr(self, "label") and hasattr(self.label, "set_source_language"):
+                self.label.set_source_language(src_lang)
+        except Exception:
+            pass
+
+
+class ControlPanel(QWidget):
+    """
+    Modern kontrol paneli.
+    Ses aygıtı seçici (Mixer), dil çifti, motor seçimi ve canlı durum monitörü içerir.
+    """
+
+    on_device_changed = Signal(str)
+    on_language_changed = Signal(str, str)
+    on_stt_changed = Signal(str)
+    on_engine_changed = Signal(str)
+    on_toggle_pipeline = Signal(bool)
+    update_level_signal = Signal(int)
+    on_update_check_finished = Signal(object)
+
+    def __init__(self, overlay: SubtitleOverlay, config: Dict[str, Any] = None):
+        super().__init__()
+        self.overlay = overlay
+        self.config = config or {}
+        self.is_active = False
+
+        self.update_level_signal.connect(self._set_audio_level)
+        self.on_update_check_finished.connect(self._handle_update_result)
+        self.overlay.request_open_panel.connect(self.show_and_raise)
+
+        self.setWindowTitle("GroundEar - Kontrol Masası")
+        
+        # Simge (Icon) yükleme
+        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "app_icon.ico")
+        if not os.path.exists(icon_path):
+            # Frozen EXE veya alternatif yol
+            icon_path = os.path.join(os.path.abspath("."), "app_icon.ico")
+        if os.path.exists(icon_path):
+            self.setWindowIcon(QIcon(icon_path))
+
+        self.resize(480, 600)
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #141416;
+                color: #EDEDED;
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+            }
+            QFrame#card {
+                background-color: #1B1B1E;
+                border: none;
+                border-radius: 10px;
+                padding: 12px 14px;
+            }
+            QLabel {
+                background: transparent;
+                border: none;
+            }
+            QLabel#sectionHeader {
+                color: #A1A1AA;
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: 0.6px;
+                background: transparent;
+                border: none;
+                padding-bottom: 2px;
+            }
+            QLabel#sub {
+                color: #71717A;
+                font-size: 11px;
+                line-height: 1.4;
+                background: transparent;
+                border: none;
+            }
+            QComboBox {
+                background-color: #242429;
+                border: none;
+                border-radius: 7px;
+                padding: 8px 12px;
+                color: #FAFAFA;
+                font-size: 12px;
+                font-weight: 500;
+            }
+            QComboBox:hover {
+                background-color: #2B2B32;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 20px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #1E1E22;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                selection-background-color: #2F2F36;
+                color: #FAFAFA;
+                border-radius: 8px;
+                padding: 4px;
+                outline: none;
+            }
+            QPushButton#primaryBtn {
+                background-color: #2563EB;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 8px;
+                padding: 11px 18px;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            QPushButton#primaryBtn:hover {
+                background-color: #1D4ED8;
+            }
+            QPushButton#primaryBtn[state="running"] {
+                background-color: #DC2626;
+            }
+            QPushButton#primaryBtn[state="running"]:hover {
+                background-color: #B91C1C;
+            }
+            QPushButton#secondaryBtn {
+                background-color: #242429;
+                color: #E4E4E7;
+                border: none;
+                border-radius: 8px;
+                padding: 9px 14px;
+                font-size: 12px;
+                font-weight: 500;
+            }
+            QPushButton#secondaryBtn:hover {
+                background-color: #2E2E34;
+            }
+            /* --- WCAG 2.2 / EAA 2025 Klavye Odak (Focus Ring) ve Erişilebilirlik --- */
+            QPushButton:focus {
+                border: 2px solid #0A84FF;
+                outline: none;
+            }
+            QComboBox:focus {
+                border: 2px solid #0A84FF;
+                outline: none;
+            }
+            QSlider:focus {
+                border: 1px solid #0A84FF;
+                border-radius: 4px;
+            }
+            QCheckBox:focus {
+                color: #FFFFFF;
+                outline: 1px dotted #0A84FF;
+            }
+            QTabBar::tab:focus {
+                border: 1px solid #0A84FF;
+            }
+            QPushButton#primaryBtn {
+                min-height: 24px;
+            }
+            QPushButton#secondaryBtn {
+                min-height: 20px;
+            }
+            QComboBox {
+                min-height: 20px;
+            }
+            QProgressBar {
+                background-color: #242429;
+                border: none;
+                border-radius: 2px;
+                height: 4px;
+                text-align: center;
+            }
+            QProgressBar::chunk {
+                background-color: #3B82F6;
+                border-radius: 2px;
+            }
+            QSlider::groove:horizontal {
+                height: 4px;
+                background: #242429;
+                border-radius: 2px;
+            }
+            QSlider::sub-page:horizontal {
+                background: #3B82F6;
+                border-radius: 2px;
+            }
+            QSlider::handle:horizontal {
+                background: #EDEDED;
+                border: none;
+                width: 14px;
+                margin-top: -5px;
+                margin-bottom: -5px;
+                border-radius: 7px;
+            }
+            QCheckBox {
+                color: #E4E4E7;
+                font-size: 12px;
+                font-weight: 500;
+                background: transparent;
+            }
+            QTabWidget::pane {
+                border: none;
+                background: transparent;
+                padding: 0px;
+                margin-top: 6px;
+            }
+            QTabBar {
+                background: transparent;
+                border: none;
+            }
+            QTabBar::tab {
+                background-color: transparent;
+                color: #71717A;
+                border: none;
+                border-radius: 6px;
+                padding: 6px 14px;
+                margin-right: 4px;
+                font-size: 12px;
+                font-weight: 500;
+            }
+            QTabBar::tab:selected {
+                background-color: #242429;
+                color: #FFFFFF;
+                font-weight: 600;
+            }
+            QTabBar::tab:hover:!selected {
+                color: #D4D4D8;
+                background-color: rgba(255, 255, 255, 0.03);
+            }
+        """)
+
+        self.settings = QSettings("GroundEar", "Overlay")
+        self._init_ui()
+        QTimer.singleShot(200, self._init_hotkeys)
+
+    def show_and_raise(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def closeEvent(self, event):
+        """Pencere kapatıldığında arka plandaki timer ve alt pencereleri temizleyerek süreci tamamen sonlandırır."""
+        try:
+            if hasattr(self, "hw_timer") and self.hw_timer:
+                self.hw_timer.stop()
+            if hasattr(self, "overlay") and self.overlay:
+                self.overlay.close()
+            app_inst = QApplication.instance()
+            if app_inst:
+                app_inst.quit()
+        except Exception:
+            pass
+        super().closeEvent(event)
+
+    def set_engine_status(self, status_type: str, text: str):
+        """Durum rozetini pürüzsüz, fosforsuz saf tipografiyle günceller."""
+        if not hasattr(self, "lbl_header_status"):
+            return
+        if status_type == "active":
+            color = "#10B981"
+        elif status_type == "busy":
+            color = "#F59E0B"
+        elif status_type == "error":
+            color = "#EF4444"
+        else:
+            color = "#71717A"
+
+        self.lbl_header_status.setText(f"●  {text}")
+        self.lbl_header_status.setStyleSheet(f"""
+            font-size: 11px;
+            font-weight: 500;
+            color: {color};
+            background: transparent;
+        """)
+
+    def _init_ui(self):
+        main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(16, 16, 16, 16)
+        main_layout.setSpacing(12)
+
+        # ── 1. Kompakt Entegre Header Bar (Pürüzsüz, Sınırsız) ─────────
+        header_bar = QWidget()
+        header_bar.setStyleSheet("background: transparent;")
+        h_box = QHBoxLayout(header_bar)
+        h_box.setContentsMargins(4, 2, 4, 4)
+        h_box.setSpacing(8)
+
+        # Sol: Temiz Marka ve Versiyon
+        left_box = QHBoxLayout()
+        left_box.setSpacing(8)
+
+        lbl_logo = QLabel("GroundEar")
+        lbl_logo.setStyleSheet("font-size: 15px; font-weight: 600; color: #FFFFFF; background: transparent;")
+        lbl_logo.setToolTip("GroundEar: The ground has ears. Now your screen does too.")
+        
+        import groundear
+        lbl_ver = QLabel(f"v{getattr(groundear, '__version__', '1.0.0')}")
+        lbl_ver.setStyleSheet("""
+            font-size: 11px;
+            font-weight: 500;
+            color: #71717A;
+            background: transparent;
+        """)
+
+        left_box.addWidget(lbl_logo)
+        left_box.addWidget(lbl_ver)
+        h_box.addLayout(left_box)
+
+        h_box.addStretch()
+
+        # Sağ: Canlı Durum Rozeti (Fosforsuz, şeffaf arka plan)
+        self.lbl_header_status = QLabel("●  Hazır")
+        self.lbl_header_status.setStyleSheet("""
+            font-size: 11px;
+            font-weight: 500;
+            color: #71717A;
+            background: transparent;
+        """)
+        h_box.addWidget(self.lbl_header_status)
+
+        main_layout.addWidget(header_bar)
+
+        # ── 2. Sekmeler (Tabs) ─────────────────────────────────────────
+        self.tabs = QTabWidget()
+
+        # ── TAB 1: TEMEL (Self-explanatory Kart Düzeni) ────────────────
+        tab_basic = QWidget()
+        l_basic = QVBoxLayout(tab_basic)
+        l_basic.setContentsMargins(4, 8, 4, 4)
+        l_basic.setSpacing(10)
+
+        # Kart: Ses Giriş Kaynağı
+        card_audio = QFrame()
+        card_audio.setObjectName("card")
+        l_ca = QVBoxLayout(card_audio)
+        l_ca.setSpacing(8)
+
+        lbl_dev_header = QLabel("SES GİRİŞ KAYNAĞI")
+        lbl_dev_header.setObjectName("sectionHeader")
+        l_ca.addWidget(lbl_dev_header)
+
+        self.combo_devices = QComboBox()
+        self.combo_devices.addItem("Varsayılan Sistem Sesi (Loopback)", "")
+        self.combo_devices.setAccessibleName("Ses Giriş Kaynağı")
+        self.combo_devices.setAccessibleDescription("Sistemden yakalanacak ses çıkış veya giriş aygıtını seçer.")
+        self.combo_devices.currentIndexChanged.connect(self._on_dev_select)
+        l_ca.addWidget(self.combo_devices)
+
+        # Mini VU-Metre Barı
+        vu_box = QHBoxLayout()
+        vu_box.setSpacing(8)
+        lbl_vu = QLabel("Giriş Sinyali")
+        lbl_vu.setObjectName("sub")
+        self.audio_bar = QProgressBar()
+        self.audio_bar.setRange(0, 100)
+        self.audio_bar.setValue(0)
+        self.audio_bar.setAccessibleName("Ses Giriş Sinyali Yüzdesi")
+        self.lbl_vu_pct = QLabel("0%")
+        self.lbl_vu_pct.setObjectName("sub")
+        self.lbl_vu_pct.setFixedWidth(28)
+        vu_box.addWidget(lbl_vu)
+        vu_box.addWidget(self.audio_bar, 1)
+        vu_box.addWidget(self.lbl_vu_pct)
+        l_ca.addLayout(vu_box)
+
+        l_basic.addWidget(card_audio)
+
+        # Kart: Çeviri Hattı
+        card_lang = QFrame()
+        card_lang.setObjectName("card")
+        l_cl = QVBoxLayout(card_lang)
+        l_cl.setSpacing(8)
+
+        lbl_lang_header = QLabel("ÇEVİRİ DİL ÇİFTİ")
+        lbl_lang_header.setObjectName("sectionHeader")
+        l_cl.addWidget(lbl_lang_header)
+
+        lang_row = QHBoxLayout()
+        lang_row.setSpacing(8)
+
+        self.combo_src_lang = QComboBox()
+        self.combo_src_lang.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.combo_src_lang.setAccessibleName("Kaynak Dil")
+        self.combo_src_lang.setAccessibleDescription("Videoda veya oyunda konuşulan kaynak dili seçer.")
+
+        lbl_arrow = QLabel("→")
+        lbl_arrow.setStyleSheet("color: #71717A; font-weight: bold; font-size: 15px; background: transparent;")
+
+        self.combo_tgt_lang = QComboBox()
+        self.combo_tgt_lang.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.combo_tgt_lang.setAccessibleName("Hedef Çeviri Dili")
+        self.combo_tgt_lang.setAccessibleDescription("Altyazının çevrileceği hedef dili seçer.")
+
+        try:
+            from groundear.core.languages import get_supported_source_languages, get_supported_target_languages
+            for code, name in get_supported_source_languages():
+                self.combo_src_lang.addItem(name, code)
+            for code, name in get_supported_target_languages():
+                self.combo_tgt_lang.addItem(name, code)
+        except Exception:
+            pass
+
+        default_src = self.settings.value("source_lang", self.config.get("translation", {}).get("source_lang", "zh"), type=str)
+        default_tgt = self.settings.value("target_lang", self.config.get("translation", {}).get("target_lang", "tr"), type=str)
+        for i in range(self.combo_src_lang.count()):
+            if self.combo_src_lang.itemData(i) == default_src:
+                self.combo_src_lang.setCurrentIndex(i)
+                break
+        for i in range(self.combo_tgt_lang.count()):
+            if self.combo_tgt_lang.itemData(i) == default_tgt:
+                self.combo_tgt_lang.setCurrentIndex(i)
+                break
+
+        self.combo_src_lang.currentIndexChanged.connect(self._on_lang_select)
+        self.combo_tgt_lang.currentIndexChanged.connect(self._on_lang_select)
+
+        lang_row.addWidget(self.combo_src_lang, 1)
+        lang_row.addWidget(lbl_arrow)
+        lang_row.addWidget(self.combo_tgt_lang, 1)
+        l_cl.addLayout(lang_row)
+
+        l_basic.addWidget(card_lang)
+        l_basic.addStretch()
+
+        # ── TAB 2: MODELLER (Saf Tipografi, Sıfır Emoji) ───────────────
+        tab_models = QWidget()
+        l_models = QVBoxLayout(tab_models)
+        l_models.setContentsMargins(4, 8, 4, 4)
+        l_models.setSpacing(10)
+
+        # Kart: STT
+        card_stt = QFrame()
+        card_stt.setObjectName("card")
+        l_c_stt = QVBoxLayout(card_stt)
+        l_c_stt.setSpacing(8)
+
+        lbl_stt_title = QLabel("KONUŞMA TANIMA MOTORU (STT)")
+        lbl_stt_title.setObjectName("sectionHeader")
+        l_c_stt.addWidget(lbl_stt_title)
+
+        self.combo_stt = QComboBox()
+        self.combo_stt.setAccessibleName("Konuşma Tanıma (STT) Motoru")
+        self.combo_stt.setAccessibleDescription("Sesi metne dönüştüren konuşma tanıma yapay zeka modelini seçer.")
+        self.combo_stt.addItem("Alibaba SenseVoice-Small (CPU, Hızlı) - Önerilen", "sensevoice")
+        self.combo_stt.addItem("Alibaba Paraformer-Large (Yüksek Doğruluk)", "paraformer")
+        self.combo_stt.addItem("OpenAI Whisper Large-v3-Turbo (GPU, Yüksek Kalite)", "whisper_turbo")
+        self.combo_stt.addItem("Alibaba Qwen3-ASR 0.6B (Vokal ve Müzik Dirençli)", "qwen3_asr")
+        self.combo_stt.addItem("OpenAI Whisper-Small (GPU, Hafif)", "whisper")
+
+        cfg_stt = self.settings.value("stt_engine", self.config.get("stt", {}).get("engine", "sensevoice"), type=str)
+        for i in range(self.combo_stt.count()):
+            if self.combo_stt.itemData(i) == cfg_stt:
+                self.combo_stt.setCurrentIndex(i)
+                break
+        self.combo_stt.currentIndexChanged.connect(self._on_stt_select)
+        l_c_stt.addWidget(self.combo_stt)
+
+        self.lbl_stt_info = QLabel("Öneri: SenseVoice-Small doğrudan CPU üzerinde minimum gecikmeyle çalışır.")
+        self.lbl_stt_info.setObjectName("sub")
+        self.lbl_stt_info.setWordWrap(True)
+        l_c_stt.addWidget(self.lbl_stt_info)
+        l_models.addWidget(card_stt)
+
+        # Kart: MT
+        card_mt = QFrame()
+        card_mt.setObjectName("card")
+        l_c_mt = QVBoxLayout(card_mt)
+        l_c_mt.setSpacing(8)
+
+        lbl_engine_title = QLabel("NÖRAL ÇEVİRİ MOTORU (MT)")
+        lbl_engine_title.setObjectName("sectionHeader")
+        l_c_mt.addWidget(lbl_engine_title)
+
+        engine_row = QHBoxLayout()
+        engine_row.setSpacing(8)
+
+        self.combo_engines = QComboBox()
+        self.combo_engines.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.combo_engines.setAccessibleName("Nöral Çeviri (MT) Motoru")
+        self.combo_engines.setAccessibleDescription("Kaynak metni hedef dile çeviren yapay zeka modelini seçer.")
+        self.combo_engines.currentIndexChanged.connect(self._on_eng_select)
+
+        self.btn_download_model = QPushButton("Model Ekle")
+        self.btn_download_model.setObjectName("secondaryBtn")
+        self.btn_download_model.setAccessibleName("Model Yöneticisini Aç")
+        self.btn_download_model.setAccessibleDescription("Yeni yapay zeka modelleri indirme ve ekleme penceresini açar.")
+        self.btn_download_model.clicked.connect(self._open_model_downloader)
+
+        engine_row.addWidget(self.combo_engines, 1)
+        engine_row.addWidget(self.btn_download_model)
+        l_c_mt.addLayout(engine_row)
+
+        self.lbl_engine_info = QLabel("Aktif çeviri motoru bilgisi yükleniyor...")
+        self.lbl_engine_info.setObjectName("sub")
+        self.lbl_engine_info.setWordWrap(True)
+        l_c_mt.addWidget(self.lbl_engine_info)
+        self.populate_mt_engines()
+
+        l_models.addWidget(card_mt)
+        l_models.addStretch()
+
+        # ── TAB 3: GÖRÜNÜM ─────────────────────────────────────────────
+        tab_view = QWidget()
+        l_view = QVBoxLayout(tab_view)
+        l_view.setContentsMargins(4, 8, 4, 4)
+        l_view.setSpacing(10)
+
+        card_view = QFrame()
+        card_view.setObjectName("card")
+        l_cv = QVBoxLayout(card_view)
+        l_cv.setSpacing(12)
+
+        lbl_view_title = QLabel("ALTYAZI TİPOGRAFİSİ VE OPAKLIĞI")
+        lbl_view_title.setObjectName("sectionHeader")
+        l_cv.addWidget(lbl_view_title)
+
+        saved_f_size = self.settings.value("font_size", 18, type=int)
+        saved_f_op = self.settings.value("opacity", 85, type=int)
+        saved_f_fam = self.settings.value("font_family", "Segoe UI", type=str)
+
+        # Font boyutu
+        vbox_size = QVBoxLayout()
+        vbox_size.setSpacing(4)
+        self.lbl_size_val = QLabel(f"Yazı Boyutu: {saved_f_size} px")
+        self.lbl_size_val.setObjectName("sub")
+        self.slider_font_size = QSlider(Qt.Orientation.Horizontal)
+        self.slider_font_size.setRange(14, 34)
+        self.slider_font_size.setValue(saved_f_size)
+        self.slider_font_size.setAccessibleName("Altyazı Yazı Boyutu")
+        self.slider_font_size.setAccessibleDescription("Altyazı metninin piksel boyutunu 14 ile 34 piksel arasında ayarlar.")
+        self.slider_font_size.valueChanged.connect(self._on_style_slider_changed)
+        vbox_size.addWidget(self.lbl_size_val)
+        vbox_size.addWidget(self.slider_font_size)
+        l_cv.addLayout(vbox_size)
+
+        # Opaklık
+        vbox_op = QVBoxLayout()
+        vbox_op.setSpacing(4)
+        self.lbl_op_val = QLabel(f"Arka Plan Opaklığı: %{saved_f_op}")
+        self.lbl_op_val.setObjectName("sub")
+        self.slider_opacity = QSlider(Qt.Orientation.Horizontal)
+        self.slider_opacity.setRange(20, 100)
+        self.slider_opacity.setValue(saved_f_op)
+        self.slider_opacity.setAccessibleName("Altyazı Arka Plan Opaklığı")
+        self.slider_opacity.setAccessibleDescription("Altyazı kutusunun arka plan koyuluk oranını yüzde 20 ile yüzde 100 arasında ayarlar.")
+        self.slider_opacity.valueChanged.connect(self._on_style_slider_changed)
+        vbox_op.addWidget(self.lbl_op_val)
+        vbox_op.addWidget(self.slider_opacity)
+        l_cv.addLayout(vbox_op)
+
+        # Yazı tipi seçici
+        vbox_font = QVBoxLayout()
+        vbox_font.setSpacing(4)
+        lbl_font_header = QLabel("Yazı Tipi Ailesi")
+        lbl_font_header.setObjectName("sub")
+        self.combo_fonts = QComboBox()
+        self.combo_fonts.setAccessibleName("Altyazı Yazı Tipi Ailesi")
+        self.combo_fonts.setAccessibleDescription("Altyazı gösteriminde kullanılacak font ailesini seçer.")
+        for f_name in ["Segoe UI", "Inter", "Roboto", "Arial", "Tahoma", "Trebuchet MS", "Consolas"]:
+            self.combo_fonts.addItem(f_name)
+        idx_f = self.combo_fonts.findText(saved_f_fam)
+        if idx_f >= 0:
+            self.combo_fonts.setCurrentIndex(idx_f)
+        self.combo_fonts.currentTextChanged.connect(self._on_style_slider_changed)
+        vbox_font.addWidget(lbl_font_header)
+        vbox_font.addWidget(self.combo_fonts)
+        l_cv.addLayout(vbox_font)
+
+        l_view.addWidget(card_view)
+        l_view.addStretch()
+
+        # ── TAB 4: GELİŞMİŞ (Temiz Kılavuz Kartı) ──────────────────────
+        tab_adv = QWidget()
+        l_adv = QVBoxLayout(tab_adv)
+        l_adv.setContentsMargins(4, 8, 4, 4)
+        l_adv.setSpacing(10)
+
+        # Kısayollar Kartı
+        hk_card = QFrame()
+        hk_card.setObjectName("card")
+        l_hk = QVBoxLayout(hk_card)
+        l_hk.setSpacing(10)
+
+        lbl_hk_title = QLabel("GLOBAL KLAVYE KISAYOLLARI")
+        lbl_hk_title.setObjectName("sectionHeader")
+        l_hk.addWidget(lbl_hk_title)
+
+        self.chk_hotkeys = QCheckBox("Global Kısayolları Etkinleştir")
+        self.chk_hotkeys.setAccessibleName("Global Kısayolları Aç veya Kapat")
+        self.chk_hotkeys.setAccessibleDescription("Ctrl+Alt+H, Ctrl+Alt+P ve Ctrl+Alt+L klavye kısayollarını etkinleştirir veya devre dışı bırakır.")
+        self.chk_hotkeys.setChecked(True)
+        self.chk_hotkeys.toggled.connect(self._on_hotkeys_toggled)
+        l_hk.addWidget(self.chk_hotkeys)
+
+        grid_hk = QGridLayout()
+        grid_hk.setHorizontalSpacing(10)
+        grid_hk.setVerticalSpacing(6)
+
+        shortcuts = [
+            ("Ctrl + Alt + H", "Altyazı Penceresini Göster / Gizle"),
+            ("Ctrl + Alt + P", "Canlı Çeviriyi Başlat / Duraklat"),
+            ("Ctrl + Alt + L", "Tıklama Geçirgenliği Kilidi (Film & Oyun Modu)"),
+        ]
+        for row, (key_combo, desc) in enumerate(shortcuts):
+            lbl_key = QLabel(key_combo)
+            lbl_key.setStyleSheet("""
+                background-color: #242429;
+                color: #EDEDED;
+                font-family: Consolas, 'Courier New', monospace;
+                font-weight: 500;
+                font-size: 11px;
+                padding: 4px 8px;
+                border-radius: 5px;
+                border: none;
+            """)
+            lbl_desc = QLabel(desc)
+            lbl_desc.setStyleSheet("color: #71717A; font-size: 11px; background: transparent;")
+            grid_hk.addWidget(lbl_key, row, 0)
+            grid_hk.addWidget(lbl_desc, row, 1)
+
+        l_hk.addLayout(grid_hk)
+        l_adv.addWidget(hk_card)
+
+        # Araçlar Kartı
+        tools_card = QFrame()
+        tools_card.setObjectName("card")
+        l_tools = QVBoxLayout(tools_card)
+        l_tools.setSpacing(8)
+
+        lbl_tools_title = QLabel("SİSTEM ARAÇLARI")
+        lbl_tools_title.setObjectName("sectionHeader")
+        l_tools.addWidget(lbl_tools_title)
+
+        tools_btn_row = QHBoxLayout()
+        tools_btn_row.setSpacing(10)
+
+        self.btn_history = QPushButton("Altyazı Kaydet (SRT)")
+        self.btn_history.setObjectName("secondaryBtn")
+        self.btn_history.setAccessibleName("Altyazı Geçmişi ve SRT Dışa Aktarma")
+        self.btn_history.setAccessibleDescription("Geçmişte çevrilen altyazıları görüntüler ve SRT dosyası olarak kaydetmenizi sağlar.")
+        self.btn_history.clicked.connect(self._open_history_dialog)
+        tools_btn_row.addWidget(self.btn_history)
+
+        self.btn_check_update = QPushButton("Güncellemeleri Denetle")
+        self.btn_check_update.setObjectName("secondaryBtn")
+        self.btn_check_update.setAccessibleName("GitHub Güncellemelerini Denetle")
+        self.btn_check_update.setAccessibleDescription("GitHub sunucularından yeni bir kararlı sürüm olup olmadığını denetler.")
+        self.btn_check_update.clicked.connect(self._check_updates_action)
+        tools_btn_row.addWidget(self.btn_check_update)
+
+        l_tools.addLayout(tools_btn_row)
+
+        self.lbl_update_status = QLabel("")
+        self.lbl_update_status.setStyleSheet("color: #71717A; font-size: 11px; padding-left: 2px; background: transparent;")
+        l_tools.addWidget(self.lbl_update_status)
+
+        l_adv.addWidget(tools_card)
+
+        # Donanım Kartı
+        hw_card = QFrame()
+        hw_card.setObjectName("card")
+        l_hw = QVBoxLayout(hw_card)
+        l_hw.setSpacing(4)
+        lbl_hw_title = QLabel("DONANIM VE BELLEK DURUMU")
+        lbl_hw_title.setObjectName("sectionHeader")
+        l_hw.addWidget(lbl_hw_title)
+
+        self.lbl_hardware_stats = QLabel("Bellek durumu okunuyor...")
+        self.lbl_hardware_stats.setStyleSheet("color: #71717A; font-size: 11px; background: transparent;")
+        self.lbl_hardware_stats.setWordWrap(True)
+        l_hw.addWidget(self.lbl_hardware_stats)
+        l_adv.addWidget(hw_card)
+
+        l_adv.addStretch()
+
+        # ── Sekmeleri Ekle ─────────────────────────────────────────────
+        self.tabs.addTab(tab_basic, "Temel")
+        self.tabs.addTab(tab_models, "Modeller")
+        self.tabs.addTab(tab_view, "Görünüm")
+        self.tabs.addTab(tab_adv, "Gelişmiş")
+
+        main_layout.addWidget(self.tabs)
+
+        # ── 3. Alt Eylem Çubuğu (Bottom Action Bar) ────────────────────
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(10)
+
+        self.btn_overlay = QPushButton("Altyazı Penceresi")
+        self.btn_overlay.setObjectName("secondaryBtn")
+        self.btn_overlay.setAccessibleName("Altyazı Penceresini Göster veya Gizle")
+        self.btn_overlay.setAccessibleDescription("Masaüstündeki şeffaf altyazı penceresinin görünürlüğünü açar veya kapatır.")
+        self.btn_overlay.clicked.connect(self._toggle_overlay)
+
+        self.btn_toggle = QPushButton("Canlı Çeviriyi Başlat")
+        self.btn_toggle.setObjectName("primaryBtn")
+        self.btn_toggle.setProperty("state", "stopped")
+        self.btn_toggle.setAccessibleName("Canlı Çeviriyi Başlat veya Durdur")
+        self.btn_toggle.setAccessibleDescription("Seçili ses cihazından anlık konuşma tanıma ve çeviri akışını başlatır veya durdurur.")
+        self.btn_toggle.clicked.connect(self._toggle_stream)
+
+        btn_layout.addWidget(self.btn_overlay, 2)
+        btn_layout.addWidget(self.btn_toggle, 3)
+        main_layout.addLayout(btn_layout)
+
+        self.hw_timer = QTimer(self)
+        self.hw_timer.timeout.connect(self._update_hardware_stats)
+        self.hw_timer.start(2500)
+        QTimer.singleShot(500, self._update_hardware_stats)
+
+        self.setLayout(main_layout)
+
+    def _update_hardware_stats(self):
+        """Gerçek zamanlı VRAM ve RAM kullanımını sıfır harici paketle Windows kernel ve Linux /proc/NVML'den okur."""
+        try:
+            import ctypes, sys, os
+            ram_used_gb = 0.0
+            ram_total_gb = 0.0
+            ram_pct = 0
+
+            # 1. Sistem RAM (Windows & Linux)
+            if sys.platform == "win32":
+                class MEMORYSTATUSEX(ctypes.Structure):
+                    _fields_ = [
+                        ('dwLength', ctypes.c_ulong),
+                        ('dwMemoryLoad', ctypes.c_ulong),
+                        ('ullTotalPhys', ctypes.c_ulonglong),
+                        ('ullAvailPhys', ctypes.c_ulonglong),
+                        ('ullTotalPageFile', ctypes.c_ulonglong),
+                        ('ullAvailPageFile', ctypes.c_ulonglong),
+                        ('ullTotalVirtual', ctypes.c_ulonglong),
+                        ('ullAvailVirtual', ctypes.c_ulonglong),
+                        ('sullAvailExtendedVirtual', ctypes.c_ulonglong),
+                    ]
+                stat = MEMORYSTATUSEX()
+                stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+                ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat))
+                ram_used_gb = (stat.ullTotalPhys - stat.ullAvailPhys) / (1024**3)
+                ram_total_gb = stat.ullTotalPhys / (1024**3)
+                ram_pct = stat.dwMemoryLoad
+            else:
+                if os.path.exists("/proc/meminfo"):
+                    mem = {}
+                    with open("/proc/meminfo", "r") as f:
+                        for line in f:
+                            parts = line.split(":")
+                            if len(parts) == 2:
+                                mem[parts[0].strip()] = int(parts[1].split()[0])
+                    total_kb = mem.get("MemTotal", 0)
+                    avail_kb = mem.get("MemAvailable", 0)
+                    used_kb = total_kb - avail_kb
+                    ram_total_gb = total_kb / (1024**2)
+                    ram_used_gb = used_kb / (1024**2)
+                    ram_pct = int((used_kb / total_kb) * 100) if total_kb > 0 else 0
+
+            # 2. GPU VRAM (NVIDIA NVML - Sıfır Ekstra Yük)
+            vram_str = "VRAM: N/A"
+            try:
+                if not hasattr(self, "_nvml_ctx"):
+                    self._nvml_ctx = None
+                    if sys.platform == "win32":
+                        _lib = ctypes.windll.LoadLibrary('nvml.dll')
+                    else:
+                        _lib = ctypes.CDLL('libnvidia-ml.so.1')
+                    _lib.nvmlInit_v2()
+                    _h = ctypes.c_void_p()
+                    _lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(_h))
+                    self._nvml_ctx = (_lib, _h)
+
+                if self._nvml_ctx:
+                    _lib, _h = self._nvml_ctx
+                    class Memory(ctypes.Structure):
+                        _fields_ = [('total', ctypes.c_ulonglong), ('free', ctypes.c_ulonglong), ('used', ctypes.c_ulonglong)]
+                    mem = Memory()
+                    _lib.nvmlDeviceGetMemoryInfo(_h, ctypes.byref(mem))
+                    v_used = mem.used / (1024**3)
+                    v_total = mem.total / (1024**3)
+                    vram_str = f"GPU VRAM: {v_used:.2f} / {v_total:.1f} GB"
+            except Exception:
+                pass
+
+            self.lbl_hardware_stats.setText(f"{vram_str}  •  RAM: {ram_used_gb:.1f} / {ram_total_gb:.1f} GB (%{ram_pct})")
+        except Exception:
+            pass
+
+    def populate_devices(self, devices: List[Dict[str, Any]]):
+        """Aygıt listesini doldurur (U9: Benzersiz Aygıt ID/Index ile güvenli seçim)."""
+        self.combo_devices.blockSignals(True)
+        self.combo_devices.clear()
+        self.combo_devices.addItem("Varsayılan Sistem Sesi (Loopback)", "")
+        for idx, dev in enumerate(devices):
+            dev_id = dev.get("id", dev.get("index", dev.get("name", idx)))
+            self.combo_devices.addItem(f"{dev['name']}", dev_id)
+        self.combo_devices.blockSignals(False)
+
+    def _on_dev_select(self, idx: int):
+        dev_id = self.combo_devices.currentData()
+        self.on_device_changed.emit(dev_id or "")
+
+    def _on_stt_select(self, idx: int):
+        data = self.combo_stt.currentData()
+        if hasattr(self, "settings"):
+            self.settings.setValue("stt_engine", data)
+        if data == "paraformer":
+            self.lbl_stt_info.setText("Alibaba Paraformer-Large: Yüksek doğrulukta deyim ve anime terimi tanıma.")
+        elif data == "sensevoice":
+            self.lbl_stt_info.setText("Alibaba SenseVoice-Small: Ultra düşük gecikmeli, anlık diyalog tanıma.")
+        elif data == "whisper_turbo":
+            self.lbl_stt_info.setText("OpenAI Whisper Large-v3-Turbo: Üst düzey doğruluk ve gelişmiş çeviri.")
+        elif data == "qwen3_asr":
+            self.lbl_stt_info.setText("Alibaba Qwen3-ASR 0.6B: Arka plan müziği ve şarkılara karşı dayanıklı ASR motoru.")
+        else:
+            self.lbl_stt_info.setText("OpenAI Whisper-Small: GPU CTranslate2 ile dengeli küresel dil desteği.")
+        self.on_stt_changed.emit(data)
+
+    def _on_lang_select(self, idx: int):
+        src = self.combo_src_lang.currentData() or "zh"
+        tgt = self.combo_tgt_lang.currentData() or "tr"
+        if hasattr(self, "settings"):
+            self.settings.setValue("source_lang", src)
+            self.settings.setValue("target_lang", tgt)
+        if hasattr(self.overlay, "set_language_badge"):
+            self.overlay.set_language_badge(src, tgt)
+        self.on_language_changed.emit(src, tgt)
+
+
+    def populate_mt_engines(self, select_id: Optional[str] = None):
+        """Diskteki tüm modelleri ve Ollama modellerini dinamik olarak combobox'a doldurur."""
+        self.combo_engines.blockSignals(True)
+        self.combo_engines.clear()
+
+        # 1. Diskten taranan tüm yerel modeller (DİNAMİK)
+        try:
+            from groundear.core.model_manager import get_installed_local_models, get_model_display_name
+            local_mt = get_installed_local_models().get("mt", [])
+            for m_id in local_mt:
+                disp_name = get_model_display_name(m_id)
+                self.combo_engines.addItem(disp_name, m_id)
+        except Exception:
+            pass
+
+        # 2. Cihazdaki Ollama Modelleri (DİNAMİK)
+        try:
+            from groundear.core.model_manager import get_installed_ollama_models
+            ollama_models = get_installed_ollama_models()
+            for om in ollama_models:
+                self.combo_engines.addItem(f"Ollama: {om} (Yerel)", f"ollama:{om}")
+        except Exception:
+            pass
+
+        # 3. Harici API (OpenAI / DeepSeek / LM Studio)
+        custom_cfg = self.config.get("custom_llm", {})
+        if custom_cfg.get("api_key") or custom_cfg.get("provider") in ("openai_compatible", "lmstudio"):
+            c_name = custom_cfg.get("model_name", "Custom-API")
+            self.combo_engines.addItem(f"Harici API: {c_name}", "custom_api")
+
+        # Seçim yap (U1, U8 & U10: QSettings, tam eşleşme ve anında açıklama senkronizasyonu)
+        target = select_id or ""
+        if not target and hasattr(self, "settings"):
+            target = self.settings.value("mt_engine", "", type=str)
+        if not target:
+            target = self.config.get("translation", {}).get("engine", "")
+
+        selected_idx = 0
+        if target:
+            for i in range(self.combo_engines.count()):
+                item_data = str(self.combo_engines.itemData(i))
+                if item_data == target:
+                    selected_idx = i
+                    break
+
+        self.combo_engines.setCurrentIndex(selected_idx)
+        self.combo_engines.blockSignals(False)
+        self._on_eng_select(selected_idx)
+
+    def _open_model_downloader(self):
+        """Model indirme ve ekleme penceresini açar."""
+        try:
+            from groundear.ui.model_downloader import ModelDownloaderDialog
+            dlg = ModelDownloaderDialog(self)
+            dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
+            dlg.exec()
+        except Exception as e:
+            print(f"[ModelDownloader] Açma hatası: {e}")
+
+    def _on_eng_select(self, idx: int):
+        data = self.combo_engines.currentData()
+        if not data:
+            return
+        data_str = str(data)
+        if hasattr(self, "settings"):
+            self.settings.setValue("mt_engine", data_str)
+        if data_str.startswith("ollama:"):
+            m_name = data_str.split("ollama:", 1)[1]
+            self.lbl_engine_info.setText(f"Ollama Aktif: Cihazınızdaki '{m_name}' modeli yerel çıkarım için devrede.")
+        elif "madlad" in data_str:
+            self.lbl_engine_info.setText("Google MADLAD-400 3B: Çince diyalogları akıcı, doğal Türkçeyle çevirir.")
+        elif "1.3b" in data_str:
+            self.lbl_engine_info.setText("Meta NLLB-200 1.3B: Ultra düşük gecikmeli, anlık Türkçe çeviri motoru.")
+        elif "3.3b" in data_str:
+            self.lbl_engine_info.setText("Meta NLLB-200 3.3B: Yüksek doğruluk ve geniş kelime haznesi (~3.1 GB VRAM).")
+        elif "custom_api" in data_str:
+            self.lbl_engine_info.setText("Harici API: Uzak sunucu (OpenAI / DeepSeek / LM Studio) bulut çıkarımı.")
+        elif "600m" in data_str:
+            self.lbl_engine_info.setText("Meta NLLB-200 600M: Ultra hafif CPU çeviri modu.")
+        elif "qwen" in data_str:
+            self.lbl_engine_info.setText(f"Alibaba Qwen2.5 Decoder-Only: Doğrudan akıcı diyalog çevirisi ({data_str}).")
+        else:
+            self.lbl_engine_info.setText(f"Aktif Yerel Çeviri Motoru: {data_str}")
+        self.on_engine_changed.emit(data_str)
+
+    def _toggle_stream(self):
+        self.is_active = not self.is_active
+        if self.is_active:
+            self.btn_toggle.setText("Çeviriyi Durdur")
+            self.btn_toggle.setAccessibleName("Canlı Çeviriyi Durdur")
+            self.btn_toggle.setProperty("state", "running")
+            self.set_engine_status("active", "Canlı Çeviri Aktif")
+            play_accessibility_cue("start")
+        else:
+            self.btn_toggle.setText("Canlı Çeviriyi Başlat")
+            self.btn_toggle.setAccessibleName("Canlı Çeviriyi Başlat")
+            self.btn_toggle.setProperty("state", "stopped")
+            self.audio_bar.setValue(0)
+            if hasattr(self, "lbl_vu_pct"):
+                self.lbl_vu_pct.setText("0%")
+            self.set_engine_status("ready", "Hazır")
+            play_accessibility_cue("stop")
+        self.btn_toggle.style().unpolish(self.btn_toggle)
+        self.btn_toggle.style().polish(self.btn_toggle)
+
+        self.on_toggle_pipeline.emit(self.is_active)
+
+    def _toggle_overlay(self):
+        if self.overlay.isVisible():
+            self.overlay.hide()
+            play_accessibility_cue("stop")
+        else:
+            self.overlay.show()
+            self.overlay.raise_()
+            play_accessibility_cue("start")
+
+    def _set_audio_level(self, level_pct: int):
+        val = min(100, max(0, level_pct))
+        self.audio_bar.setValue(val)
+        if hasattr(self, "lbl_vu_pct"):
+            self.lbl_vu_pct.setText(f"{val}%")
+
+    def update_audio_level(self, level_pct: int):
+        self.update_level_signal.emit(level_pct)
+
+    def _on_style_slider_changed(self):
+        sz = self.slider_font_size.value()
+        op = self.slider_opacity.value()
+        font_fam = self.combo_fonts.currentText()
+        self.lbl_size_val.setText(f"Yazı Boyutu: {sz}px")
+        self.lbl_op_val.setText(f"Opaklık: %{op}")
+        if hasattr(self, "settings"):
+            self.settings.setValue("font_size", sz)
+            self.settings.setValue("opacity", op)
+            self.settings.setValue("font_family", font_fam)
+        if hasattr(self.overlay, "apply_custom_style"):
+            self.overlay.apply_custom_style(sz, op, font_fam)
+
+    def _open_history_dialog(self):
+        from groundear.ui.history_dialog import SubtitleHistoryDialog
+        if hasattr(self.overlay, "history_manager"):
+            dlg = SubtitleHistoryDialog(self.overlay.history_manager, parent=self)
+            dlg.exec()
+
+    def _check_updates_action(self):
+        import threading
+        from groundear.utils.logger import get_logger
+        log = get_logger()
+
+        self.btn_check_update.setEnabled(False)
+        self.btn_check_update.setText("⏳ Denetleniyor...")
+        if hasattr(self, "lbl_update_status"):
+            self.lbl_update_status.setText("GitHub sürüm sunucusuna bağlanılıyor...")
+        log.info("[ControlPanel] Kullanıcı tarafından 'Güncellemeleri Denetle' tetiklendi.")
+
+        def _worker():
+            try:
+                from groundear.utils.updater import check_for_updates
+                info = check_for_updates(timeout_sec=4.0)
+                log.info(f"[ControlPanel] Güncelleme sorgusu sonucu: {info.get('latest_version') if info else 'None'}")
+                self.on_update_check_finished.emit(info)
+            except Exception as e:
+                log.error(f"[ControlPanel] Güncelleme denetimi arka plan hatası: {e}", exc_info=True)
+                self.on_update_check_finished.emit(None)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _handle_update_result(self, info):
+        self.btn_check_update.setEnabled(True)
+        self.btn_check_update.setText("🚀 Güncellemeleri Denetle")
+        import groundear
+        current_v = getattr(groundear, "__version__", "1.0.0")
+
+        if not info:
+            if hasattr(self, "lbl_update_status"):
+                self.lbl_update_status.setText(f"✅ Sisteminiz güncel (v{current_v})")
+            QMessageBox.information(
+                self,
+                "Güncelleme Durumu",
+                f"Şu an en güncel kararlı sürümü (v{current_v}) kullanıyorsunuz veya GitHub sunucusunda yeni bir sürüm bulunamadı."
+            )
+            return
+
+        if info.get("has_update"):
+            latest_v = info.get("latest_version", "")
+            if hasattr(self, "lbl_update_status"):
+                self.lbl_update_status.setText(f"🎉 Yeni sürüm mevcut: v{latest_v}!")
+            reply = QMessageBox.question(
+                self,
+                "Yeni Sürüm Bulundu!",
+                f"Yeni sürüm mevcut: v{latest_v} (Mevcut: v{current_v})\n\n"
+                f"Yenilikler:\n{info.get('release_notes', '')[:350]}\n\n"
+                f"İndirme ve sürüm sayfasını tarayıcınızda açmak ister misiniz?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                import webbrowser
+                webbrowser.open(info.get("html_url", "https://github.com/TunahanBasri/GroundEar/releases"))
+        else:
+            if hasattr(self, "lbl_update_status"):
+                self.lbl_update_status.setText(f"✅ Sisteminiz güncel (v{current_v})")
+            QMessageBox.information(
+                self,
+                "Sürüm Güncel",
+                f"Tebrikler! GroundEar v{current_v} zaten en son sürümdür."
+            )
+
+    def _init_hotkeys(self):
+        try:
+            from groundear.ui.hotkeys import GlobalHotkeyManager
+            self.hotkey_mgr = GlobalHotkeyManager(self)
+            self.hotkey_mgr.hotkey_toggle_overlay.connect(self._toggle_overlay)
+            self.hotkey_mgr.hotkey_toggle_pause.connect(self._toggle_stream)
+            self.hotkey_mgr.hotkey_toggle_lock.connect(self.overlay.toggle_lock_click_through)
+            if hasattr(self, "chk_hotkeys") and self.chk_hotkeys.isChecked():
+                self.hotkey_mgr.start()
+        except Exception as e:
+            print(f"[Hotkeys Warning] Kısayol yöneticisi başlatılamadı: {e}")
+
+    def _on_hotkeys_toggled(self, checked: bool):
+        if hasattr(self, "hotkey_mgr"):
+            if checked:
+                self.hotkey_mgr.start()
+                play_accessibility_cue("start")
+            else:
+                self.hotkey_mgr.stop()
+                play_accessibility_cue("stop")

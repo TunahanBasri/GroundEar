@@ -1,0 +1,651 @@
+"""
+GroundEar :: CLI Run Giriş Noktası (PySide6 Canlı Altyazı Yöneticisi)
+"""
+import sys
+import os
+import time
+import importlib.util
+import yaml
+import queue
+import threading
+import numpy as np
+from pathlib import Path
+from typing import Optional, Any
+
+# Windows terminal UTF-8 desteği
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+# Linux Wayland / X11 platform bayrağı
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
+
+from groundear.utils.logger import get_logger, collect_system_diagnostics
+logger = get_logger()
+
+from groundear.ui.overlay import ControlPanel, SubtitleOverlay, QApplication, HAS_GUI
+
+if sys.platform == "win32":
+    from groundear.drivers.audio.wasapi import WASAPICapture as AudioCapture
+else:
+    from groundear.drivers.audio.linux_cascade import LinuxAudioCascade as AudioCapture
+
+
+def _deep_merge_dict(source: dict, destination: dict) -> dict:
+    """destination sözlüğünü source (varsayılan) ile derinlemesine tamamlar."""
+    for key, value in source.items():
+        if isinstance(value, dict):
+            node = destination.setdefault(key, {})
+            if isinstance(node, dict):
+                _deep_merge_dict(value, node)
+        else:
+            destination.setdefault(key, value)
+    return destination
+
+
+def load_config(config_path: Optional[str] = None) -> dict:
+    default_config: dict = {
+        "audio": {"driver": "auto", "sample_rate": 48000, "target_rate": 16000, "channels": 2},
+        "vad": {"mode": "energy", "threshold": 0.005, "silence_threshold_sec": 0.75, "chunk_duration_sec": 4.5},
+        "segmentation": {"preset": "donghua"},
+        "translation": {"source_lang": "zh", "target_lang": "tr", "engine": "nllb_ct2_1.3b"},
+        "stt": {"engine": "sensevoice"},
+        "engines": {"force_stt": "", "force_mt": "", "force_device": ""},
+        "models": {"stt_dir": "models/stt", "mt_dir": "models/mt", "vad_dir": "models/vad"},
+        "ui": {"font_size": 22, "bg_opacity": 0.75}
+    }
+
+    if config_path is None:
+        if getattr(sys, "frozen", False):
+            candidates = [
+                Path(sys.executable).parent / "config.yaml",
+                Path.cwd() / "config.yaml",
+                Path(getattr(sys, "_MEIPASS", "")) / "config.yaml"
+            ]
+            for c in candidates:
+                if c.exists():
+                    config_path = str(c)
+                    break
+
+        if config_path is None:
+            # Repo kökü / config.yaml
+            root_cfg = Path(__file__).resolve().parent.parent.parent.parent / "config.yaml"
+            if root_cfg.exists():
+                config_path = str(root_cfg)
+            else:
+                base_dir = os.path.dirname(os.path.abspath(__file__))
+                config_path = os.path.join(base_dir, "config.yaml")
+
+    user_config = {}
+    if config_path and os.path.exists(config_path):
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                user_config = yaml.safe_load(f) or {}
+        except Exception:
+            user_config = {}
+
+    return _deep_merge_dict(default_config, user_config)
+
+
+class ApplicationPipeline:
+    """
+    GroundEar Çekirdek Boru Hattı — STT, MT, VAD ve Ses döngüsünü koordine eder.
+    """
+
+    def __init__(self, config: dict, overlay: SubtitleOverlay, control_panel: ControlPanel):
+        self.config = config
+        self.overlay = overlay
+        self.control_panel = control_panel
+
+        # Dil Çifti Başlangıç Değerleri
+        src_init = config.get("translation", {}).get("source_lang", "zh")
+        tgt_init = config.get("translation", {}).get("target_lang", "tr")
+        if control_panel and hasattr(control_panel, "combo_src_lang"):
+            src_init = control_panel.combo_src_lang.currentData() or src_init
+        if control_panel and hasattr(control_panel, "combo_tgt_lang"):
+            tgt_init = control_panel.combo_tgt_lang.currentData() or tgt_init
+
+        self.source_lang = src_init
+        self.target_lang = tgt_init
+
+        self.stt_queue = queue.Queue(maxsize=15)
+        self.mt_queue = queue.Queue(maxsize=10)
+
+        # 1. VAD (Akustik Enerji / Silero-VAD)
+        from groundear.drivers.audio.vad import VoiceActivityDetector
+        vad_cfg = config.get("vad", {})
+        vad_mode = vad_cfg.get("mode", "energy")
+        vad_thresh = vad_cfg.get("threshold", 0.005 if vad_mode == "energy" else 0.35)
+        chunk_dur = vad_cfg.get("chunk_duration_sec", 4.5)
+        silence_dur = vad_cfg.get("silence_threshold_sec", 0.75)
+        self.vad = VoiceActivityDetector(
+            sample_rate=config.get("audio", {}).get("target_rate", 16000),
+            mode=vad_mode,
+            threshold=vad_thresh,
+            chunk_duration_sec=chunk_dur,
+            silence_threshold_sec=silence_dur
+        )
+
+        # 2. STT Motoru (Arka Planda Yüklenecek)
+        self.stt_lock = threading.Lock()
+        self.stt_engines = {}
+        if control_panel and hasattr(control_panel, "combo_stt") and control_panel.combo_stt.currentData():
+            self.current_stt_name = control_panel.combo_stt.currentData()
+        else:
+            self.current_stt_name = config.get("stt", {}).get("engine", "whisper")
+
+        # 3. MT Motoru (Arka Planda Yüklenecek)
+        self.mt_lock = threading.Lock()
+        self.qwen_engine = None
+        self.nllb_1_3b_engine = None
+        self.nllb_600m_engine = None
+        self.active_mt = None
+        if control_panel and hasattr(control_panel, "combo_engines") and control_panel.combo_engines.currentData():
+            self.current_engine_name = control_panel.combo_engines.currentData()
+        else:
+            self.current_engine_name = config.get("translation", {}).get("engine", "nllb_ct2_1.3b")
+
+        # 4. Ses Sürücüsü
+        sample_rate = config.get("audio", {}).get("sample_rate", 16000)
+        self.audio_backend = AudioCapture(sample_rate=sample_rate)
+
+        self.is_running = False
+        self.models_loaded = False
+        self.model_load_error: Optional[str] = None
+        self._model_loading = False
+        self._last_vu_time = 0.0
+
+    def _async_load_models(self):
+        """Ağır yapay zeka modellerini arka planda yükler, UI donmasını önler."""
+        try:
+            logger.info("[Pipeline] Modeller arka planda yükleniyor...")
+            missing = self._preflight_selected_engines()
+            if missing:
+                raise RuntimeError("Eksik kurulum: " + "; ".join(missing))
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("⏳ STT Hazırlanıyor...", "#f39c12")
+
+            if not self._init_stt_engine(self.current_stt_name):
+                raise RuntimeError(f"STT motoru başlatılamadı: {self.current_stt_name}")
+
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("⏳ MT Hazırlanıyor...", "#f39c12")
+
+            if not self._init_mt_engine(self.current_engine_name):
+                raise RuntimeError(f"Çeviri motoru başlatılamadı: {self.current_engine_name}")
+
+            self.models_loaded = True
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("● CANLI", "#00d2d3")
+            logger.info("[Pipeline] Tüm yapay zeka modelleri başarıyla yüklendi!")
+            return True
+        except Exception as e:
+            self.models_loaded = False
+            self.model_load_error = str(e)
+            logger.error(f"[Pipeline] Arka plan model yükleme hatası: {e}", exc_info=True)
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("⚠️ Model Hatası — Tıklayın", "#e74c3c", detail=str(e))
+            return False
+        finally:
+            self._model_loading = False
+
+    def _preflight_selected_engines(self) -> list[str]:
+        """Seçili yerel motorların temel paket ve model dosyalarını denetler."""
+        from groundear.core.model_manager import get_model_path
+
+        missing: list[str] = []
+        stt_key = self.current_stt_name.lower().strip()
+        if stt_key == "sensevoice":
+            if importlib.util.find_spec("sherpa_onnx") is None:
+                missing.append("SenseVoice için sherpa-onnx paketi")
+            stt_dir = get_model_path("stt", "sensevoice")
+            if not ((stt_dir / "model.int8.onnx").is_file() and (stt_dir / "tokens.txt").is_file()):
+                missing.append(f"SenseVoice model dosyaları ({stt_dir})")
+
+        mt_key = self.current_engine_name.lower().strip()
+        if not mt_key.startswith("ollama:") and mt_key not in {"custom_api", "qwen"}:
+            for package in ("ctranslate2", "transformers", "sentencepiece"):
+                if importlib.util.find_spec(package) is None:
+                    missing.append(f"çeviri için {package} paketi")
+            mt_dir = get_model_path("mt", self.current_engine_name)
+            if not (mt_dir / "model.bin").is_file():
+                missing.append(f"çeviri modeli ({mt_dir})")
+        return missing
+
+    def _init_stt_engine(self, engine_name: str):
+        engine_key = engine_name.lower().strip()
+        if engine_key in ("mock", "dummy", "none"):
+            self.current_stt_name = engine_key
+            return True
+        with self.stt_lock:
+            if hasattr(self, "current_stt_name") and self.current_stt_name == engine_key and engine_key in self.stt_engines:
+                return self._engine_is_ready(self.stt_engines[engine_key])
+            try:
+                if hasattr(self, "current_stt_name") and self.current_stt_name and self.current_stt_name != engine_key:
+                    if self.current_stt_name in self.stt_engines:
+                        old_eng = self.stt_engines.pop(self.current_stt_name)
+                        if hasattr(old_eng, "unload"):
+                            old_eng.unload()
+                        del old_eng
+                        import gc
+                        gc.collect()
+                        try:
+                            import torch
+                            if torch.cuda.is_available():
+                                torch.cuda.empty_cache()
+                        except Exception:
+                            pass
+                        logger.info(f"[Pipeline] Eski STT motoru ({self.current_stt_name}) tahliye edildi.")
+
+                if engine_key not in self.stt_engines:
+                    logger.info(f"[Pipeline] STT motoru yükleniyor: {engine_key}...")
+                    from groundear.core.languages import resolve_whisper_code
+                    whisper_lang = resolve_whisper_code(self.source_lang)
+                    if "turbo" in engine_key:
+                        from groundear.drivers.stt.whisper_engine import WhisperTurboSTT
+                        self.stt_engines[engine_key] = WhisperTurboSTT(language=whisper_lang, config=self.config)
+                    elif "qwen" in engine_key:
+                        from groundear.drivers.stt.qwen3_asr_engine import Qwen3ASR
+                        self.stt_engines[engine_key] = Qwen3ASR(language=whisper_lang, config=self.config)
+                    elif "paraformer" in engine_key:
+                        from groundear.drivers.stt.paraformer_engine import ParaformerSTT
+                        self.stt_engines[engine_key] = ParaformerSTT(language="zh", config=self.config)
+                    elif "whisper" in engine_key:
+                        from groundear.drivers.stt.whisper_engine import WhisperSTT
+                        self.stt_engines[engine_key] = WhisperSTT(language=whisper_lang, config=self.config)
+                    else:
+                        from groundear.drivers.stt.sensevoice_engine import SenseVoiceSTT
+                        self.stt_engines[engine_key] = SenseVoiceSTT(language=self.source_lang, config=self.config)
+                self.current_stt_name = engine_key
+                if not self._engine_is_ready(self.stt_engines.get(engine_key)):
+                    raise RuntimeError("motor hazır bir tanıyıcı oluşturamadı")
+                logger.info(f"[Pipeline] STT motoru ({engine_key}) başarıyla hazır!")
+                return True
+            except Exception as e:
+                logger.error(f"[Pipeline] STT motoru ({engine_name}) başlatılırken hata: {e}", exc_info=True)
+                return False
+
+    def _init_mt_engine(self, engine_name: str):
+        engine_key = engine_name.lower().strip()
+        if engine_key in ("mock", "dummy", "none"):
+            self.current_engine_name = engine_name
+            return True
+        with self.mt_lock:
+            if hasattr(self, "active_mt") and self.active_mt is not None and getattr(self.active_mt, "model_name", None) == engine_name:
+                return self._engine_is_ready(self.active_mt)
+            try:
+                # Önceki motorun VRAM'ini temizle
+                if hasattr(self, "active_mt") and self.active_mt and hasattr(self.active_mt, "unload"):
+                    try:
+                        self.active_mt.unload()
+                    except Exception:
+                        pass
+
+                if engine_name.startswith("ollama:"):
+                    from groundear.drivers.mt.qwen_engine import QwenTranslator
+                    model_name = engine_name.split("ollama:", 1)[1]
+                    logger.info(f"[Pipeline] Dinamik Ollama modeli seçildi: {model_name}")
+                    self.active_mt = QwenTranslator(
+                        model_name=model_name,
+                        source_lang=self.source_lang,
+                        target_lang=self.target_lang,
+                        config=self.config
+                    )
+                elif engine_key in ("custom_api", "qwen_api"):
+                    from groundear.drivers.mt.qwen_engine import QwenTranslator
+                    if self.qwen_engine is None:
+                        self.qwen_engine = QwenTranslator(
+                            source_lang=self.source_lang,
+                            target_lang=self.target_lang,
+                            config=self.config
+                        )
+                    else:
+                        self.qwen_engine.set_languages(self.source_lang, self.target_lang)
+                    self.active_mt = self.qwen_engine
+                elif "qwen" in engine_key and not engine_key.startswith("ollama:"):
+                    # Qwen2.5 CTranslate2 Decoder-Only Generator Motoru
+                    from groundear.drivers.mt.qwen25_ct2_engine import Qwen25CT2Translator
+                    logger.info(f"[Pipeline] Qwen2.5 CT2 Decoder-Only motoru yükleniyor: {engine_name}...")
+                    size = "0.5b" if "0.5b" in engine_key else "1.5b"
+                    self.active_mt = Qwen25CT2Translator(
+                        source_lang=self.source_lang,
+                        target_lang=self.target_lang,
+                        model_size=size,
+                        config=self.config
+                    )
+                else:
+                    # Dinamik Evrensel CTranslate2 Motoru (MADLAD, NLLB, cevirenmodel2.7b vb.)
+                    from groundear.drivers.mt.universal_ct2 import UniversalCT2Translator
+                    logger.info(f"[Pipeline] Evrensel CT2 çeviri motoru yükleniyor: {engine_name}...")
+                    self.active_mt = UniversalCT2Translator(
+                        model_name=engine_name,
+                        source_lang=self.source_lang,
+                        target_lang=self.target_lang,
+                        config=self.config
+                    )
+                self.current_engine_name = engine_name
+                if not self._engine_is_ready(self.active_mt):
+                    raise RuntimeError("motor hazır bir çevirici oluşturamadı")
+                logger.info(f"[Pipeline] Çeviri motoru ({engine_name}) başarıyla hazır!")
+                return True
+            except Exception as e:
+                logger.error(f"[Pipeline] Çeviri motoru ({engine_name}) başlatılırken hata: {e}", exc_info=True)
+                return False
+
+    @staticmethod
+    def _engine_is_ready(engine: Any) -> bool:
+        """Sürücülerin sessiz başlangıç hatalarını ortak biçimde algılar."""
+        if engine is None:
+            return False
+        if hasattr(engine, "recognizer"):
+            return engine.recognizer is not None
+        if hasattr(engine, "translator"):
+            return engine.translator is not None
+        if hasattr(engine, "generator"):
+            return engine.generator is not None
+        return True
+
+    def switch_languages(self, source_lang: str, target_lang: str):
+        """Kullanıcı arayüzünden seçilen dilleri dinamik günceller."""
+        self.source_lang = source_lang
+        self.target_lang = target_lang
+        logger.info(f"[Pipeline] Diller güncellendi: {source_lang} ➔ {target_lang}")
+        if hasattr(self, "active_mt") and self.active_mt is not None:
+            if hasattr(self.active_mt, "set_languages"):
+                try:
+                    self.active_mt.set_languages(source_lang, target_lang)
+                except Exception as e:
+                    logger.warning(f"[Pipeline] MT motoru dilleri güncellenemedi: {e}")
+            else:
+                threading.Thread(target=self._init_mt_engine, args=(self.current_engine_name,), daemon=True).start()
+
+    def switch_translation_engine(self, engine_name: str):
+        self.current_engine_name = engine_name
+        if not self.models_loaded:
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("● HAZIR — 'Başlat' düğmesine tıklayın", "#0A84FF")
+            return
+        threading.Thread(target=self._init_mt_engine, args=(engine_name,), daemon=True).start()
+
+    def switch_stt_engine(self, engine_name: str):
+        self.current_stt_name = engine_name.lower().strip()
+        if not self.models_loaded:
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("● HAZIR — Başlat'a basın", "#3498db")
+            return
+        threading.Thread(target=self._init_stt_engine, args=(engine_name,), daemon=True).start()
+
+    def switch_audio_device(self, device_name_or_index: Any):
+        try:
+            if hasattr(self.audio_backend, "set_device"):
+                self.audio_backend.set_device(device_name_or_index or None)
+            elif hasattr(self.audio_backend, "switch_device"):
+                self.audio_backend.switch_device(device_name_or_index)
+        except Exception as e:
+            logger.error(f"[Pipeline] Ses aygıtı değiştirilirken hata: {e}")
+
+    def audio_callback(self, audio_chunk: np.ndarray):
+        if not self.is_running:
+            return
+
+        try:
+            # 1. Canlı Ses Seviyesi İndikatörü (VU Metre - 65ms Throttling)
+            if audio_chunk is not None and len(audio_chunk) > 0:
+                now = time.time()
+                if now - self._last_vu_time > 0.065:
+                    self._last_vu_time = now
+                    rms = float(np.sqrt(np.mean(np.square(audio_chunk))))
+                    if not np.isfinite(rms):
+                        rms = 0.0
+                    # 0.0015 altı oda gürültüsü; 0.05 tepe ses seviyesi
+                    if rms < 0.0015:
+                        level_pct = 0
+                    else:
+                        level_pct = int(min(100, max(0, (rms / 0.045) * 100)))
+
+                    if hasattr(self, "control_panel") and self.control_panel is not None:
+                        self.control_panel.update_audio_level(level_pct)
+                    if hasattr(self, "overlay") and self.overlay is not None:
+                        self.overlay.update_audio_level(level_pct)
+
+            # 2. VAD Konuşma Ayrıştırma
+            speech_segment = self.vad.process_chunk(audio_chunk)
+            if speech_segment is not None and len(speech_segment) > 0:
+                try:
+                    self.stt_queue.put_nowait(speech_segment)
+                except queue.Full:
+                    try:
+                        self.stt_queue.get_nowait()
+                    except queue.Empty:
+                        pass
+                    self.stt_queue.put_nowait(speech_segment)
+        except Exception as e:
+            logger.debug(f"[Pipeline Audio Callback Exception]: {e}")
+
+    def stt_worker(self):
+        while self.is_running:
+            try:
+                audio_data = self.stt_queue.get(timeout=0.2)
+            except queue.Empty:
+                continue
+
+            try:
+                with self.stt_lock:
+                    stt_engine = self.stt_engines.get(self.current_stt_name)
+                if not stt_engine:
+                    continue
+
+                text = stt_engine.transcribe(audio_data)
+                if text and text.strip():
+                    clean_filler = text.strip("。，、！？.!? ")
+                    if clean_filler in {"嗯", "哦", "啊", "呃", "噢", "唔", "嗯嗯", "嗯嗯嗯", "哦哦", "哦哦哦", "啊啊", "哼", "哎"}:
+                        continue
+                    logger.debug(f"[STT ({self.current_stt_name})]: {text}")
+                    self.overlay.update_chinese(text)
+                    try:
+                        self.mt_queue.put_nowait(text)
+                    except queue.Full:
+                        try:
+                            self.mt_queue.get_nowait()
+                        except queue.Empty:
+                            pass
+                        self.mt_queue.put_nowait(text)
+            except Exception as e:
+                logger.error(f"[STT Worker Error]: {e}", exc_info=True)
+            finally:
+                self.stt_queue.task_done()
+
+    def mt_worker(self):
+        while self.is_running:
+            try:
+                zh_text = self.mt_queue.get(timeout=0.2)
+            except queue.Empty:
+                continue
+
+            try:
+                with self.mt_lock:
+                    active_mt = self.active_mt
+                if not active_mt:
+                    continue
+                tr_text = active_mt.translate(zh_text)
+
+                if tr_text and tr_text.strip():
+                    logger.debug(f"[Altyazı (Türkçe)]: {tr_text}")
+                    self.overlay.update_bilingual(zh_text, tr_text)
+            except Exception as e:
+                logger.error(f"[MT Worker Error]: {e}", exc_info=True)
+            finally:
+                self.mt_queue.task_done()
+
+    def start(self):
+        if self.is_running:
+            return
+        if not self.models_loaded:
+            if self._model_loading:
+                return
+            self._model_loading = True
+            self.model_load_error = None
+            if hasattr(self.overlay, "update_status"):
+                self.overlay.update_status("⏳ Seçili modeller yükleniyor...", "#f39c12")
+            threading.Thread(
+                target=self._load_models_and_start,
+                name="ModelLoaderThread",
+                daemon=True,
+            ).start()
+            return
+        self._start_runtime()
+
+    def _load_models_and_start(self):
+        """Model seçimi tamamlandıktan sonra ses hattını başlatır."""
+        if self._async_load_models():
+            self._start_runtime()
+
+    def _start_runtime(self):
+        if self.is_running:
+            return
+        self.is_running = True
+        threading.Thread(target=self.stt_worker, name="STTWorkerThread", daemon=True).start()
+        threading.Thread(target=self.mt_worker, name="MTWorkerThread", daemon=True).start()
+        self.audio_backend.start(self.audio_callback)
+        logger.info("[Pipeline] GroundEar Canlı Altyazı Motoru Aktif!")
+
+    def stop(self):
+        self.is_running = False
+        self.audio_backend.stop()
+        if hasattr(self.overlay, "update_status") and not self._model_loading:
+            self.overlay.update_status("● DURDURULDU — 'Başlat' düğmesine tıklayın", "#8E8E93")
+        logger.info("[Pipeline] GroundEar Motoru Durduruldu.")
+
+    def toggle(self, active: bool):
+        if active:
+            self.start()
+        else:
+            self.stop()
+
+
+def check_single_instance() -> Any:
+    """Windows ve Linux üzerinde tek kopya (Single Instance) kilidi sağlar."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            # Evrensel GroundEar Mutex
+            MUTEX_NAME = "GroundEar_SingleInstance_Mutex_v2"
+            kernel32 = ctypes.windll.kernel32
+            mutex = kernel32.CreateMutexW(None, False, MUTEX_NAME)
+            last_error = kernel32.GetLastError()
+            ERROR_ALREADY_EXISTS = 183
+            if last_error == ERROR_ALREADY_EXISTS:
+                return None  # Zaten açık!
+            return mutex
+        except Exception:
+            return True
+    return True
+
+
+def main():
+    if not HAS_GUI:
+        print("\n" + "="*70)
+        print(" [BİLGİLENDİRME] PySide6 bu Python ortamında kurulu değil!")
+        print(" GUI modunu çalıştırmak için: pip install groundear[gui]")
+        print("="*70 + "\n")
+        sys.exit(1)
+
+    # 1. Tek Kopya Kilidi Kontrolü (Single Instance Guard)
+    instance_mutex = check_single_instance()
+    if instance_mutex is None:
+        logger.warning("[SingleInstance] GroundEar zaten çalışıyor! Yeni kopya başlatılmadı.")
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            hwnd = user32.FindWindowW(None, "GroundEar - Kontrol Masası")
+            if hwnd:
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                user32.SetForegroundWindow(hwnd)
+            else:
+                user32.MessageBoxW(0, "GroundEar zaten arka planda çalışıyor!\nGörev çubuğunu veya sistem tepsisini kontrol edin.", "GroundEar", 0x40)
+        except Exception:
+            pass
+        sys.exit(0)
+
+    logger.info("=== GroundEar Canlı Altyazı ve Çeviri Uygulaması Başlatılıyor ===")
+    config = load_config()
+
+    app = QApplication(sys.argv)
+    
+    # Teşhis raporu varsayılan olarak kapalıdır; yalnızca kullanıcı açarsa yazılır.
+    if config.get("privacy", {}).get("collect_diagnostics", False):
+        threading.Thread(target=collect_system_diagnostics, name="DiagnosticsThread", daemon=True).start()
+    
+    # Uygulama genelinde simge tanımla
+    try:
+        from PySide6.QtGui import QIcon
+        base_dir = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        app_icon_path = os.path.join(base_dir, "app_icon.ico")
+        if os.path.exists(app_icon_path):
+            app.setWindowIcon(QIcon(app_icon_path))
+    except Exception:
+        pass
+        
+    # --- İLK KURULUM SİHİRBAZI ---
+    try:
+        from groundear.ui.setup_wizard import SetupWizardDialog
+        wizard = SetupWizardDialog(config=config)
+        needs_setup = not wizard.check_system()
+        if needs_setup:
+            wizard.exec()
+    except Exception as e:
+        logger.warning(f"Kurulum Sihirbazı açılamadı: {e}")
+
+    overlay = SubtitleOverlay(config=config)
+    panel = ControlPanel(overlay=overlay, config=config)
+
+    # 2. Arayüzü ANINDA 1. saniyede ekranda göster (Kullanıcı hiç beklemez)
+    overlay.show()
+    panel.show()
+    panel.activateWindow()
+    panel.raise_()
+    app.processEvents()
+    logger.info("Arayüz ekranda görüntülendi.")
+
+    # 3. Ses aygıtlarını listele (10ms senkron, sıfır çakışma)
+    if hasattr(AudioCapture, "get_output_devices"):
+        try:
+            logger.info("Ses aygıtları taranıyor...")
+            devices = AudioCapture.get_output_devices()
+            panel.populate_devices(devices)
+            logger.info(f"Ses aygıtları hazır: {len(devices)} aktif aygıt listelendi.")
+        except Exception as e:
+            logger.warning(f"Ses aygıtları listelenirken hata: {e}")
+
+    # 4. Boru hattını başlat (Modeller arka planda asenkron yüklenir)
+    logger.info("Boru hattı oluşturuluyor...")
+    pipeline = ApplicationPipeline(config=config, overlay=overlay, control_panel=panel)
+
+    panel.on_toggle_pipeline.connect(pipeline.toggle)
+    panel.on_device_changed.connect(pipeline.switch_audio_device)
+    panel.on_language_changed.connect(pipeline.switch_languages)
+    panel.on_stt_changed.connect(pipeline.switch_stt_engine)
+    panel.on_engine_changed.connect(pipeline.switch_translation_engine)
+
+    logger.info("Sistem hazır. Modelleri yüklemek ve çeviriyi başlatmak için arayüzdeki 'CANLI ÇEVİRİYİ BAŞLAT' düğmesine tıklayın.")
+
+    try:
+        ret = app.exec()
+        pipeline.stop()
+        sys.exit(ret)
+    except KeyboardInterrupt:
+        pipeline.stop()
+        sys.exit(0)
+    except Exception as e:
+        logger.critical(f"Ana döngü hatası: {e}", exc_info=True)
+        pipeline.stop()
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

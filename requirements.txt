@@ -1,0 +1,35 @@
+# GroundEar :: Universal Requirements (Windows & Linux)
+# Python 3.10+ (Windows 11 / Linux PipeWire / Ubuntu / Arch)
+
+# Core & Configuration
+pyyaml>=6.0
+numpy>=1.24.0
+scipy>=1.10.0
+requests>=2.31.0
+huggingface-hub>=0.23.0
+
+# User Interface (PySide6 / Qt6 60 FPS Transparent Overlay)
+PySide6>=6.5.0
+
+# Hardware Audio Capture & Loopback Drivers
+pyaudiowpatch>=0.2.12; sys_platform == 'win32'
+sounddevice>=0.4.6; sys_platform == 'linux'
+soundcard>=0.4.3; sys_platform == 'linux'
+
+# Voice Activity Detection (VAD)
+silero-vad>=5.0
+onnxruntime>=1.16.0
+
+# Speech-to-Text (STT) Engines
+torch>=2.0.0
+faster-whisper>=1.0.0
+sherpa-onnx>=1.10.0
+
+# Neural Machine Translation (NMT / LLM) Engines
+ctranslate2>=4.0.0
+nvidia-cublas-cu12>=12.1.3; sys_platform == 'win32'
+nvidia-cudnn-cu12>=9.1.0; sys_platform == 'win32'
+transformers>=4.35.0
+sentencepiece>=0.1.99
+ollama>=0.2.0
+
