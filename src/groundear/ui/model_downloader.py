@@ -36,6 +36,7 @@ from .theme import (
     THEME_BG, THEME_SURFACE, THEME_ELEVATED, THEME_ACCENT_BLUE,
     THEME_ACCENT_GREEN, THEME_TEXT, THEME_TEXT_MUTED
 )
+from groundear.ui.i18n import t
 
 
 class ModelDownloaderDialog(QDialog):
@@ -47,7 +48,7 @@ class ModelDownloaderDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("📥 Model Yöneticisi & İndirici (Model Hub)")
+        self.setWindowTitle(t("hub_title"))
         self.resize(540, 500)
         self.is_downloading = False
         self.cancel_event = threading.Event()
@@ -134,9 +135,9 @@ class ModelDownloaderDialog(QDialog):
         main_layout.setContentsMargins(18, 18, 18, 18)
         main_layout.setSpacing(12)
 
-        title = QLabel("📦 Model Hub — Tek Tıkla Model İndir & Bağla")
+        title = QLabel(t("hub_title"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
-        subtitle = QLabel("İndirilen tüm modeller anında Kontrol Masası açılır menüsüne eklenir.")
+        subtitle = QLabel(t("hub_subtitle"))
         subtitle.setStyleSheet(f"font-size: 12px; color: {THEME_TEXT_MUTED};")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
@@ -176,11 +177,11 @@ class ModelDownloaderDialog(QDialog):
 
             is_installed = model['id'] in installed_models
             if is_installed:
-                btn = QPushButton("✅ Kurulu")
+                btn = QPushButton(t("btn_installed"))
                 btn.setObjectName("btnDisabled")
                 btn.setEnabled(False)
             else:
-                btn = QPushButton("📥 İndir")
+                btn = QPushButton(t("btn_download"))
                 btn.setObjectName("btnDownload")
                 btn.clicked.connect(lambda _, m=model: self._start_hf_download(m['repo_id'], m['id'], m['category']))
 
@@ -190,7 +191,7 @@ class ModelDownloaderDialog(QDialog):
         scroll_layout.addStretch()
         scroll.setWidget(scroll_content)
         preset_layout.addWidget(scroll)
-        tabs.addTab(tab_presets, "⭐ Önerilenler")
+        tabs.addTab(tab_presets, t("hub_tab_presets"))
 
         # 2. Sekme: Hugging Face'den Özel Model Ekle
         tab_custom = QWidget()
@@ -221,7 +222,7 @@ class ModelDownloaderDialog(QDialog):
         btn_custom_dl.clicked.connect(self._start_custom_hf_download)
         custom_layout.addWidget(btn_custom_dl)
         custom_layout.addStretch()
-        tabs.addTab(tab_custom, "🌐 Hugging Face")
+        tabs.addTab(tab_custom, t("hub_tab_hf"))
 
         # 3. Sekme: Ollama Modeli Çek
         tab_ollama = QWidget()
@@ -246,7 +247,7 @@ class ModelDownloaderDialog(QDialog):
         btn_ollama_dl.clicked.connect(self._start_ollama_pull)
         ollama_layout.addWidget(btn_ollama_dl)
         ollama_layout.addStretch()
-        tabs.addTab(tab_ollama, "🦙 Ollama")
+        tabs.addTab(tab_ollama, t("hub_tab_ollama"))
 
         main_layout.addWidget(tabs)
 
@@ -261,7 +262,7 @@ class ModelDownloaderDialog(QDialog):
         self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(self.lbl_status)
 
-        self.btn_cancel = QPushButton("⏹ İndirmeyi İptal Et")
+        self.btn_cancel = QPushButton(t("btn_cancel_dl"))
         self.btn_cancel.setObjectName("btnCancel")
         self.btn_cancel.setStyleSheet("""
             QPushButton#btnCancel {

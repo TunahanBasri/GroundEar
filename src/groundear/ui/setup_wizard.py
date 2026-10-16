@@ -6,7 +6,7 @@ try:
     from PySide6.QtCore import Qt, QSize
     from PySide6.QtWidgets import (
         QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
-        QPushButton, QProgressBar, QFrame
+        QPushButton, QProgressBar, QFrame, QComboBox
     )
     from PySide6.QtGui import QFont, QIcon
     HAS_GUI = True
@@ -19,20 +19,25 @@ except ImportError:
         def setWindowTitle(self, *args): pass
         def setFixedSize(self, *args): pass
         def setWindowFlags(self, *args): pass
+    class QComboBox:
+        def __init__(self, *args, **kwargs): pass
     class Qt:
         WindowType = type('WindowType', (), {'Dialog': 1, 'CustomizeWindowHint': 2, 'WindowTitleHint': 4})
-        AlignmentFlag = type('AlignmentFlag', (), {'AlignCenter': 1})
+        AlignmentFlag = type('AlignmentFlag', (), {'AlignCenter': 1, 'AlignRight': 2})
+
+from groundear.ui.i18n import t, set_ui_language, get_ui_language, SUPPORTED_UI_LANGUAGES
+
 
 class SetupWizardDialog(QDialog):
     """
     İlk çalıştırmada bağımlılıkları ve modelleri denetleyen, 
-    eksikse kullanıcıdan onay alarak Kurulum Sihirbazı'nı gösteren sınıf.
+    kullanıcıya akıllı küresel dille (EN/TR) rehberlik eden modern karşılama penceresi.
     """
     def __init__(self, parent=None, config=None):
         super().__init__(parent)
         self.config = config or {}
-        self.setWindowTitle("GroundEar - Hoş Geldiniz")
-        self.setFixedSize(520, 360)
+        self.setWindowTitle(t("wizard_title"))
+        self.setFixedSize(540, 390)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
         
         self.missing_packages: List[str] = []
@@ -42,26 +47,61 @@ class SetupWizardDialog(QDialog):
         
     def _init_ui(self):
         layout = QVBoxLayout(self)
-        layout.setSpacing(15)
-        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(12)
+        layout.setContentsMargins(20, 16, 20, 20)
+
+        # ── 1. Üst Çubuk (Brand & Dil Seçici) ─────────────────────────
+        top_bar = QHBoxLayout()
+        lbl_brand = QLabel("GroundEar")
+        lbl_brand.setStyleSheet("font-size: 13px; font-weight: bold; color: #8E8E93;")
+        top_bar.addWidget(lbl_brand)
+        top_bar.addStretch()
+
+        self.combo_lang = QComboBox()
+        self.combo_lang.setStyleSheet("""
+            QComboBox {
+                background-color: #242429;
+                color: #EDEDED;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: 11px;
+                font-weight: 500;
+            }
+            QComboBox::drop-down { border: none; width: 14px; }
+            QComboBox QAbstractItemView {
+                background-color: #1E1E22;
+                color: #FAFAFA;
+                selection-background-color: #2F2F36;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 6px;
+                padding: 2px;
+            }
+        """)
+        for code, label in SUPPORTED_UI_LANGUAGES.items():
+            self.combo_lang.addItem(label, code)
+
+        cur_lang = get_ui_language()
+        for i in range(self.combo_lang.count()):
+            if self.combo_lang.itemData(i) == cur_lang:
+                self.combo_lang.setCurrentIndex(i)
+                break
+        self.combo_lang.currentIndexChanged.connect(self._on_lang_changed)
+        top_bar.addWidget(self.combo_lang)
+        layout.addLayout(top_bar)
         
-        # Header
-        lbl_header = QLabel("🚀 GroundEar Çalışmaya Hazır!")
-        lbl_header.setStyleSheet("font-size: 19px; font-weight: bold; color: #ffffff;")
-        lbl_header.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(lbl_header)
+        # ── 2. Başlık ve Açıklama ─────────────────────────────────────
+        self.lbl_header = QLabel(t("wizard_ready_header"))
+        self.lbl_header.setStyleSheet("font-size: 18px; font-weight: bold; color: #ffffff;")
+        self.lbl_header.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.lbl_header)
         
-        lbl_desc = QLabel(
-            "Sistem motoru ve kütüphaneler başarıyla hazırlandı. Çeviri yapabilmek için "
-            "cihazınızda henüz bir ses tanıma (STT) veya çeviri modeli (MT) bulunmuyor.\n\n"
-            "Dilerseniz önerilen modelleri şimdi tek tıkla indirebilir veya doğrudan uygulamayı "
-            "başlatıp arayüzü ve ayarları keşfedebilirsiniz."
-        )
-        lbl_desc.setWordWrap(True)
-        lbl_desc.setStyleSheet("font-size: 13px; color: #D1D1D6; line-height: 1.4;")
-        layout.addWidget(lbl_desc)
+        self.lbl_desc = QLabel(t("wizard_desc"))
+        self.lbl_desc.setWordWrap(True)
+        self.lbl_desc.setStyleSheet("font-size: 13px; color: #D1D1D6; line-height: 1.4;")
+        layout.addWidget(self.lbl_desc)
         
-        # Status Frame
+        # ── 3. Durum Paneli ───────────────────────────────────────────
         status_frame = QFrame()
         status_frame.setStyleSheet("""
             QFrame {
@@ -74,23 +114,23 @@ class SetupWizardDialog(QDialog):
         s_layout = QVBoxLayout(status_frame)
         s_layout.setSpacing(6)
         
-        self.lbl_deps = QLabel("🔄 Sistem Gereksinimleri Kontrol Ediliyor...")
-        self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
+        self.lbl_deps = QLabel(t("wizard_status_deps_ok"))
+        self.lbl_deps.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
         s_layout.addWidget(self.lbl_deps)
         
-        self.lbl_models = QLabel("🔄 Modeller Kontrol Ediliyor...")
-        self.lbl_models.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
+        self.lbl_models = QLabel(t("wizard_status_no_models"))
+        self.lbl_models.setStyleSheet("color: #0A84FF; font-weight: 500; font-size: 12px;")
         s_layout.addWidget(self.lbl_models)
         
         layout.addWidget(status_frame)
         layout.addStretch()
         
-        # Buttons
+        # ── 4. Eylem Butonları ────────────────────────────────────────
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
 
         # İkincil Buton: Modelleri Şimdi İndir
-        self.btn_download = QPushButton("📥 Modelleri Şimdi İndir")
+        self.btn_download = QPushButton(t("wizard_btn_download"))
         self.btn_download.setStyleSheet("""
             QPushButton {
                 background-color: rgba(255, 255, 255, 0.08); color: #E4E4E7; border: 1px solid rgba(255, 255, 255, 0.12); 
@@ -102,7 +142,7 @@ class SetupWizardDialog(QDialog):
         self.btn_download.clicked.connect(self._open_downloader)
         
         # Birincil Buton: Uygulamayı Başlat (Arayüzü Keşfet)
-        self.btn_skip = QPushButton("🚀 Uygulamayı Başlat (Arayüzü Keşfet)")
+        self.btn_skip = QPushButton(t("wizard_btn_explore"))
         self.btn_skip.setStyleSheet("""
             QPushButton {
                 background-color: #0A84FF; color: white; border: none; 
@@ -117,6 +157,32 @@ class SetupWizardDialog(QDialog):
         
         layout.addLayout(btn_layout)
         self.setStyleSheet("QDialog { background-color: #141416; color: #ffffff; }")
+
+    def _on_lang_changed(self, idx: int):
+        lang_code = self.combo_lang.itemData(idx)
+        if lang_code:
+            set_ui_language(lang_code)
+            self._update_ui_texts()
+
+    def _update_ui_texts(self):
+        self.setWindowTitle(t("wizard_title"))
+        self.lbl_header.setText(t("wizard_ready_header"))
+        self.lbl_desc.setText(t("wizard_desc"))
+        self.btn_download.setText(t("wizard_btn_download"))
+        self.btn_skip.setText(t("wizard_btn_explore"))
+        if self.missing_packages:
+            self.lbl_deps.setText(t("wizard_status_deps_missing", pkgs=", ".join(self.missing_packages)))
+            self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
+        else:
+            self.lbl_deps.setText(t("wizard_status_deps_ok"))
+            self.lbl_deps.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
+
+        if self.missing_models:
+            self.lbl_models.setText(t("wizard_status_no_models"))
+            self.lbl_models.setStyleSheet("color: #0A84FF; font-weight: 500; font-size: 12px;")
+        else:
+            self.lbl_models.setText(t("wizard_status_models_ok"))
+            self.lbl_models.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
         
     def check_system(self):
         """Eksikleri tarar, sakin ve açıklayıcı durum gösterir."""
@@ -133,20 +199,20 @@ class SetupWizardDialog(QDialog):
             
         mt_dir = get_model_path("mt", self.config.get("translation", {}).get("engine", "nllb_ct2_1.3b"))
         if not (mt_dir / "model.bin").is_file():
-            self.missing_models.append("Çeviri Modeli (MT)")
+            self.missing_models.append("Neural MT Model")
             
         if self.missing_packages:
-            self.lbl_deps.setText(f"⚠️ Eksik Paketler: {', '.join(self.missing_packages)}")
+            self.lbl_deps.setText(t("wizard_status_deps_missing", pkgs=", ".join(self.missing_packages)))
             self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
         else:
-            self.lbl_deps.setText("✅ Sistem Motoru & Kütüphaneler: Hazır")
+            self.lbl_deps.setText(t("wizard_status_deps_ok"))
             self.lbl_deps.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
             
         if self.missing_models:
-            self.lbl_models.setText("ℹ️ AI Modelleri: Henüz indirilmedi (Arayüzden sonradan eklenebilir)")
+            self.lbl_models.setText(t("wizard_status_no_models"))
             self.lbl_models.setStyleSheet("color: #0A84FF; font-weight: 500; font-size: 12px;")
         else:
-            self.lbl_models.setText("✅ AI Modelleri: Kurulu ve Hazır")
+            self.lbl_models.setText(t("wizard_status_models_ok"))
             self.lbl_models.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
             
         if self.missing_packages or self.missing_models:
@@ -166,4 +232,4 @@ class SetupWizardDialog(QDialog):
             self.missing_models.clear()
             self.check_system()
         except Exception as e:
-            self.lbl_deps.setText(f"İndirici açılamadı: {e}")
+            self.lbl_deps.setText(f"Error opening downloader: {e}")

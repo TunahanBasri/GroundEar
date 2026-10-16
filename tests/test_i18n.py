@@ -36,6 +36,17 @@ class TestI18n(unittest.TestCase):
         set_ui_language("tr")
         self.assertEqual(t("non_existent_key_xyz", default="Fallback"), "Fallback")
 
+    def test_i18n_formatting(self):
+        set_ui_language("en")
+        formatted = t("wizard_status_deps_missing", pkgs="sherpa_onnx")
+        self.assertIn("sherpa_onnx", formatted)
+        self.assertIn("Missing Packages", formatted)
+
+    def test_detect_system_language(self):
+        from groundear.ui.i18n import detect_system_language
+        lang = detect_system_language()
+        self.assertIn(lang, ["en", "tr"])
+
 
 if __name__ == "__main__":
     unittest.main()

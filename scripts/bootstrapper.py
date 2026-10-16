@@ -53,6 +53,26 @@ MAIN_PY = ROOT / "src" / "main.py"
 # GUI: Kurulum İlerleme Penceresi (Modern Dark Glass Dark Teması)
 # ══════════════════════════════════════════════════════════════
 
+def is_turkish_system() -> bool:
+    """Sistem dilinin Türkçe olup olmadığını kontrol eder."""
+    try:
+        import locale
+        loc = os.environ.get("LANG", "") or os.environ.get("LC_ALL", "")
+        if not loc:
+            try:
+                loc = locale.getlocale()[0] or ""
+            except Exception:
+                loc = ""
+        if not loc:
+            try:
+                loc = getattr(locale, "getdefaultlocale", lambda: ("", ""))()[0] or ""
+            except Exception:
+                loc = ""
+        return loc.lower().startswith("tr")
+    except Exception:
+        return False
+
+
 class BootstrapperGUI:
     """Son kullanıcıya kurulum ilerlemesini gösteren modern pencere."""
 
@@ -73,6 +93,7 @@ class BootstrapperGUI:
         self.root.configure(bg=self.BG)
         self.cancel_event = threading.Event()
         self.current_proc = None
+        self.is_tr = is_turkish_system()
 
         # Pencereyi ekranın ortasına konumlandır
         self.root.update_idletasks()
@@ -96,13 +117,15 @@ class BootstrapperGUI:
             font=("Segoe UI", 18, "bold"), fg=self.TEXT, bg=self.BG
         ).pack(pady=(20, 2))
 
+        tagline = "Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
         tk.Label(
-            self.root, text="Çevrimdışı Canlı Altyazı ve Çeviri Motoru",
+            self.root, text=tagline,
             font=("Segoe UI", 10), fg=self.TEXT_MUTED, bg=self.BG
         ).pack()
 
         # ── Durum Metni ──
-        self.status_var = tk.StringVar(value="Hazırlanıyor...")
+        initial_status = "Hazırlanıyor..." if self.is_tr else "Initializing environment..."
+        self.status_var = tk.StringVar(value=initial_status)
         self.lbl_status = tk.Label(
             self.root, textvariable=self.status_var,
             font=("Segoe UI", 11, "bold"), fg=self.ACCENT, bg=self.BG
@@ -137,9 +160,10 @@ class BootstrapperGUI:
         btn_frame = tk.Frame(self.root, bg=self.BG)
         btn_frame.pack(pady=(0, 8))
 
+        cancel_txt = "İptal Et" if self.is_tr else "Cancel"
         self.btn_cancel = tk.Button(
             btn_frame,
-            text="İptal Et",
+            text=cancel_txt,
             font=("Segoe UI", 9),
             fg="#D1D1D6",
             bg=self.SURFACE,
@@ -154,9 +178,14 @@ class BootstrapperGUI:
         self.btn_cancel.pack()
 
         # Lisans & Gizlilik Dipnotu (Sözleşme pop-up yerine zarif bilgilendirme)
+        footer_txt = (
+            "Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli"
+            if self.is_tr else
+            "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
+        )
         tk.Label(
             self.root,
-            text="Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli",
+            text=footer_txt,
             font=("Segoe UI", 8),
             fg="#636366",
             bg=self.BG,
@@ -176,11 +205,13 @@ class BootstrapperGUI:
 
     def _on_close(self):
         """Kullanıcı kurulum sırasında çıkmak veya iptal etmek isterse."""
-        if messagebox.askyesno(
-            "GroundEar",
-            "Kurulum devam ediyor. İptal etmek istediğinize emin misiniz?\n\n"
-            "İptal ederseniz geçici dosyalar temizlenir ve sisteminizde çöp kalmaz."
-        ):
+        msg_title = "GroundEar"
+        msg_text = (
+            "Kurulum devam ediyor. İptal etmek istediğinize emin misiniz?\n\nİptal ederseniz geçici dosyalar temizlenir."
+            if self.is_tr else
+            "Setup is in progress. Are you sure you want to cancel?\n\nTemporary download files will be cleaned up."
+        )
+        if messagebox.askyesno(msg_title, msg_text):
             self._closed = True
             self.cancel_event.set()
             if self.current_proc:

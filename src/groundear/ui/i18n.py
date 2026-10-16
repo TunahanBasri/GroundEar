@@ -76,8 +76,19 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "wizard_btn_download": "📥 Modelleri Şimdi İndir",
         "wizard_btn_explore": "🚀 Uygulamayı Başlat (Arayüzü Keşfet)",
         "wizard_status_deps_ok": "✅ Sistem Motoru & Kütüphaneler: Hazır",
+        "wizard_status_deps_missing": "⚠️ Eksik Paketler: {pkgs}",
         "wizard_status_no_models": "ℹ️ AI Modelleri: Henüz indirilmedi (Arayüzden sonradan eklenebilir)",
         "wizard_status_models_ok": "✅ AI Modelleri: Kurulu ve Hazır",
+
+        # Model Hub
+        "hub_title": "📦 Model Hub — Tek Tıkla Model İndir & Bağla",
+        "hub_subtitle": "İndirilen tüm modeller anında Kontrol Masası açılır menüsüne eklenir.",
+        "hub_tab_presets": "⭐ Önerilenler",
+        "hub_tab_hf": "🌐 Hugging Face",
+        "hub_tab_ollama": "🦙 Ollama",
+        "btn_download": "📥 İndir",
+        "btn_installed": "✅ Kurulu",
+        "btn_cancel_dl": "⏹ İndirmeyi İptal Et",
     },
     "en": {
         # General & Header
@@ -146,12 +157,66 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "wizard_btn_download": "📥 Download Models Now",
         "wizard_btn_explore": "🚀 Launch App (Explore UI)",
         "wizard_status_deps_ok": "✅ System Engine & Libraries: Ready",
+        "wizard_status_deps_missing": "⚠️ Missing Packages: {pkgs}",
         "wizard_status_no_models": "ℹ️ AI Models: Not yet installed (Can be added from UI later)",
         "wizard_status_models_ok": "✅ AI Models: Installed and Ready",
+
+        # Model Hub
+        "hub_title": "📦 Model Hub — One-Click Model Downloader",
+        "hub_subtitle": "Downloaded models appear instantly in the Control Panel dropdown.",
+        "hub_tab_presets": "⭐ Recommended",
+        "hub_tab_hf": "🌐 Hugging Face",
+        "hub_tab_ollama": "🦙 Ollama",
+        "btn_download": "📥 Download",
+        "btn_installed": "✅ Installed",
+        "btn_cancel_dl": "⏹ Cancel Download",
     }
 }
 
-_current_lang = "tr"
+SUPPORTED_UI_LANGUAGES = {
+    "en": "🇬🇧 English",
+    "tr": "🇹🇷 Türkçe",
+}
+
+
+def detect_system_language() -> str:
+    """
+    Sistem dilini evrensel olarak tespit eder:
+    - Önceden QSettings'e kaydedilmiş bir dil varsa onu kullanır.
+    - Yoksa işletim sistemi yerelini (locale / LANG) sorgular.
+    - Türkçe ise 'tr', dünyanın geri kalanı için küresel standart 'en' döner.
+    """
+    try:
+        from PySide6.QtCore import QSettings
+        settings = QSettings("GroundEar", "Overlay")
+        saved = settings.value("ui_language", None)
+        if saved and str(saved) in TRANSLATIONS:
+            return str(saved)
+    except Exception:
+        pass
+
+    try:
+        import locale, os
+        loc = os.environ.get("LANG", "") or os.environ.get("LC_ALL", "")
+        if not loc:
+            try:
+                loc = locale.getlocale()[0] or ""
+            except Exception:
+                loc = ""
+        if not loc:
+            try:
+                loc = getattr(locale, "getdefaultlocale", lambda: ("", ""))()[0] or ""
+            except Exception:
+                loc = ""
+        if loc and loc.lower().startswith("tr"):
+            return "tr"
+    except Exception:
+        pass
+
+    return "en"
+
+
+_current_lang = detect_system_language()
 
 
 def set_ui_language(lang_code: str) -> None:
@@ -159,6 +224,12 @@ def set_ui_language(lang_code: str) -> None:
     global _current_lang
     if lang_code in TRANSLATIONS:
         _current_lang = lang_code
+        try:
+            from PySide6.QtCore import QSettings
+            settings = QSettings("GroundEar", "Overlay")
+            settings.setValue("ui_language", lang_code)
+        except Exception:
+            pass
 
 
 def get_ui_language() -> str:
@@ -166,9 +237,13 @@ def get_ui_language() -> str:
     return _current_lang
 
 
-def t(key: str, default: str = "") -> str:
-    """Belirtilen anahtarın mevcut dildeki karşılığını döndürür."""
-    lang_dict = TRANSLATIONS.get(_current_lang, TRANSLATIONS["tr"])
-    if key in lang_dict:
-        return lang_dict[key]
-    return default or key
+def t(key: str, default: str = "", **kwargs) -> str:
+    """Belirtilen anahtarın mevcut dildeki karşılığını döndürür (opsiyonel format parametreleri destekli)."""
+    lang_dict = TRANSLATIONS.get(_current_lang, TRANSLATIONS["en"])
+    text = lang_dict.get(key, TRANSLATIONS["en"].get(key, default or key))
+    if kwargs:
+        try:
+            return text.format(**kwargs)
+        except Exception:
+            pass
+    return text
