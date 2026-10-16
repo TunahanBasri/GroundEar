@@ -64,66 +64,67 @@ class BaseDownloaderDialog(QDialog):
 
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: {THEME_BG};
-                color: {THEME_TEXT};
+                background-color: #111317;
+                color: #FFFFFF;
                 font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
             }}
             QFrame#cardItem {{
-                background-color: {THEME_SURFACE};
-                border: 1px solid #293548;
+                background-color: #1A1D24;
+                border: 1px solid rgba(255, 255, 255, 0.10);
                 border-radius: 8px;
                 padding: 10px 12px;
             }}
             QFrame#subSectionCard {{
-                background-color: #161B22;
-                border: 1px solid #273549;
+                background-color: #1A1D24;
+                border: 1px solid rgba(255, 255, 255, 0.10);
                 border-radius: 8px;
                 padding: 12px;
             }}
             QLineEdit {{
-                background-color: #12161F;
-                border: 1px solid #475569;
+                background-color: #262B35;
+                border: 1px solid rgba(255, 255, 255, 0.22);
                 border-radius: 6px;
-                padding: 6px 10px;
+                padding: 7px 11px;
                 color: #FFFFFF;
                 font-size: 12px;
-                min-height: 20px;
+                min-height: 22px;
+                placeholder-text-color: #94A3B8;
             }}
             QLineEdit:hover {{
-                border: 1px solid #64748B;
+                background-color: #2C323E;
+                border: 1px solid rgba(255, 255, 255, 0.45);
             }}
             QLineEdit:focus {{
-                border: 1.5px solid #0A84FF;
-                background-color: #171E2B;
-            }}
-            QLineEdit::placeholder {{
-                color: #94A3B8;
+                background-color: #2F3644;
+                border: 1.5px solid rgba(255, 255, 255, 0.90);
+                outline: none;
             }}
             QComboBox {{
-                background-color: #12161F;
-                border: 1px solid #475569;
+                background-color: #262B35;
+                border: 1px solid rgba(255, 255, 255, 0.22);
                 border-radius: 6px;
-                padding: 6px 10px;
+                padding: 7px 11px;
                 color: #FFFFFF;
                 font-size: 12px;
                 font-weight: 500;
-                min-height: 20px;
+                min-height: 22px;
             }}
             QComboBox:hover {{
-                border: 1px solid #64748B;
-                background-color: #171E2B;
+                background-color: #2C323E;
+                border: 1px solid rgba(255, 255, 255, 0.45);
             }}
             QComboBox:focus {{
-                border: 1.5px solid #0A84FF;
+                border: 1.5px solid rgba(255, 255, 255, 0.90);
+                outline: none;
             }}
             QComboBox::drop-down {{
                 border: none;
                 width: 22px;
             }}
             QComboBox QAbstractItemView {{
-                background-color: #161B22;
-                border: 1px solid #475569;
-                selection-background-color: #0A84FF;
+                background-color: #1E232D;
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                selection-background-color: #333C4D;
                 selection-color: #FFFFFF;
                 color: #FFFFFF;
                 border-radius: 6px;

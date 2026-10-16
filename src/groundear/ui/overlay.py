@@ -704,7 +704,7 @@ class ControlPanel(QWidget):
             }
             QComboBox {
                 background-color: #242429;
-                border: none;
+                border: 1px solid rgba(255, 255, 255, 0.14);
                 border-radius: 7px;
                 padding: 8px 12px;
                 color: #FAFAFA;
@@ -713,6 +713,7 @@ class ControlPanel(QWidget):
             }
             QComboBox:hover {
                 background-color: #2B2B32;
+                border: 1px solid rgba(255, 255, 255, 0.30);
             }
             QComboBox::drop-down {
                 border: none;
@@ -720,7 +721,7 @@ class ControlPanel(QWidget):
             }
             QComboBox QAbstractItemView {
                 background-color: #1E1E22;
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.14);
                 selection-background-color: #2F2F36;
                 color: #FAFAFA;
                 border-radius: 8px;
@@ -759,23 +760,23 @@ class ControlPanel(QWidget):
             }
             /* --- WCAG 2.2 / EAA 2025 Klavye Odak (Focus Ring) ve Erişilebilirlik --- */
             QPushButton:focus {
-                border: 2px solid #0A84FF;
+                border: 1.5px solid rgba(255, 255, 255, 0.85);
                 outline: none;
             }
             QComboBox:focus {
-                border: 2px solid #0A84FF;
+                border: 1.5px solid rgba(255, 255, 255, 0.85);
                 outline: none;
             }
             QSlider:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid rgba(255, 255, 255, 0.60);
                 border-radius: 4px;
             }
             QCheckBox:focus {
                 color: #FFFFFF;
-                outline: 1px dotted #0A84FF;
+                outline: 1px dotted rgba(255, 255, 255, 0.70);
             }
             QTabBar::tab:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid rgba(255, 255, 255, 0.60);
             }
             QPushButton#primaryBtn {
                 min-height: 24px;
