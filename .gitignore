@@ -42,6 +42,7 @@ dist/
 build/
 releases/
 *.exe
+*.spec
 *.zip
 *.tar
 *.tar.gz
