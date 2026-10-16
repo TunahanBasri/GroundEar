@@ -83,7 +83,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
         # Model Hub
         "btn_model_hub": "Model Hub",
+        "btn_refresh": "🔄 Yenile",
         "hub_title": "📦 Model Hub — Tek Tıkla Model İndir & Bağla",
+        "hub_title_stt": "🎙️ GroundEar — Ses Tanıma (STT) Model Yöneticisi",
+        "hub_title_mt": "🧠 GroundEar — Çeviri (MT) Model Yöneticisi",
         "hub_subtitle": "İndirilen tüm modeller anında Kontrol Masası açılır menüsüne eklenir.",
         "hub_tab_presets": "⭐ Önerilenler",
         "hub_tab_hf": "🌐 Hugging Face",
@@ -199,7 +202,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
         # Model Hub
         "btn_model_hub": "Model Hub",
+        "btn_refresh": "🔄 Refresh",
         "hub_title": "📦 Model Hub — One-Click Model Downloader",
+        "hub_title_stt": "🎙️ GroundEar — Speech Recognition (STT) Model Manager",
+        "hub_title_mt": "🧠 GroundEar — Translation (MT) Model Manager",
         "hub_subtitle": "Downloaded models appear instantly in the Control Panel dropdown.",
         "hub_tab_presets": "⭐ Recommended",
         "hub_tab_hf": "🌐 Hugging Face",

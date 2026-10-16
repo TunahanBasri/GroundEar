@@ -163,8 +163,10 @@ class ModelDownloaderDialog(QDialog):
         """Diyaloğu doğrudan belirtilen sekmede odaklar ('stt' veya 'mt')."""
         if category == "stt":
             self.tabs.setCurrentIndex(0)
+            self.setWindowTitle(t("hub_title_stt"))
         elif category == "mt":
             self.tabs.setCurrentIndex(1)
+            self.setWindowTitle(t("hub_title_mt"))
 
     def _init_ui(self):
         main_layout = QVBoxLayout(self)
@@ -277,11 +279,21 @@ class ModelDownloaderDialog(QDialog):
         l_oc = QVBoxLayout(ollama_card)
         l_oc.setSpacing(8)
 
+        ollama_head = QHBoxLayout()
+        ollama_head.setContentsMargins(0, 0, 0, 0)
         lbl_ollama_title = QLabel(t("hub_ollama_title"))
         lbl_ollama_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        self.btn_refresh_ollama = QPushButton(t("btn_refresh"))
+        self.btn_refresh_ollama.setObjectName("btnActionSecondary")
+        self.btn_refresh_ollama.setStyleSheet("padding: 3px 8px; font-size: 11px;")
+        self.btn_refresh_ollama.clicked.connect(self._check_ollama_status)
+        ollama_head.addWidget(lbl_ollama_title)
+        ollama_head.addStretch()
+        ollama_head.addWidget(self.btn_refresh_ollama)
+        l_oc.addLayout(ollama_head)
+
         self.lbl_ollama_status = QLabel("...")
         self.lbl_ollama_status.setStyleSheet("font-size: 12px;")
-        l_oc.addWidget(lbl_ollama_title)
         l_oc.addWidget(self.lbl_ollama_status)
 
         self.lbl_ollama_installed = QLabel("")
@@ -293,14 +305,16 @@ class ModelDownloaderDialog(QDialog):
         lbl_ollama_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
         l_oc.addWidget(lbl_ollama_desc)
 
+        pull_row = QHBoxLayout()
+        pull_row.setSpacing(8)
         self.txt_ollama_name = QLineEdit()
         self.txt_ollama_name.setPlaceholderText(t("placeholder_ollama_name"))
-        l_oc.addWidget(self.txt_ollama_name)
-
         btn_ollama_dl = QPushButton(t("hub_ollama_btn"))
         btn_ollama_dl.setObjectName("btnDownload")
         btn_ollama_dl.clicked.connect(self._start_ollama_pull)
-        l_oc.addWidget(btn_ollama_dl)
+        pull_row.addWidget(self.txt_ollama_name, 1)
+        pull_row.addWidget(btn_ollama_dl)
+        l_oc.addLayout(pull_row)
         l_c_mt.addWidget(ollama_card)
 
         # C) Özel Hugging Face Çeviri Modeli İndir
@@ -463,10 +477,11 @@ class ModelDownloaderDialog(QDialog):
                 self.lbl_ollama_status.setStyleSheet("color: #30D158; font-size: 12px; font-weight: bold;")
                 models = [m.get("name") for m in res.json().get("models", []) if m.get("name")]
                 if models:
-                    disp = ", ".join(models[:6])
+                    disp_items = [f"• {m} (✅ Hazır)" for m in models[:6]]
+                    disp = "   ".join(disp_items)
                     if len(models) > 6:
                         disp += f" (+{len(models)-6})"
-                    self.lbl_ollama_installed.setText(f"{t('hub_ollama_installed_header')} {disp}")
+                    self.lbl_ollama_installed.setText(f"{t('hub_ollama_installed_header')}\n{disp}")
                 else:
                     self.lbl_ollama_installed.setText(t("hub_ollama_no_models"))
                 return
