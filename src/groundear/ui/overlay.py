@@ -1191,6 +1191,15 @@ class ControlPanel(QWidget):
         vbox_font.addWidget(self.combo_fonts)
         l_cv.addLayout(vbox_font)
 
+        # Açılışta altyazı penceresini gösterme seçeneği (Varsayılan Açık)
+        self.chk_overlay_startup = QCheckBox(t("chk_overlay_startup"))
+        self.chk_overlay_startup.setAccessibleName(t("chk_overlay_startup"))
+        self.chk_overlay_startup.setAccessibleDescription("Uygulama açıldığında masaüstü altyazı çubuğunun hemen görünür olmasını sağlar.")
+        saved_auto_show = self.settings.value("show_on_startup", True, type=bool)
+        self.chk_overlay_startup.setChecked(saved_auto_show)
+        self.chk_overlay_startup.toggled.connect(lambda val: self.settings.setValue("show_on_startup", val))
+        l_cv.addWidget(self.chk_overlay_startup)
+
         l_view.addWidget(card_view)
         l_view.addStretch()
 
@@ -1400,6 +1409,8 @@ class ControlPanel(QWidget):
             self.lbl_size_val.setText(f"{t('font_size')}: {self.slider_font_size.value()} px")
         if hasattr(self, "lbl_op_val") and hasattr(self, "slider_opacity"):
             self.lbl_op_val.setText(f"{t('bg_opacity')}: %{self.slider_opacity.value()}")
+        if hasattr(self, "chk_overlay_startup"):
+            self.chk_overlay_startup.setText(t("chk_overlay_startup"))
         if hasattr(self, "lbl_ui_lang_header"):
             self.lbl_ui_lang_header.setText(t("section_ui_lang"))
         if hasattr(self, "lbl_ui_lang_sub"):

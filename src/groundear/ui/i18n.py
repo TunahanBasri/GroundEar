@@ -50,6 +50,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "font_size": "Yazı Boyutu",
         "bg_opacity": "Arka Plan Opaklığı",
         "font_family": "Yazı Tipi Ailesi",
+        "chk_overlay_startup": "Açılışta Altyazı Penceresini Göster",
 
         # Gelişmiş Sekmesi
         "section_ui_lang": "ARAYÜZ DİLİ (UI LANGUAGE)",
@@ -169,6 +170,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "font_size": "Font Size",
         "bg_opacity": "Background Opacity",
         "font_family": "Font Family",
+        "chk_overlay_startup": "Show Subtitle Overlay on Startup",
 
         # Advanced Tab
         "section_ui_lang": "INTERFACE LANGUAGE (UI LANGUAGE)",

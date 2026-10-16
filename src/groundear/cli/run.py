@@ -618,12 +618,20 @@ def main():
     overlay = SubtitleOverlay(config=config)
     panel = ControlPanel(overlay=overlay, config=config)
 
-    # 2. Kontrol Masasını ekranda göster (Altyazı penceresi çeviri başlayınca veya kullanıcı isteyince açılır)
+    # 2. Arayüzü ANINDA 1. saniyede ekranda göster (Kullanıcı hiç beklemez)
+    try:
+        from PySide6.QtCore import QSettings
+        ov_settings = QSettings("GroundEar", "Overlay")
+        if ov_settings.value("show_on_startup", True, type=bool):
+            overlay.show()
+    except Exception:
+        overlay.show()
+
     panel.show()
     panel.activateWindow()
     panel.raise_()
     app.processEvents()
-    logger.info("Kontrol Masası ekranda görüntülendi.")
+    logger.info("Arayüz ekranda görüntülendi.")
 
     # 3. Ses aygıtlarını listele (10ms senkron, sıfır çakışma)
     if hasattr(AudioCapture, "get_output_devices"):
