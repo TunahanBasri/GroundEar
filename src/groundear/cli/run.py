@@ -133,8 +133,9 @@ class ApplicationPipeline:
         # 2. STT Motoru (Arka Planda Yüklenecek)
         self.stt_lock = threading.Lock()
         self.stt_engines = {}
-        if control_panel and hasattr(control_panel, "combo_stt") and control_panel.combo_stt.currentData():
-            self.current_stt_name = control_panel.combo_stt.currentData()
+        stt_data = control_panel.combo_stt.currentData() if (control_panel and hasattr(control_panel, "combo_stt")) else None
+        if stt_data and stt_data != "__add_stt__":
+            self.current_stt_name = stt_data
         else:
             self.current_stt_name = config.get("stt", {}).get("engine", "whisper")
 
@@ -144,8 +145,9 @@ class ApplicationPipeline:
         self.nllb_1_3b_engine = None
         self.nllb_600m_engine = None
         self.active_mt = None
-        if control_panel and hasattr(control_panel, "combo_engines") and control_panel.combo_engines.currentData():
-            self.current_engine_name = control_panel.combo_engines.currentData()
+        mt_data = control_panel.combo_engines.currentData() if (control_panel and hasattr(control_panel, "combo_engines")) else None
+        if mt_data and mt_data != "__add_mt__":
+            self.current_engine_name = mt_data
         else:
             self.current_engine_name = config.get("translation", {}).get("engine", "nllb_ct2_1.3b")
 
@@ -198,16 +200,20 @@ class ApplicationPipeline:
         from groundear.core.model_manager import get_model_path
 
         missing: list[str] = []
-        stt_key = self.current_stt_name.lower().strip()
-        if stt_key == "sensevoice":
+        stt_key = (self.current_stt_name or "").lower().strip()
+        if not stt_key or stt_key == "__add_stt__":
+            missing.append("Ses Tanıma (STT) için lütfen bir model seçin")
+        elif stt_key == "sensevoice":
             if importlib.util.find_spec("sherpa_onnx") is None:
                 missing.append("SenseVoice için sherpa-onnx paketi")
             stt_dir = get_model_path("stt", "sensevoice")
             if not ((stt_dir / "model.int8.onnx").is_file() and (stt_dir / "tokens.txt").is_file()):
                 missing.append(f"SenseVoice model dosyaları ({stt_dir})")
 
-        mt_key = self.current_engine_name.lower().strip()
-        if not mt_key.startswith("ollama:") and mt_key not in {"custom_api", "qwen"}:
+        mt_key = (self.current_engine_name or "").lower().strip()
+        if not mt_key or mt_key == "__add_mt__":
+            missing.append("Çeviri (MT) için lütfen bir model seçin")
+        elif not mt_key.startswith("ollama:") and mt_key not in {"custom_api", "qwen"}:
             for package in ("ctranslate2", "transformers", "sentencepiece"):
                 if importlib.util.find_spec(package) is None:
                     missing.append(f"çeviri için {package} paketi")
@@ -364,6 +370,8 @@ class ApplicationPipeline:
                 threading.Thread(target=self._init_mt_engine, args=(self.current_engine_name,), daemon=True).start()
 
     def switch_translation_engine(self, engine_name: str):
+        if not engine_name or engine_name == "__add_mt__":
+            return
         self.current_engine_name = engine_name
         if not self.models_loaded:
             if hasattr(self.overlay, "update_status"):
@@ -372,6 +380,8 @@ class ApplicationPipeline:
         threading.Thread(target=self._init_mt_engine, args=(engine_name,), daemon=True).start()
 
     def switch_stt_engine(self, engine_name: str):
+        if not engine_name or engine_name == "__add_stt__":
+            return
         self.current_stt_name = engine_name.lower().strip()
         if not self.models_loaded:
             if hasattr(self.overlay, "update_status"):
@@ -608,13 +618,12 @@ def main():
     overlay = SubtitleOverlay(config=config)
     panel = ControlPanel(overlay=overlay, config=config)
 
-    # 2. Arayüzü ANINDA 1. saniyede ekranda göster (Kullanıcı hiç beklemez)
-    overlay.show()
+    # 2. Kontrol Masasını ekranda göster (Altyazı penceresi çeviri başlayınca veya kullanıcı isteyince açılır)
     panel.show()
     panel.activateWindow()
     panel.raise_()
     app.processEvents()
-    logger.info("Arayüz ekranda görüntülendi.")
+    logger.info("Kontrol Masası ekranda görüntülendi.")
 
     # 3. Ses aygıtlarını listele (10ms senkron, sıfır çakışma)
     if hasattr(AudioCapture, "get_output_devices"):

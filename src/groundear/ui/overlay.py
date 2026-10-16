@@ -1077,6 +1077,7 @@ class ControlPanel(QWidget):
         self.combo_stt.setAccessibleName("Konuşma Tanıma (STT) Motoru")
         self.combo_stt.setAccessibleDescription("Sesi metne dönüştüren konuşma tanıma yapay zeka modelini seçer.")
         self.combo_stt.currentIndexChanged.connect(self._on_stt_select)
+        self.combo_stt.activated.connect(self._on_stt_activated)
         l_c_stt.addWidget(self.combo_stt)
 
         self.lbl_stt_info = QLabel("Aktif ses tanıma motoru bilgisi yükleniyor...")
@@ -1111,6 +1112,7 @@ class ControlPanel(QWidget):
         self.combo_engines.setAccessibleName("Nöral Çeviri (MT) Motoru")
         self.combo_engines.setAccessibleDescription("Kaynak metni hedef dile çeviren yapay zeka modelini seçer.")
         self.combo_engines.currentIndexChanged.connect(self._on_eng_select)
+        self.combo_engines.activated.connect(self._on_eng_activated)
         l_c_mt.addWidget(self.combo_engines)
 
         self.lbl_engine_info = QLabel("Aktif çeviri motoru bilgisi yükleniyor...")
@@ -1547,20 +1549,8 @@ class ControlPanel(QWidget):
 
     def _on_stt_select(self, idx: int):
         data = self.combo_stt.currentData()
-        if not data:
-            return
-        if data == "__add_stt__":
-            # Kullanıcı indirme/ekleme satırına tıkladı -> Bağımsız 1x3 STT pop-up'ını aç
-            QTimer.singleShot(50, self._open_stt_downloader)
-            # Combobox'ı önceki geçerli modele geri al
-            if self.combo_stt.count() > 1:
-                self.combo_stt.blockSignals(True)
-                prev_id = self.settings.value("stt_engine", self.combo_stt.itemData(0), type=str)
-                for i in range(self.combo_stt.count() - 1):
-                    if self.combo_stt.itemData(i) == prev_id:
-                        self.combo_stt.setCurrentIndex(i)
-                        break
-                self.combo_stt.blockSignals(False)
+        if not data or data == "__add_stt__":
+            self.lbl_stt_info.setText("Henüz ses tanıma modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.")
             return
 
         data_str = str(data)
@@ -1579,6 +1569,24 @@ class ControlPanel(QWidget):
             self.lbl_stt_info.setText(f"Aktif Ses Tanıma Motoru: {data_str}")
 
         self.on_stt_changed.emit(data_str)
+
+    def _on_stt_activated(self, idx: int):
+        data = self.combo_stt.itemData(idx)
+        if data == "__add_stt__":
+            # Kullanıcı bizzat açılır menüden indirme/ekleme seçeneğine tıkladı
+            self._open_stt_downloader()
+            if self.combo_stt.count() > 1:
+                self.combo_stt.blockSignals(True)
+                prev_id = self.settings.value("stt_engine", "", type=str)
+                restored = False
+                for i in range(self.combo_stt.count() - 1):
+                    if self.combo_stt.itemData(i) == prev_id and prev_id != "__add_stt__":
+                        self.combo_stt.setCurrentIndex(i)
+                        restored = True
+                        break
+                if not restored:
+                    self.combo_stt.setCurrentIndex(0)
+                self.combo_stt.blockSignals(False)
 
     def _on_lang_select(self, idx: int):
         src = self.combo_src_lang.currentData() or "zh"
@@ -1652,22 +1660,42 @@ class ControlPanel(QWidget):
         self._on_eng_select(selected_idx)
 
     def _open_stt_downloader(self):
-        """Sadece Ses Tanıma (STT) modellerini içeren 1x3 bağımsız pop-up penceresini açar."""
+        """Sadece Ses Tanıma (STT) modellerini içeren 1x3 bağımsız pencereyi açar."""
         try:
             from groundear.ui.model_downloader import STTDownloaderDialog
-            dlg = STTDownloaderDialog(self)
-            dlg.model_installed_signal.connect(lambda m_id: self.populate_stt_engines(select_id=m_id))
-            dlg.exec()
+            create_new = True
+            if hasattr(self, "_stt_dlg") and self._stt_dlg is not None:
+                try:
+                    self._stt_dlg.isVisible()
+                    create_new = False
+                except RuntimeError:
+                    create_new = True
+            if create_new:
+                self._stt_dlg = STTDownloaderDialog(self)
+                self._stt_dlg.model_installed_signal.connect(lambda m_id: self.populate_stt_engines(select_id=m_id))
+            self._stt_dlg.show()
+            self._stt_dlg.activateWindow()
+            self._stt_dlg.raise_()
         except Exception as e:
             print(f"[STTDownloader] Açma hatası: {e}")
 
     def _open_mt_downloader(self):
-        """Sadece Çeviri (MT) modellerini içeren 1x4 bağımsız pop-up penceresini açar."""
+        """Sadece Çeviri (MT) modellerini içeren 1x4 bağımsız pencereyi açar."""
         try:
             from groundear.ui.model_downloader import MTDownloaderDialog
-            dlg = MTDownloaderDialog(self)
-            dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
-            dlg.exec()
+            create_new = True
+            if hasattr(self, "_mt_dlg") and self._mt_dlg is not None:
+                try:
+                    self._mt_dlg.isVisible()
+                    create_new = False
+                except RuntimeError:
+                    create_new = True
+            if create_new:
+                self._mt_dlg = MTDownloaderDialog(self)
+                self._mt_dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
+            self._mt_dlg.show()
+            self._mt_dlg.activateWindow()
+            self._mt_dlg.raise_()
         except Exception as e:
             print(f"[MTDownloader] Açma hatası: {e}")
 
@@ -1680,20 +1708,8 @@ class ControlPanel(QWidget):
 
     def _on_eng_select(self, idx: int):
         data = self.combo_engines.currentData()
-        if not data:
-            return
-        if data == "__add_mt__":
-            # Kullanıcı indirme/ekleme satırına tıkladı -> Bağımsız 1x4 MT pop-up'ını aç
-            QTimer.singleShot(50, self._open_mt_downloader)
-            # Combobox'ı önceki geçerli modele geri al
-            if self.combo_engines.count() > 1:
-                self.combo_engines.blockSignals(True)
-                prev_id = self.settings.value("mt_engine", self.combo_engines.itemData(0), type=str)
-                for i in range(self.combo_engines.count() - 1):
-                    if self.combo_engines.itemData(i) == prev_id:
-                        self.combo_engines.setCurrentIndex(i)
-                        break
-                self.combo_engines.blockSignals(False)
+        if not data or data == "__add_mt__":
+            self.lbl_engine_info.setText("Henüz çeviri modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.")
             return
 
         data_str = str(data)
@@ -1718,6 +1734,24 @@ class ControlPanel(QWidget):
             self.lbl_engine_info.setText(f"Aktif Yerel Çeviri Motoru: {data_str}")
         self.on_engine_changed.emit(data_str)
 
+    def _on_eng_activated(self, idx: int):
+        data = self.combo_engines.itemData(idx)
+        if data == "__add_mt__":
+            # Kullanıcı bizzat açılır menüden indirme/ekleme seçeneğine tıkladı
+            self._open_mt_downloader()
+            if self.combo_engines.count() > 1:
+                self.combo_engines.blockSignals(True)
+                prev_id = self.settings.value("mt_engine", "", type=str)
+                restored = False
+                for i in range(self.combo_engines.count() - 1):
+                    if self.combo_engines.itemData(i) == prev_id and prev_id != "__add_mt__":
+                        self.combo_engines.setCurrentIndex(i)
+                        restored = True
+                        break
+                if not restored:
+                    self.combo_engines.setCurrentIndex(0)
+                self.combo_engines.blockSignals(False)
+
     def _toggle_stream(self):
         self.is_active = not self.is_active
         if self.is_active:
@@ -1726,6 +1760,11 @@ class ControlPanel(QWidget):
             self.btn_toggle.setProperty("state", "running")
             self.set_engine_status("active", t("status_translating"))
             play_accessibility_cue("start")
+            # Canlı çeviri başladığında altyazı penceresi kapalıysa otomatik aç
+            if hasattr(self, "overlay") and self.overlay is not None:
+                if not self.overlay.isVisible():
+                    self.overlay.show()
+                    self.overlay.raise_()
         else:
             self.btn_toggle.setText(t("btn_start"))
             self.btn_toggle.setAccessibleName(t("btn_start"))
