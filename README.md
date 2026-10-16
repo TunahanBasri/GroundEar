@@ -105,32 +105,32 @@ GroundEar decouples audio ingestion, speech recognition, and translation into an
 ```mermaid
 flowchart TD
     subgraph AudioCapture ["🔊 Direct Hardware Loopback (Zero-Hook)"]
-        A1[Game / Video Audio Output] -->|Windows WASAPI Loopback| B[Digital Ring Buffer]
-        A2[Game / Video Audio Output] -->|Linux PipeWire / PulseAudio| B[Digital Ring Buffer]
+        A1["Game / Video Audio Output"] -->|"Windows WASAPI Loopback"| B["Digital Ring Buffer"]
+        A2["Game / Video Audio Output"] -->|"Linux PipeWire / PulseAudio"| B["Digital Ring Buffer"]
     end
 
     subgraph VADLayer ["⚡ Hybrid RMS & Silero Neural VAD"]
-        B -->|16kHz Resampled Stream| C{RMS Pre-Filter & Silero VAD}
-        C -->|Below Threshold / Pure BGM| D[BGM / OST / Sound Effects Filtered Out]
-        C -->|Above Threshold / Voice| E[Speech Chunk Sliced 0.75s Breath Tol.]
+        B -->|"16kHz Resampled Stream"| C{"RMS Pre-Filter & Silero VAD"}
+        C -->|"Below Threshold / BGM"| D["BGM, OST & Sound Effects Filtered Out"]
+        C -->|"Above Threshold / Voice"| E["Speech Chunk Sliced (0.75s Breath Tol.)"]
     end
 
     subgraph STTLayer ["🎙️ Speech-to-Text (CPU Isolated - 0 MB VRAM)"]
-        E --> F[Alibaba Paraformer-Large / SenseVoice-Small]
-        F -->|Pure Inference: ~115ms| G[Raw Source Subtitle Text]
+        E --> F["Alibaba Paraformer-Large / SenseVoice-Small"]
+        F -->|"Pure Inference: ~115ms"| G["Raw Source Subtitle Text"]
     end
 
     subgraph MTLayer ["🧠 Neural Machine Translation (CUDA GPU)"]
-        G --> H{Translation Engine Switch}
-        H -->|Fast Mode (3D Gaming)| I[Meta NLLB-200 1.3B INT8 <br/> ~1.5 GB VRAM / ~60ms]
-        H -->|Literary Mode (2D / VN)| J[Google MADLAD-400 3B INT8 <br/> ~3.5 GB VRAM / ~200ms]
-        I --> K[Fluid Translated Subtitle]
-        J --> K[Fluid Translated Subtitle]
+        G --> H{"Translation Engine Switch"}
+        H -->|"Fast Mode (3D Gaming)"| I["Meta NLLB-200 1.3B INT8<br/>~1.5 GB VRAM / ~60ms"]
+        H -->|"Literary Mode (2D / VN)"| J["Google MADLAD-400 3B INT8<br/>~3.5 GB VRAM / ~200ms"]
+        I --> K["Fluid Translated Subtitle"]
+        J --> K["Fluid Translated Subtitle"]
     end
 
     subgraph PresentationLayer ["🖥️ 60 FPS Transparent Compositor"]
-        K --> L[PySide6 Click-Through HUD Overlay]
-        K --> M[High-Speed Telemetry Terminal CLI]
+        K --> L["PySide6 Click-Through HUD Overlay"]
+        K --> M["High-Speed Telemetry Terminal CLI"]
     end
 ```
 </details>
