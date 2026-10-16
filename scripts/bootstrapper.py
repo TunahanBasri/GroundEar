@@ -111,6 +111,23 @@ class BootstrapperGUI:
         except Exception:
             pass
 
+        # ── Dil Değiştirici Buton (Top-Right Language Switcher) ──
+        self.btn_lang = tk.Button(
+            self.root,
+            text="English" if self.is_tr else "Türkçe",
+            font=("Segoe UI", 8),
+            fg="#9CA3AF",
+            bg=self.SURFACE,
+            activeforeground="#FFFFFF",
+            activebackground="#2C2C2E",
+            relief="flat",
+            padx=8,
+            pady=2,
+            cursor="hand2",
+            command=self._toggle_language,
+        )
+        self.btn_lang.place(relx=1.0, rely=0.0, x=-14, y=14, anchor="ne")
+
         # ── Başlık ──
         tk.Label(
             self.root, text="GroundEar",
@@ -118,10 +135,11 @@ class BootstrapperGUI:
         ).pack(pady=(20, 2))
 
         tagline = "Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
-        tk.Label(
+        self.lbl_tagline = tk.Label(
             self.root, text=tagline,
             font=("Segoe UI", 10), fg=self.TEXT_MUTED, bg=self.BG
-        ).pack()
+        )
+        self.lbl_tagline.pack()
 
         # ── Durum Metni ──
         initial_status = "Hazırlanıyor..." if self.is_tr else "Initializing environment..."
@@ -183,17 +201,30 @@ class BootstrapperGUI:
             if self.is_tr else
             "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
         )
-        tk.Label(
+        self.lbl_footer = tk.Label(
             self.root,
             text=footer_txt,
             font=("Segoe UI", 8),
             fg="#636366",
             bg=self.BG,
-        ).pack(side="bottom", pady=(0, 6))
+        )
+        self.lbl_footer.pack(side="bottom", pady=(0, 6))
 
         # Pencere kapatma olayı
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._closed = False
+
+    def _toggle_language(self):
+        """Kullanıcının tek tıkla kurulum sihirbazı dilini Türkçe/İngilizce değiştirmesini sağlar."""
+        self.is_tr = not self.is_tr
+        self.btn_lang.config(text="English" if self.is_tr else "Türkçe")
+        self.lbl_tagline.config(
+            text="Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
+        )
+        self.btn_cancel.config(text="İptal Et" if self.is_tr else "Cancel")
+        self.lbl_footer.config(
+            text="Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli" if self.is_tr else "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
+        )
 
     def _cleanup_temp_files(self):
         """İptal veya hata durumunda yarım kalan geçici indirmeleri temizler."""
@@ -272,7 +303,8 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> boo
     """URL'den dosya indirir. İlerleme çubuğunu günceller ve iptali dinler."""
     if gui.cancel_event.is_set():
         return False
-    gui.set_status(f"{label} indiriliyor...", url.split("/")[-1])
+    dl_status = f"{label} indiriliyor..." if gui.is_tr else f"Downloading {label}..."
+    gui.set_status(dl_status, url.split("/")[-1])
     try:
         req = urllib.request.urlopen(url, timeout=60)
         total = int(req.headers.get("Content-Length", 0))
@@ -292,18 +324,20 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> boo
                     gui.set_progress(pct)
                     size_mb = downloaded / (1024 * 1024)
                     total_mb = total / (1024 * 1024)
+                    dl_pct = f"{label} indiriliyor... %{pct}" if gui.is_tr else f"Downloading {label}... {pct}%"
                     gui.set_status(
-                        f"{label} indiriliyor... %{pct}",
+                        dl_pct,
                         f"{size_mb:.1f} MB / {total_mb:.1f} MB"
                     )
         return True
     except (urllib.error.URLError, OSError) as e:
         if not gui.cancel_event.is_set():
-            gui.show_error(
-                f"{label} indirilemedi.\n\n"
-                f"İnternet bağlantınızı kontrol edin.\n"
-                f"Hata: {e}"
+            err_msg = (
+                f"{label} indirilemedi.\n\nİnternet bağlantınızı kontrol edin.\nHata: {e}"
+                if gui.is_tr else
+                f"Failed to download {label}.\n\nPlease check your internet connection.\nError: {e}"
             )
+            gui.show_error(err_msg)
         dest.unlink(missing_ok=True)
         return False
 

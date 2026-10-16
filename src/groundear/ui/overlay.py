@@ -1062,27 +1062,30 @@ class ControlPanel(QWidget):
         self.lbl_stt_title.setObjectName("sectionHeader")
         l_c_stt.addWidget(self.lbl_stt_title)
 
+        stt_row = QHBoxLayout()
+        stt_row.setSpacing(8)
+
         self.combo_stt = QComboBox()
+        self.combo_stt.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.combo_stt.setAccessibleName("Konuşma Tanıma (STT) Motoru")
         self.combo_stt.setAccessibleDescription("Sesi metne dönüştüren konuşma tanıma yapay zeka modelini seçer.")
-        self.combo_stt.addItem("Alibaba SenseVoice-Small (CPU, Hızlı) - Önerilen", "sensevoice")
-        self.combo_stt.addItem("Alibaba Paraformer-Large (Yüksek Doğruluk)", "paraformer")
-        self.combo_stt.addItem("OpenAI Whisper Large-v3-Turbo (GPU, Yüksek Kalite)", "whisper_turbo")
-        self.combo_stt.addItem("Alibaba Qwen3-ASR 0.6B (Vokal ve Müzik Dirençli)", "qwen3_asr")
-        self.combo_stt.addItem("OpenAI Whisper-Small (GPU, Hafif)", "whisper")
-
-        cfg_stt = self.settings.value("stt_engine", self.config.get("stt", {}).get("engine", "sensevoice"), type=str)
-        for i in range(self.combo_stt.count()):
-            if self.combo_stt.itemData(i) == cfg_stt:
-                self.combo_stt.setCurrentIndex(i)
-                break
         self.combo_stt.currentIndexChanged.connect(self._on_stt_select)
-        l_c_stt.addWidget(self.combo_stt)
 
-        self.lbl_stt_info = QLabel(t("sub_stt"))
+        self.btn_download_stt = QPushButton(t("btn_add_model"))
+        self.btn_download_stt.setObjectName("secondaryBtn")
+        self.btn_download_stt.setAccessibleName("STT Model Yöneticisini Aç")
+        self.btn_download_stt.setAccessibleDescription("Yeni ses tanıma modelleri indirme ve ekleme penceresini açar.")
+        self.btn_download_stt.clicked.connect(lambda: self._open_model_downloader("stt"))
+
+        stt_row.addWidget(self.combo_stt, 1)
+        stt_row.addWidget(self.btn_download_stt)
+        l_c_stt.addLayout(stt_row)
+
+        self.lbl_stt_info = QLabel("Aktif ses tanıma motoru bilgisi yükleniyor...")
         self.lbl_stt_info.setObjectName("sub")
         self.lbl_stt_info.setWordWrap(True)
         l_c_stt.addWidget(self.lbl_stt_info)
+        self.populate_stt_engines()
         l_models.addWidget(card_stt)
 
         # Kart: MT
@@ -1108,7 +1111,7 @@ class ControlPanel(QWidget):
         self.btn_download_model.setObjectName("secondaryBtn")
         self.btn_download_model.setAccessibleName("Model Yöneticisini Aç")
         self.btn_download_model.setAccessibleDescription("Yeni yapay zeka modelleri indirme ve ekleme penceresini açar.")
-        self.btn_download_model.clicked.connect(self._open_model_downloader)
+        self.btn_download_model.clicked.connect(lambda: self._open_model_downloader("mt"))
 
         engine_row.addWidget(self.combo_engines, 1)
         engine_row.addWidget(self.btn_download_model)
@@ -1385,8 +1388,8 @@ class ControlPanel(QWidget):
             self.lbl_lang_header.setText(t("section_lang"))
         if hasattr(self, "lbl_stt_title"):
             self.lbl_stt_title.setText(t("section_stt"))
-        if hasattr(self, "lbl_stt_info"):
-            self.lbl_stt_info.setText(t("sub_stt"))
+        if hasattr(self, "btn_download_stt"):
+            self.btn_download_stt.setText(t("btn_add_model"))
         if hasattr(self, "lbl_engine_title"):
             self.lbl_engine_title.setText(t("section_mt"))
         if hasattr(self, "btn_download_model"):
@@ -1507,21 +1510,79 @@ class ControlPanel(QWidget):
         dev_id = self.combo_devices.currentData()
         self.on_device_changed.emit(dev_id or "")
 
+    def populate_stt_engines(self, select_id: Optional[str] = None):
+        """Diskteki tüm kurulu STT modellerini dinamik olarak combobox'a doldurur."""
+        self.combo_stt.blockSignals(True)
+        self.combo_stt.clear()
+
+        installed_stt = []
+        try:
+            from groundear.core.model_manager import get_installed_local_models, get_model_display_name
+            installed_stt = get_installed_local_models().get("stt", [])
+            for m_id in installed_stt:
+                disp_name = get_model_display_name(m_id)
+                self.combo_stt.addItem(disp_name, m_id)
+        except Exception:
+            pass
+
+        # Kullanıcı isteği: Listenin en altına indirme/ekleme satırı koy
+        if installed_stt:
+            self.combo_stt.addItem(t("btn_add_stt_model"), "__add_stt__")
+        else:
+            self.combo_stt.addItem(t("no_stt_models_item"), "__add_stt__")
+
+        # Seçim yap
+        target = select_id or ""
+        if not target and hasattr(self, "settings"):
+            target = self.settings.value("stt_engine", "", type=str)
+        if not target:
+            target = self.config.get("stt", {}).get("engine", "")
+
+        selected_idx = 0
+        if target:
+            for i in range(self.combo_stt.count()):
+                if self.combo_stt.itemData(i) == target:
+                    selected_idx = i
+                    break
+
+        self.combo_stt.setCurrentIndex(selected_idx)
+        self.combo_stt.blockSignals(False)
+        self._on_stt_select(selected_idx)
+
     def _on_stt_select(self, idx: int):
         data = self.combo_stt.currentData()
+        if not data:
+            return
+        if data == "__add_stt__":
+            # Kullanıcı indirme/ekleme satırına tıkladı -> Model Hub'ı STT sekmesinde aç
+            QTimer.singleShot(50, lambda: self._open_model_downloader("stt"))
+            # Combobox'ı önceki geçerli modele geri al
+            if self.combo_stt.count() > 1:
+                self.combo_stt.blockSignals(True)
+                prev_id = self.settings.value("stt_engine", self.combo_stt.itemData(0), type=str)
+                for i in range(self.combo_stt.count() - 1):
+                    if self.combo_stt.itemData(i) == prev_id:
+                        self.combo_stt.setCurrentIndex(i)
+                        break
+                self.combo_stt.blockSignals(False)
+            return
+
+        data_str = str(data)
         if hasattr(self, "settings"):
-            self.settings.setValue("stt_engine", data)
-        if data == "paraformer":
+            self.settings.setValue("stt_engine", data_str)
+
+        if "paraformer" in data_str:
             self.lbl_stt_info.setText("Alibaba Paraformer-Large: Yüksek doğrulukta deyim ve anime terimi tanıma.")
-        elif data == "sensevoice":
+        elif "sensevoice" in data_str:
             self.lbl_stt_info.setText("Alibaba SenseVoice-Small: Ultra düşük gecikmeli, anlık diyalog tanıma.")
-        elif data == "whisper_turbo":
-            self.lbl_stt_info.setText("OpenAI Whisper Large-v3-Turbo: Üst düzey doğruluk ve gelişmiş çeviri.")
-        elif data == "qwen3_asr":
-            self.lbl_stt_info.setText("Alibaba Qwen3-ASR 0.6B: Arka plan müziği ve şarkılara karşı dayanıklı ASR motoru.")
+        elif "whisper" in data_str:
+            self.lbl_stt_info.setText("OpenAI Whisper: Çok dilli yüksek hassasiyetli konuşma tanıma.")
+        elif "qwen" in data_str:
+            self.lbl_stt_info.setText("Alibaba Qwen3-ASR: Müzik ve arka plan seslerine dirençli ASR motoru.")
         else:
-            self.lbl_stt_info.setText("OpenAI Whisper-Small: GPU CTranslate2 ile dengeli küresel dil desteği.")
-        self.on_stt_changed.emit(data)
+            self.lbl_stt_info.setText(f"Aktif Ses Tanıma Motoru: {data_str}")
+
+        self.on_stt_changed.emit(data_str)
 
     def _on_lang_select(self, idx: int):
         src = self.combo_src_lang.currentData() or "zh"
@@ -1539,6 +1600,8 @@ class ControlPanel(QWidget):
         self.combo_engines.blockSignals(True)
         self.combo_engines.clear()
 
+        has_any_model = False
+
         # 1. Diskten taranan tüm yerel modeller (DİNAMİK)
         try:
             from groundear.core.model_manager import get_installed_local_models, get_model_display_name
@@ -1546,6 +1609,7 @@ class ControlPanel(QWidget):
             for m_id in local_mt:
                 disp_name = get_model_display_name(m_id)
                 self.combo_engines.addItem(disp_name, m_id)
+                has_any_model = True
         except Exception:
             pass
 
@@ -1555,6 +1619,7 @@ class ControlPanel(QWidget):
             ollama_models = get_installed_ollama_models()
             for om in ollama_models:
                 self.combo_engines.addItem(f"Ollama: {om} (Yerel)", f"ollama:{om}")
+                has_any_model = True
         except Exception:
             pass
 
@@ -1563,6 +1628,13 @@ class ControlPanel(QWidget):
         if custom_cfg.get("api_key") or custom_cfg.get("provider") in ("openai_compatible", "lmstudio"):
             c_name = custom_cfg.get("model_name", "Custom-API")
             self.combo_engines.addItem(f"Harici API: {c_name}", "custom_api")
+            has_any_model = True
+
+        # Kullanıcı isteği: Listenin en altına indirme/ekleme satırı koy
+        if has_any_model:
+            self.combo_engines.addItem(t("btn_add_mt_model"), "__add_mt__")
+        else:
+            self.combo_engines.addItem(t("no_mt_models_item"), "__add_mt__")
 
         # Seçim yap (U1, U8 & U10: QSettings, tam eşleşme ve anında açıklama senkronizasyonu)
         target = select_id or ""
@@ -1583,12 +1655,16 @@ class ControlPanel(QWidget):
         self.combo_engines.blockSignals(False)
         self._on_eng_select(selected_idx)
 
-    def _open_model_downloader(self):
-        """Model indirme ve ekleme penceresini açar."""
+    def _open_model_downloader(self, category: str = "mt"):
+        """Model indirme ve ekleme penceresini açar (istenilen sekmeye odaklanır)."""
         try:
             from groundear.ui.model_downloader import ModelDownloaderDialog
             dlg = ModelDownloaderDialog(self)
-            dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
+            dlg.open_category(category)
+            def on_installed(m_id):
+                self.populate_stt_engines(select_id=m_id)
+                self.populate_mt_engines(select_id=m_id)
+            dlg.model_installed_signal.connect(on_installed)
             dlg.exec()
         except Exception as e:
             print(f"[ModelDownloader] Açma hatası: {e}")
@@ -1597,6 +1673,20 @@ class ControlPanel(QWidget):
         data = self.combo_engines.currentData()
         if not data:
             return
+        if data == "__add_mt__":
+            # Kullanıcı indirme/ekleme satırına tıkladı -> Model Hub'ı MT sekmesinde aç
+            QTimer.singleShot(50, lambda: self._open_model_downloader("mt"))
+            # Combobox'ı önceki geçerli modele geri al
+            if self.combo_engines.count() > 1:
+                self.combo_engines.blockSignals(True)
+                prev_id = self.settings.value("mt_engine", self.combo_engines.itemData(0), type=str)
+                for i in range(self.combo_engines.count() - 1):
+                    if self.combo_engines.itemData(i) == prev_id:
+                        self.combo_engines.setCurrentIndex(i)
+                        break
+                self.combo_engines.blockSignals(False)
+            return
+
         data_str = str(data)
         if hasattr(self, "settings"):
             self.settings.setValue("mt_engine", data_str)

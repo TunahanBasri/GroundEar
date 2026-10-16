@@ -1,21 +1,22 @@
 """
 GroundEar :: Model İndirici ve Yönetici Diyaloğu (ModelDownloaderDialog)
 =============================================================================
-Arayüzden tek tıkla model indirme, Hugging Face reposu bağlama veya
-Ollama dil modellerini sisteme çekme imkanı sunar.
+Arayüzden tek tıkla STT ve MT modellerini indirme, Hugging Face reposu bağlama,
+yerel klasörden model içe aktarma veya Ollama dil modellerini sisteme çekme imkanı sunar.
 """
 
+import os
 import sys
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Dict
 
 try:
     from PySide6.QtCore import Qt, Signal, QTimer
     from PySide6.QtWidgets import (
         QDialog, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
         QPushButton, QLineEdit, QProgressBar, QTabWidget,
-        QScrollArea, QFrame, QMessageBox
+        QScrollArea, QFrame, QMessageBox, QFileDialog
     )
     from PySide6.QtGui import QColor, QFont
     HAS_GUI = True
@@ -29,7 +30,8 @@ from groundear.core.model_manager import (
     get_installed_local_models,
     get_installed_ollama_models,
     download_hf_model,
-    pull_ollama_model
+    pull_ollama_model,
+    import_local_model_folder
 )
 
 from .theme import (
@@ -41,23 +43,24 @@ from groundear.ui.i18n import t
 
 class ModelDownloaderDialog(QDialog):
     """
-    Kullanıcının kod yazmadan tek tıkla yeni modeller ekleyebileceği
-    modern koyu temalı model yönetim penceresi.
+    Kullanıcının kod yazmadan tek tıkla yeni STT ve MT modelleri ekleyebileceği
+    2 sekmeli (Ses Tanıma & Çeviri) modern model yönetim penceresi.
     """
     model_installed_signal = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(t("hub_title"))
-        self.resize(540, 500)
+        self.resize(580, 580)
         self.is_downloading = False
         self.cancel_event = threading.Event()
+        self._preset_buttons: Dict[str, QPushButton] = {}
 
         self.setStyleSheet(f"""
             QDialog {{
                 background-color: {THEME_BG};
                 color: {THEME_TEXT};
-                font-family: 'Segoe UI', 'Roboto', sans-serif;
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
             }}
             QTabWidget::pane {{
                 border: 1px solid #334155;
@@ -67,36 +70,47 @@ class ModelDownloaderDialog(QDialog):
             QTabBar::tab {{
                 background: {THEME_BG};
                 color: {THEME_TEXT_MUTED};
-                padding: 8px 16px;
+                padding: 10px 20px;
                 border-top-left-radius: 6px;
                 border-top-right-radius: 6px;
-                font-weight: 500;
+                font-size: 13px;
+                font-weight: 600;
             }}
             QTabBar::tab:selected {{
                 background: {THEME_SURFACE};
-                color: {THEME_ACCENT_BLUE};
+                color: #38BDF8;
                 font-weight: bold;
+                border-bottom: 2px solid #38BDF8;
             }}
             QFrame#cardItem {{
                 background-color: {THEME_SURFACE};
-                border: 1px solid #334155;
+                border: 1px solid #293548;
                 border-radius: 8px;
-                padding: 10px;
+                padding: 10px 12px;
+            }}
+            QFrame#subSectionCard {{
+                background-color: #161B22;
+                border: 1px solid #273549;
+                border-radius: 8px;
+                padding: 12px;
             }}
             QLineEdit {{
                 background-color: {THEME_ELEVATED};
-                border: 1px solid #475569;
+                border: 1px solid #3B4B61;
                 border-radius: 6px;
                 padding: 8px 12px;
                 color: {THEME_TEXT};
-                font-size: 13px;
+                font-size: 12px;
+            }}
+            QLineEdit:focus {{
+                border: 1px solid #38BDF8;
             }}
             QPushButton#btnDownload {{
                 background-color: #0A84FF;
                 color: #FFFFFF;
                 border: none;
                 border-radius: 6px;
-                padding: 6px 16px;
+                padding: 7px 16px;
                 font-weight: bold;
                 font-size: 12px;
             }}
@@ -107,6 +121,20 @@ class ModelDownloaderDialog(QDialog):
             QPushButton#btnDownload:pressed {{
                 background-color: #005BB5;
                 color: #FFFFFF;
+            }}
+            QPushButton#btnActionSecondary {{
+                background-color: #242B38;
+                color: #E2E8F0;
+                border: 1px solid #3B4B61;
+                border-radius: 6px;
+                padding: 8px 14px;
+                font-weight: 500;
+                font-size: 12px;
+            }}
+            QPushButton#btnActionSecondary:hover {{
+                background-color: #2E3849;
+                color: #FFFFFF;
+                border-color: #475569;
             }}
             QPushButton#btnDisabled {{
                 background-color: rgba(48, 209, 88, 0.15);
@@ -127,13 +155,16 @@ class ModelDownloaderDialog(QDialog):
                 background-color: {THEME_ACCENT_GREEN};
                 border-radius: 4px;
             }}
-            QPushButton:focus, QLineEdit:focus, QScrollArea:focus, QTabWidget:focus {{
-                border: 2px solid #38BDF8;
-                outline: none;
-            }}
         """)
 
         self._init_ui()
+
+    def open_category(self, category: str = "stt"):
+        """Diyaloğu doğrudan belirtilen sekmede odaklar ('stt' veya 'mt')."""
+        if category == "stt":
+            self.tabs.setCurrentIndex(0)
+        elif category == "mt":
+            self.tabs.setCurrentIndex(1)
 
     def _init_ui(self):
         main_layout = QVBoxLayout(self)
@@ -147,154 +178,185 @@ class ModelDownloaderDialog(QDialog):
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
 
-        # Sekmeli Yapı
-        tabs = QTabWidget()
+        # ── 2 Bölmeli / Sekmeli Yapı: STT ve MT ──
+        self.tabs = QTabWidget()
 
-        # 1. Sekme: Önerilen Hazır Modeller
-        tab_presets = QWidget()
-        preset_layout = QVBoxLayout(tab_presets)
-        preset_layout.setContentsMargins(10, 10, 10, 10)
+        # ── 1. SEKME: SES TANIMA (STT) ──
+        tab_stt = QWidget()
+        l_stt = QVBoxLayout(tab_stt)
+        l_stt.setContentsMargins(8, 8, 8, 8)
+        l_stt.setSpacing(8)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("border: none; background: transparent;")
-        scroll_content = QWidget()
-        scroll_layout = QVBoxLayout(scroll_content)
-        scroll_layout.setSpacing(8)
+        scroll_stt = QScrollArea()
+        scroll_stt.setWidgetResizable(True)
+        scroll_stt.setStyleSheet("border: none; background: transparent;")
+        content_stt = QWidget()
+        l_c_stt = QVBoxLayout(content_stt)
+        l_c_stt.setSpacing(10)
 
-        installed_models = get_installed_local_models().get("mt", []) + get_installed_local_models().get("stt", [])
+        # A) Önerilen STT Presets
+        l_c_stt.addWidget(self._create_section_header(t("hub_section_stt"), t("hub_section_stt_desc"), "#38BDF8"))
+        installed_local = get_installed_local_models()
+        installed_all = installed_local.get("stt", []) + installed_local.get("mt", [])
 
-        def create_section_header(title_text, subtitle_text):
-            sec_widget = QWidget()
-            sec_layout = QVBoxLayout(sec_widget)
-            sec_layout.setContentsMargins(4, 12, 4, 4)
-            sec_layout.setSpacing(2)
-            lbl_title = QLabel(title_text)
-            lbl_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #38BDF8;")
-            lbl_sub = QLabel(subtitle_text)
-            lbl_sub.setStyleSheet(f"font-size: 11px; color: {THEME_TEXT_MUTED};")
-            sec_layout.addWidget(lbl_title)
-            sec_layout.addWidget(lbl_sub)
-            return sec_widget
-
-        def create_model_card(model):
-            card = QFrame()
-            card.setObjectName("cardItem")
-            c_layout = QHBoxLayout(card)
-            c_layout.setContentsMargins(10, 10, 10, 10)
-
-            info_layout = QVBoxLayout()
-            info_layout.setSpacing(3)
-
-            is_stt = model.get("category") == "stt"
-            badge = "🎙️ STT" if is_stt else "🧠 MT"
-            badge_color = "#38BDF8" if is_stt else "#C084FC"
-
-            lbl_name = QLabel(
-                f"<span style='color: {badge_color}; font-weight: bold;'>[{badge}]</span> "
-                f"<b>{model['name']}</b> "
-                f"<span style='color: {THEME_TEXT_MUTED};'>({model['size_str']})</span>"
-            )
-            lbl_name.setStyleSheet(f"color: {THEME_TEXT}; font-size: 13px;")
-            lbl_desc = QLabel(model['description'])
-            lbl_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
-            lbl_desc.setWordWrap(True)
-            info_layout.addWidget(lbl_name)
-            info_layout.addWidget(lbl_desc)
-
-            c_layout.addLayout(info_layout, 1)
-
-            is_installed = model['id'] in installed_models
-            if is_installed:
-                btn = QPushButton(t("btn_installed"))
-                btn.setObjectName("btnDisabled")
-                btn.setEnabled(False)
-            else:
-                btn = QPushButton(t("btn_download"))
-                btn.setObjectName("btnDownload")
-                btn.clicked.connect(lambda _, m=model: self._start_hf_download(m['repo_id'], m['id'], m['category']))
-
-            c_layout.addWidget(btn, alignment=Qt.AlignmentFlag.AlignVCenter)
-            return card
-
-        # 🎙️ STT (Ses Tanıma) Bölümü
-        scroll_layout.addWidget(create_section_header(t("hub_section_stt"), t("hub_section_stt_desc")))
         for model in AVAILABLE_PRESET_MODELS:
             if model.get("category") == "stt":
-                scroll_layout.addWidget(create_model_card(model))
+                l_c_stt.addWidget(self._create_model_card(model, installed_all))
 
-        # 🧠 MT (Çeviri) Bölümü
-        scroll_layout.addWidget(create_section_header(t("hub_section_mt"), t("hub_section_mt_desc")))
+        # B) Özel Hugging Face STT Modeli İndir
+        hf_stt_card = QFrame()
+        hf_stt_card.setObjectName("subSectionCard")
+        l_hsc = QVBoxLayout(hf_stt_card)
+        l_hsc.setSpacing(8)
+
+        lbl_hf_stt_title = QLabel(t("hub_custom_stt_title"))
+        lbl_hf_stt_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        lbl_hf_stt_desc = QLabel(t("hub_custom_stt_desc"))
+        lbl_hf_stt_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_hf_stt_desc.setWordWrap(True)
+        l_hsc.addWidget(lbl_hf_stt_title)
+        l_hsc.addWidget(lbl_hf_stt_desc)
+
+        self.txt_stt_repo = QLineEdit()
+        self.txt_stt_repo.setPlaceholderText(t("placeholder_hf_repo"))
+        self.txt_stt_folder = QLineEdit()
+        self.txt_stt_folder.setPlaceholderText(t("placeholder_folder_name"))
+        l_hsc.addWidget(self.txt_stt_repo)
+        l_hsc.addWidget(self.txt_stt_folder)
+
+        btn_hf_stt_dl = QPushButton(t("hub_custom_hf_btn"))
+        btn_hf_stt_dl.setObjectName("btnDownload")
+        btn_hf_stt_dl.clicked.connect(self._start_custom_hf_download_stt)
+        l_hsc.addWidget(btn_hf_stt_dl)
+        l_c_stt.addWidget(hf_stt_card)
+
+        # C) Yerel STT Klasörü Ekle (Dosya/PDF ekler gibi)
+        local_stt_card = QFrame()
+        local_stt_card.setObjectName("subSectionCard")
+        l_lsc = QVBoxLayout(local_stt_card)
+        l_lsc.setSpacing(8)
+
+        lbl_loc_stt_desc = QLabel(t("hub_import_local_stt_desc"))
+        lbl_loc_stt_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 12px;")
+        lbl_loc_stt_desc.setWordWrap(True)
+        l_lsc.addWidget(lbl_loc_stt_desc)
+
+        btn_loc_stt = QPushButton(t("hub_import_local_stt_btn"))
+        btn_loc_stt.setObjectName("btnActionSecondary")
+        btn_loc_stt.clicked.connect(lambda: self._import_local_folder("stt"))
+        l_lsc.addWidget(btn_loc_stt)
+        l_c_stt.addWidget(local_stt_card)
+
+        l_c_stt.addStretch()
+        scroll_stt.setWidget(content_stt)
+        l_stt.addWidget(scroll_stt)
+        self.tabs.addTab(tab_stt, t("hub_tab_stt"))
+
+        # ── 2. SEKME: NÖRAL ÇEVİRİ (MT) ──
+        tab_mt = QWidget()
+        l_mt = QVBoxLayout(tab_mt)
+        l_mt.setContentsMargins(8, 8, 8, 8)
+        l_mt.setSpacing(8)
+
+        scroll_mt = QScrollArea()
+        scroll_mt.setWidgetResizable(True)
+        scroll_mt.setStyleSheet("border: none; background: transparent;")
+        content_mt = QWidget()
+        l_c_mt = QVBoxLayout(content_mt)
+        l_c_mt.setSpacing(10)
+
+        # A) Önerilen MT Presets
+        l_c_mt.addWidget(self._create_section_header(t("hub_section_mt"), t("hub_section_mt_desc"), "#C084FC"))
         for model in AVAILABLE_PRESET_MODELS:
             if model.get("category") == "mt":
-                scroll_layout.addWidget(create_model_card(model))
+                l_c_mt.addWidget(self._create_model_card(model, installed_all))
 
-        scroll_layout.addStretch()
-        scroll.setWidget(scroll_content)
-        preset_layout.addWidget(scroll)
-        tabs.addTab(tab_presets, t("hub_tab_presets"))
+        # B) Ollama Dil Modelleri Bölümü
+        ollama_card = QFrame()
+        ollama_card.setObjectName("subSectionCard")
+        l_oc = QVBoxLayout(ollama_card)
+        l_oc.setSpacing(8)
 
-        # 2. Sekme: Hugging Face'den Özel Model Ekle
-        tab_custom = QWidget()
-        custom_layout = QVBoxLayout(tab_custom)
-        custom_layout.setContentsMargins(14, 14, 14, 14)
-        custom_layout.setSpacing(10)
+        lbl_ollama_title = QLabel(t("hub_ollama_title"))
+        lbl_ollama_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        self.lbl_ollama_status = QLabel("...")
+        self.lbl_ollama_status.setStyleSheet("font-size: 12px;")
+        l_oc.addWidget(lbl_ollama_title)
+        l_oc.addWidget(self.lbl_ollama_status)
 
-        lbl_custom_desc = QLabel(t("hub_custom_hf_desc"))
-        lbl_custom_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 12px;")
-        custom_layout.addWidget(lbl_custom_desc)
-
-        self.txt_hf_repo = QLineEdit()
-        self.txt_hf_repo.setPlaceholderText("Repo ID (örn: OpenNMT/nllb-200-distilled-1.3B-ct2-int8)")
-        self.txt_hf_repo.setAccessibleName("Hugging Face Repo Kimliği")
-        self.txt_hf_repo.setAccessibleDescription("Hugging Face platformundaki CTranslate2 veya ONNX modelinin repo yolunu girin.")
-        custom_layout.addWidget(self.txt_hf_repo)
-
-        self.txt_folder_name = QLineEdit()
-        self.txt_folder_name.setPlaceholderText("Klasör Adı (İsteğe bağlı, örn: cevirenmodel2.7b)")
-        self.txt_folder_name.setAccessibleName("Yerel Klasör Adı")
-        self.txt_folder_name.setAccessibleDescription("Modelin bilgisayarınızda saklanacağı hedef klasör adı.")
-        custom_layout.addWidget(self.txt_folder_name)
-
-        btn_custom_dl = QPushButton(t("hub_custom_hf_btn"))
-        btn_custom_dl.setObjectName("btnDownload")
-        btn_custom_dl.setAccessibleName("Modeli İndir ve Ekle")
-        btn_custom_dl.setAccessibleDescription("Belirtilen Hugging Face reposundaki modeli indirip sisteme kaydeder.")
-        btn_custom_dl.clicked.connect(self._start_custom_hf_download)
-        custom_layout.addWidget(btn_custom_dl)
-        custom_layout.addStretch()
-        tabs.addTab(tab_custom, t("hub_tab_hf"))
-
-        # 3. Sekme: Ollama Modeli Çek
-        tab_ollama = QWidget()
-        ollama_layout = QVBoxLayout(tab_ollama)
-        ollama_layout.setContentsMargins(14, 14, 14, 14)
-        ollama_layout.setSpacing(10)
+        self.lbl_ollama_installed = QLabel("")
+        self.lbl_ollama_installed.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        self.lbl_ollama_installed.setWordWrap(True)
+        l_oc.addWidget(self.lbl_ollama_installed)
 
         lbl_ollama_desc = QLabel(t("hub_ollama_desc"))
-        lbl_ollama_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 12px;")
-        ollama_layout.addWidget(lbl_ollama_desc)
+        lbl_ollama_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        l_oc.addWidget(lbl_ollama_desc)
 
         self.txt_ollama_name = QLineEdit()
-        self.txt_ollama_name.setPlaceholderText("Model Adı (örn: qwen2.5:3b, smollm2:1.7b, llama3.2)")
-        self.txt_ollama_name.setAccessibleName("Ollama Model Adı")
-        self.txt_ollama_name.setAccessibleDescription("Ollama kütüphanesinden çekilecek modelin adını ve etiketini girin.")
-        ollama_layout.addWidget(self.txt_ollama_name)
+        self.txt_ollama_name.setPlaceholderText(t("placeholder_ollama_name"))
+        l_oc.addWidget(self.txt_ollama_name)
 
         btn_ollama_dl = QPushButton(t("hub_ollama_btn"))
         btn_ollama_dl.setObjectName("btnDownload")
-        btn_ollama_dl.setAccessibleName("Ollama Modeli Çek")
-        btn_ollama_dl.setAccessibleDescription("Belirtilen modeli yerel Ollama sunucusuna indirir.")
         btn_ollama_dl.clicked.connect(self._start_ollama_pull)
-        ollama_layout.addWidget(btn_ollama_dl)
-        ollama_layout.addStretch()
-        tabs.addTab(tab_ollama, t("hub_tab_ollama"))
+        l_oc.addWidget(btn_ollama_dl)
+        l_c_mt.addWidget(ollama_card)
 
-        main_layout.addWidget(tabs)
+        # C) Özel Hugging Face Çeviri Modeli İndir
+        hf_mt_card = QFrame()
+        hf_mt_card.setObjectName("subSectionCard")
+        l_hmc = QVBoxLayout(hf_mt_card)
+        l_hmc.setSpacing(8)
 
-        # İlerleme Çubuğu ve Durum
+        lbl_hf_mt_title = QLabel(t("hub_custom_mt_title"))
+        lbl_hf_mt_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        lbl_hf_mt_desc = QLabel(t("hub_custom_mt_desc"))
+        lbl_hf_mt_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_hf_mt_desc.setWordWrap(True)
+        l_hmc.addWidget(lbl_hf_mt_title)
+        l_hmc.addWidget(lbl_hf_mt_desc)
+
+        self.txt_mt_repo = QLineEdit()
+        self.txt_mt_repo.setPlaceholderText(t("placeholder_hf_repo_mt"))
+        self.txt_mt_folder = QLineEdit()
+        self.txt_mt_folder.setPlaceholderText(t("placeholder_folder_name"))
+        l_hmc.addWidget(self.txt_mt_repo)
+        l_hmc.addWidget(self.txt_mt_folder)
+
+        btn_hf_mt_dl = QPushButton(t("hub_custom_hf_btn"))
+        btn_hf_mt_dl.setObjectName("btnDownload")
+        btn_hf_mt_dl.clicked.connect(self._start_custom_hf_download_mt)
+        l_hmc.addWidget(btn_hf_mt_dl)
+        l_c_mt.addWidget(hf_mt_card)
+
+        # D) Yerel MT Klasörü Ekle
+        local_mt_card = QFrame()
+        local_mt_card.setObjectName("subSectionCard")
+        l_lmc = QVBoxLayout(local_mt_card)
+        l_lmc.setSpacing(8)
+
+        lbl_loc_mt_desc = QLabel(t("hub_import_local_mt_desc"))
+        lbl_loc_mt_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 12px;")
+        lbl_loc_mt_desc.setWordWrap(True)
+        l_lmc.addWidget(lbl_loc_mt_desc)
+
+        btn_loc_mt = QPushButton(t("hub_import_local_mt_btn"))
+        btn_loc_mt.setObjectName("btnActionSecondary")
+        btn_loc_mt.clicked.connect(lambda: self._import_local_folder("mt"))
+        l_lmc.addWidget(btn_loc_mt)
+        l_c_mt.addWidget(local_mt_card)
+
+        l_c_mt.addStretch()
+        scroll_mt.setWidget(content_mt)
+        l_mt.addWidget(scroll_mt)
+        self.tabs.addTab(tab_mt, t("hub_tab_mt"))
+
+        main_layout.addWidget(self.tabs)
+
+        # ── İlerleme Çubuğu ve Durum ──
         self.progress_bar = QProgressBar()
-        self.progress_bar.setRange(0, 0)  # Sonsuz döngü / busy bar
+        self.progress_bar.setRange(0, 0)
         self.progress_bar.hide()
         main_layout.addWidget(self.progress_bar)
 
@@ -323,6 +385,97 @@ class ModelDownloaderDialog(QDialog):
         self.btn_cancel.hide()
         self.btn_cancel.clicked.connect(self._cancel_download)
         main_layout.addWidget(self.btn_cancel, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        # Ollama durumunu arka planda kontrol et
+        QTimer.singleShot(100, self._check_ollama_status)
+
+    def _create_section_header(self, title_text: str, subtitle_text: str, color_hex: str) -> QWidget:
+        sec_widget = QWidget()
+        sec_layout = QVBoxLayout(sec_widget)
+        sec_layout.setContentsMargins(2, 6, 2, 4)
+        sec_layout.setSpacing(2)
+        lbl_title = QLabel(title_text)
+        lbl_title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {color_hex};")
+        lbl_sub = QLabel(subtitle_text)
+        lbl_sub.setStyleSheet(f"font-size: 11px; color: {THEME_TEXT_MUTED};")
+        sec_layout.addWidget(lbl_title)
+        sec_layout.addWidget(lbl_sub)
+        return sec_widget
+
+    def _create_model_card(self, model: dict, installed_models: list) -> QFrame:
+        card = QFrame()
+        card.setObjectName("cardItem")
+        c_layout = QHBoxLayout(card)
+        c_layout.setContentsMargins(10, 10, 10, 10)
+
+        info_layout = QVBoxLayout()
+        info_layout.setSpacing(3)
+
+        is_stt = model.get("category") == "stt"
+        badge = "🎙️ STT" if is_stt else "🧠 MT"
+        badge_color = "#38BDF8" if is_stt else "#C084FC"
+
+        lbl_name = QLabel(
+            f"<span style='color: {badge_color}; font-weight: bold;'>[{badge}]</span> "
+            f"<b>{model['name']}</b> "
+            f"<span style='color: {THEME_TEXT_MUTED};'>({model['size_str']})</span>"
+        )
+        lbl_name.setStyleSheet(f"color: {THEME_TEXT}; font-size: 13px;")
+        lbl_desc = QLabel(model['description'])
+        lbl_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_desc.setWordWrap(True)
+        info_layout.addWidget(lbl_name)
+        info_layout.addWidget(lbl_desc)
+
+        c_layout.addLayout(info_layout, 1)
+
+        is_installed = model['id'] in installed_models
+        btn = QPushButton(t("btn_installed") if is_installed else t("btn_download"))
+        btn.setObjectName("btnDisabled" if is_installed else "btnDownload")
+        btn.setEnabled(not is_installed)
+        if not is_installed:
+            btn.clicked.connect(lambda _, m=model: self._start_hf_download(m['repo_id'], m['id'], m['category']))
+
+        self._preset_buttons[model['id']] = btn
+        c_layout.addWidget(btn, alignment=Qt.AlignmentFlag.AlignVCenter)
+        return card
+
+    def _refresh_installed_status(self):
+        """Tüm ön tanımlı kartların kurulu durumunu anında tazeler."""
+        installed_local = get_installed_local_models()
+        installed_all = set(installed_local.get("stt", []) + installed_local.get("mt", []))
+        for m_id, btn in self._preset_buttons.items():
+            if m_id in installed_all:
+                btn.setText(t("btn_installed"))
+                btn.setObjectName("btnDisabled")
+                btn.setEnabled(False)
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+
+    def _check_ollama_status(self):
+        """Ollama yerel servisini yoklar ve kurulu modelleri arayüzde gösterir."""
+        host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+        try:
+            import requests
+            res = requests.get(f"{host.rstrip('/')}/api/tags", timeout=0.3)
+            if res.status_code == 200:
+                self.lbl_ollama_status.setText(t("hub_ollama_status_connected", host=host))
+                self.lbl_ollama_status.setStyleSheet("color: #30D158; font-size: 12px; font-weight: bold;")
+                models = [m.get("name") for m in res.json().get("models", []) if m.get("name")]
+                if models:
+                    disp = ", ".join(models[:6])
+                    if len(models) > 6:
+                        disp += f" (+{len(models)-6})"
+                    self.lbl_ollama_installed.setText(f"{t('hub_ollama_installed_header')} {disp}")
+                else:
+                    self.lbl_ollama_installed.setText(t("hub_ollama_no_models"))
+                return
+        except Exception:
+            pass
+
+        self.lbl_ollama_status.setText(t("hub_ollama_status_disconnected", host=host))
+        self.lbl_ollama_status.setStyleSheet("color: #71717A; font-size: 12px;")
+        self.lbl_ollama_installed.setText(t("hub_ollama_no_models"))
 
     def _cancel_download(self):
         self.cancel_event.set()
@@ -366,18 +519,40 @@ class ModelDownloaderDialog(QDialog):
             elif success:
                 self._set_status(f"✅ {folder_name} başarıyla kuruldu!", is_busy=False)
                 self.model_installed_signal.emit(folder_name)
+                QTimer.singleShot(0, self._refresh_installed_status)
             else:
                 err_text = f": {last_error[-1][:80]}" if last_error else ""
                 self._set_status(f"❌ İndirme başarısız oldu{err_text}", is_busy=False)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _start_custom_hf_download(self):
-        repo_id = self.txt_hf_repo.text().strip()
+    def _start_custom_hf_download_stt(self):
+        repo_id = self.txt_stt_repo.text().strip()
         if not repo_id:
             return
-        folder_name = self.txt_folder_name.text().strip() or repo_id.split("/")[-1]
+        folder_name = self.txt_stt_folder.text().strip() or repo_id.split("/")[-1]
+        self._start_hf_download(repo_id, folder_name, "stt")
+
+    def _start_custom_hf_download_mt(self):
+        repo_id = self.txt_mt_repo.text().strip()
+        if not repo_id:
+            return
+        folder_name = self.txt_mt_folder.text().strip() or repo_id.split("/")[-1]
         self._start_hf_download(repo_id, folder_name, "mt")
+
+    def _import_local_folder(self, category: str):
+        dlg_title = t("hub_import_local_stt_btn") if category == "stt" else t("hub_import_local_mt_btn")
+        chosen_dir = QFileDialog.getExistingDirectory(self, dlg_title)
+        if not chosen_dir:
+            return
+
+        added_name = import_local_model_folder(Path(chosen_dir), category=category)
+        if added_name:
+            self._set_status(t("import_success", name=added_name), is_busy=False)
+            self.model_installed_signal.emit(added_name)
+            self._refresh_installed_status()
+        else:
+            self._set_status(t("import_error"), is_busy=False)
 
     def _start_ollama_pull(self):
         model_name = self.txt_ollama_name.text().strip()
@@ -395,6 +570,7 @@ class ModelDownloaderDialog(QDialog):
             elif success:
                 self._set_status(f"✅ Ollama modeli hazır: {model_name}!", is_busy=False)
                 self.model_installed_signal.emit(f"ollama:{model_name}")
+                QTimer.singleShot(0, self._check_ollama_status)
             else:
                 self._set_status(f"❌ Ollama modeli çekilemedi (Ollama açık mı?)", is_busy=False)
 

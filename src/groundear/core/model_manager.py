@@ -420,3 +420,37 @@ def test_api_endpoint(base_url: str, api_key: str = "") -> bool:
         return res.status_code == 200
     except Exception:
         return False
+
+
+def import_local_model_folder(source_path: Path, category: str = "stt") -> Optional[str]:
+    """
+    Kullanıcının bilgisayarındaki yerel model klasörünü GroundEar models/<category>/
+    altına güvenle bağlar veya kopyalar.
+    Başarılı olursa model klasör adını döner, hata durumunda None döner.
+    """
+    try:
+        src = Path(source_path).resolve()
+        if not src.exists() or not src.is_dir():
+            return None
+
+        # Hedef: models/<category>/<klasor_adi>
+        MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        cat_dir = MODELS_DIR / category
+        cat_dir.mkdir(parents=True, exist_ok=True)
+
+        target_dir = cat_dir / src.name
+        if target_dir.resolve() != src.resolve():
+            import shutil
+            if not target_dir.exists():
+                try:
+                    # Windows symlink dene (hızlı & sıfır disk alanı)
+                    os.symlink(str(src), str(target_dir), target_is_directory=True)
+                except (OSError, AttributeError):
+                    # Yetki yoksa veya farklı sürücüdeyse doğrudan kopyala
+                    shutil.copytree(str(src), str(target_dir))
+
+        return src.name
+    except Exception as e:
+        print(f"[ModelManager] Yerel model ekleme hatası: {e}")
+        return None
+
