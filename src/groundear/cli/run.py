@@ -593,11 +593,15 @@ def main():
         
     # --- İLK KURULUM SİHİRBAZI ---
     try:
-        from groundear.ui.setup_wizard import SetupWizardDialog
-        wizard = SetupWizardDialog(config=config)
-        needs_setup = not wizard.check_system()
-        if needs_setup:
-            wizard.exec()
+        from PySide6.QtCore import QSettings
+        settings = QSettings("GroundEar", "GroundEar")
+        skip_wizard = settings.value("skip_setup_wizard", False, type=bool)
+        if not skip_wizard:
+            from groundear.ui.setup_wizard import SetupWizardDialog
+            wizard = SetupWizardDialog(config=config)
+            needs_setup = not wizard.check_system()
+            if needs_setup:
+                wizard.exec()
     except Exception as e:
         logger.warning(f"Kurulum Sihirbazı açılamadı: {e}")
 

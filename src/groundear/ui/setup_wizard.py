@@ -3,10 +3,10 @@ import importlib.util
 from typing import List, Dict
 
 try:
-    from PySide6.QtCore import Qt, QSize
+    from PySide6.QtCore import Qt, QSize, QSettings
     from PySide6.QtWidgets import (
         QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
-        QPushButton, QProgressBar, QFrame, QComboBox
+        QPushButton, QProgressBar, QFrame, QComboBox, QCheckBox
     )
     from PySide6.QtGui import QFont, QIcon
     HAS_GUI = True
@@ -37,7 +37,7 @@ class SetupWizardDialog(QDialog):
         super().__init__(parent)
         self.config = config or {}
         self.setWindowTitle(t("wizard_title"))
-        self.setFixedSize(540, 390)
+        self.setFixedSize(540, 420)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
         
         self.missing_packages: List[str] = []
@@ -124,8 +124,22 @@ class SetupWizardDialog(QDialog):
         
         layout.addWidget(status_frame)
         layout.addStretch()
+
+        # ── 4. Bir Daha Gösterme Onay Kutusu ─────────────────────────
+        self.chk_dont_show = QCheckBox(t("wizard_dont_show_again"))
+        self.chk_dont_show.setStyleSheet("""
+            QCheckBox {
+                color: #8E8E93;
+                font-size: 11px;
+                spacing: 6px;
+            }
+            QCheckBox:hover {
+                color: #FFFFFF;
+            }
+        """)
+        layout.addWidget(self.chk_dont_show, alignment=Qt.AlignmentFlag.AlignCenter)
         
-        # ── 4. Eylem Butonları ────────────────────────────────────────
+        # ── 5. Eylem Butonları ────────────────────────────────────────
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
 
@@ -150,13 +164,22 @@ class SetupWizardDialog(QDialog):
             }
             QPushButton:hover { background-color: #0071E3; }
         """)
-        self.btn_skip.clicked.connect(self.accept)
+        self.btn_skip.clicked.connect(self._on_explore_clicked)
         
         btn_layout.addWidget(self.btn_download)
         btn_layout.addWidget(self.btn_skip)
         
         layout.addLayout(btn_layout)
         self.setStyleSheet("QDialog { background-color: #141416; color: #ffffff; }")
+
+    def _on_explore_clicked(self):
+        if hasattr(self, "chk_dont_show") and self.chk_dont_show.isChecked():
+            try:
+                settings = QSettings("GroundEar", "GroundEar")
+                settings.setValue("skip_setup_wizard", True)
+            except Exception:
+                pass
+        self.accept()
 
     def _on_lang_changed(self, idx: int):
         lang_code = self.combo_lang.itemData(idx)
@@ -170,6 +193,8 @@ class SetupWizardDialog(QDialog):
         self.lbl_desc.setText(t("wizard_desc"))
         self.btn_download.setText(t("wizard_btn_download"))
         self.btn_skip.setText(t("wizard_btn_explore"))
+        if hasattr(self, "chk_dont_show"):
+            self.chk_dont_show.setText(t("wizard_dont_show_again"))
         if self.missing_packages:
             self.lbl_deps.setText(t("wizard_status_deps_missing", pkgs=", ".join(self.missing_packages)))
             self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")

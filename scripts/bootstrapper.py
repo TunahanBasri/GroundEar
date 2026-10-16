@@ -312,7 +312,8 @@ def run_pip(args: list, gui: BootstrapperGUI, description: str) -> bool:
     """pip komutunu çalıştırır, çıktıyı detay satırında gösterir ve iptali yönetir."""
     if gui.cancel_event.is_set():
         return False
-    gui.set_status(f"{description}...", "Gerekli kütüphaneler kuruluyor, lütfen bekleyin.")
+    wait_sub = "Gerekli kütüphaneler kuruluyor, lütfen bekleyin." if gui.is_tr else "Installing required runtime libraries, please wait."
+    gui.set_status(f"{description}...", wait_sub)
     cmd = [str(PYTHON_EXE), "-m", "pip"] + args + ["--no-warn-script-location", "--disable-pip-version-check"]
     try:
         proc = subprocess.Popen(
@@ -337,13 +338,15 @@ def run_pip(args: list, gui: BootstrapperGUI, description: str) -> bool:
         if gui.cancel_event.is_set():
             return False
         if proc.returncode != 0:
-            gui.show_error(f"'{description}' adımı başarısız oldu.\nHata kodu: {proc.returncode}")
+            err_msg = f"'{description}' adımı başarısız oldu.\nHata kodu: {proc.returncode}" if gui.is_tr else f"'{description}' failed.\nError code: {proc.returncode}"
+            gui.show_error(err_msg)
             return False
         return True
     except Exception as e:
         gui.current_proc = None
         if not gui.cancel_event.is_set():
-            gui.show_error(f"'{description}' çalıştırılamadı.\nHata: {e}")
+            err_msg = f"'{description}' çalıştırılamadı.\nHata: {e}" if gui.is_tr else f"Failed to execute '{description}'.\nError: {e}"
+            gui.show_error(err_msg)
         return False
 
 
@@ -357,17 +360,20 @@ def setup_python(gui: BootstrapperGUI) -> bool:
     zip_path = ROOT / "_python_temp.zip"
 
     if not PYTHON_EXE.exists():
-        if not download_file(PYTHON_ZIP_URL, zip_path, gui, f"Python {PYTHON_VERSION}"):
+        py_label = f"Python {PYTHON_VERSION}" if not gui.is_tr else f"Python {PYTHON_VERSION} çekirdeği"
+        if not download_file(PYTHON_ZIP_URL, zip_path, gui, py_label):
             return False
 
-        gui.set_status("Python ortamı ayıklanıyor...", str(RUNTIME_DIR))
+        ext_status = "Python ortamı ayıklanıyor..." if gui.is_tr else "Extracting Python runtime..."
+        gui.set_status(ext_status, str(RUNTIME_DIR))
         gui.set_progress(15)
         RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
         try:
             with zipfile.ZipFile(zip_path, "r") as zf:
                 zf.extractall(RUNTIME_DIR)
         except zipfile.BadZipFile:
-            gui.show_error("İndirilen Python dosyası bozuk. Lütfen tekrar deneyin.")
+            bad_zip_err = "İndirilen Python dosyası bozuk. Lütfen tekrar deneyin." if gui.is_tr else "Downloaded Python zip is corrupt. Please try again."
+            gui.show_error(bad_zip_err)
             zip_path.unlink(missing_ok=True)
             return False
         zip_path.unlink(missing_ok=True)
@@ -378,10 +384,13 @@ def setup_python(gui: BootstrapperGUI) -> bool:
                 text = text.replace("#import site", "import site")
                 pth_file.write_text(text, encoding="utf-8")
 
-        gui.set_status("Python çekirdeği hazırlandı.", f"Sürüm: {PYTHON_VERSION}")
+        py_ready_status = "Python çekirdeği hazırlandı." if gui.is_tr else "Python runtime ready."
+        ver_label = f"Sürüm: {PYTHON_VERSION}" if gui.is_tr else f"Version: {PYTHON_VERSION}"
+        gui.set_status(py_ready_status, ver_label)
         gui.set_progress(20)
     else:
-        gui.set_status("Python çekirdeği mevcut.", str(PYTHON_EXE))
+        py_exist_status = "Python çekirdeği mevcut." if gui.is_tr else "Python runtime verified."
+        gui.set_status(py_exist_status, str(PYTHON_EXE))
         gui.set_progress(20)
 
     # ── 2. pip Kur ────────────────────────────────────────────
@@ -389,10 +398,12 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         return False
     if not PIP_EXE.exists():
         pip_script = ROOT / "_get_pip_temp.py"
-        if not download_file(GET_PIP_URL, pip_script, gui, "pip paket yöneticisi"):
+        pip_label = "pip paket yöneticisi" if gui.is_tr else "pip package manager"
+        if not download_file(GET_PIP_URL, pip_script, gui, pip_label):
             return False
 
-        gui.set_status("pip paket yöneticisi kuruluyor...")
+        pip_installing = "pip paket yöneticisi kuruluyor..." if gui.is_tr else "Installing pip package manager..."
+        gui.set_status(pip_installing)
         gui.set_progress(25)
         try:
             result = subprocess.run(
@@ -401,15 +412,18 @@ def setup_python(gui: BootstrapperGUI) -> bool:
                 creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
             )
             if result.returncode != 0:
-                gui.show_error(f"pip kurulamadı.\n{result.stderr[:500]}")
+                pip_fail = f"pip kurulamadı.\n{result.stderr[:500]}" if gui.is_tr else f"Failed to install pip.\n{result.stderr[:500]}"
+                gui.show_error(pip_fail)
                 return False
         except Exception as e:
-            gui.show_error(f"pip kurulamadı.\nHata: {e}")
+            pip_fail = f"pip kurulamadı.\nHata: {e}" if gui.is_tr else f"Failed to install pip.\nError: {e}"
+            gui.show_error(pip_fail)
             return False
         finally:
             pip_script.unlink(missing_ok=True)
 
-        gui.set_status("pip başarıyla kuruldu.")
+        pip_ready = "pip başarıyla kuruldu." if gui.is_tr else "pip installed successfully."
+        gui.set_status(pip_ready)
         gui.set_progress(30)
     else:
         gui.set_progress(30)
@@ -418,9 +432,10 @@ def setup_python(gui: BootstrapperGUI) -> bool:
     if gui.cancel_event.is_set():
         return False
     gui.set_progress(35)
+    torch_desc = "PyTorch CPU çekirdeği kuruluyor" if gui.is_tr else "Installing PyTorch CPU runtime"
     if not run_pip(
         ["install", "torch", "torchaudio", "--index-url", TORCH_CPU_INDEX],
-        gui, "PyTorch CPU çekirdeği kuruluyor"
+        gui, torch_desc
     ):
         return False
     gui.set_progress(60)
@@ -429,9 +444,10 @@ def setup_python(gui: BootstrapperGUI) -> bool:
     if gui.cancel_event.is_set():
         return False
     if REQUIREMENTS.exists():
+        req_desc = "Temel yapay zeka paketleri kuruluyor" if gui.is_tr else "Installing core AI packages"
         if not run_pip(
             ["install", "-r", str(REQUIREMENTS)],
-            gui, "Temel yapay zeka paketleri kuruluyor"
+            gui, req_desc
         ):
             return False
     gui.set_progress(95)
@@ -441,7 +457,9 @@ def setup_python(gui: BootstrapperGUI) -> bool:
 
     # ── 5. Hazır İşaretçisi ───────────────────────────────────
     READY_MARKER.write_text("ok", encoding="utf-8")
-    gui.set_status("Kurulum başarıyla tamamlandı!", "GroundEar Kontrol Masası başlatılıyor...")
+    done_title = "Kurulum başarıyla tamamlandı!" if gui.is_tr else "Setup completed successfully!"
+    done_sub = "GroundEar Kontrol Masası başlatılıyor..." if gui.is_tr else "Launching GroundEar Control Panel..."
+    gui.set_status(done_title, done_sub)
     gui.set_progress(100)
     time.sleep(1.2)  # Kullanıcı tamamlandı mesajını görsün
     return True

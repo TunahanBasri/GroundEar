@@ -59,21 +59,55 @@ SHARED_MODELS_DIR = get_shared_models_dir()
 
 # ── Popüler ve Önerilen İndirilebilir Modeller Kataloğu ───────────────────────
 AVAILABLE_PRESET_MODELS = [
+    # 🎙️ SES TANIMA (STT) MODELLERİ
     {
-        "id": "madlad400_3b_ct2",
-        "name": "Google MADLAD-400 3B (CT2 INT8)",
-        "category": "mt",
-        "size_str": "~3.1 GB",
-        "description": "Dizi ve filmler için akıcı SOV Türkçe edebi çeviri [Önerilen]",
-        "repo_id": "michaelfeil/ct2fast-madlad400-3b-mt",
+        "id": "sensevoice",
+        "name": "Alibaba SenseVoice-Small (INT8 ONNX)",
+        "category": "stt",
+        "size_str": "~110 MB",
+        "description": "Ultra hızlı (~35ms), CPU'da 0 MB VRAM ile ses tanıma [Önerilen / Başlangıç]",
+        "repo_id": "nocmt/SenseVoiceSmall-INT8-ONNX",
     },
+    {
+        "id": "paraformer",
+        "name": "Alibaba Paraformer-Large (INT8 ONNX)",
+        "category": "stt",
+        "size_str": "~450 MB",
+        "description": "Deyimler, anime ve karmaşık telaffuzlar için yüksek doğruluk [Önerilen]",
+        "repo_id": "csukuangfj/sherpa-onnx-paraformer-zh-2023-03-28",
+    },
+    {
+        "id": "whisper-large-v3-turbo",
+        "name": "OpenAI Whisper Large-v3-Turbo (CT2)",
+        "category": "stt",
+        "size_str": "~1.6 GB",
+        "description": "Çok dilli, yüksek hassasiyetli küresel konuşma tanıma",
+        "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    },
+    # 🧠 NÖRAL ÇEVİRİ (MT) MODELLERİ
     {
         "id": "nllb_ct2_1.3b",
         "name": "Meta NLLB-200 1.3B (CT2 INT8)",
         "category": "mt",
         "size_str": "~1.3 GB",
-        "description": "Ultra hızlı (~60ms) doğrudan Türkçe çeviri",
+        "description": "Ultra hızlı (~60ms) doğrudan Türkçe çeviri (3D Oyunlar için ideal) [Önerilen]",
         "repo_id": "OpenNMT/nllb-200-distilled-1.3B-ct2-int8",
+    },
+    {
+        "id": "madlad400_3b_ct2",
+        "name": "Google MADLAD-400 3B (CT2 INT8)",
+        "category": "mt",
+        "size_str": "~3.1 GB",
+        "description": "Dizi, film ve görsel romanlar için akıcı SOV Türkçe edebi çeviri [Önerilen]",
+        "repo_id": "SoybeanMilk/madlad400-3b-mt-ct2-int8_float16",
+    },
+    {
+        "id": "nllb_ct2_600m",
+        "name": "Meta NLLB-200 600M (CT2 INT8)",
+        "category": "mt",
+        "size_str": "~600 MB",
+        "description": "Düşük kaynaklı CPU ve eski dizüstü bilgisayarlar için hafif model",
+        "repo_id": "JustFrederik/nllb-200-distilled-600M-ct2-int8",
     },
     {
         "id": "nllb_ct2_3.3b",
@@ -82,30 +116,6 @@ AVAILABLE_PRESET_MODELS = [
         "size_str": "~3.2 GB",
         "description": "Geniş sözlük ve yüksek doğruluklu nöral çeviri (~3.1 GB VRAM)",
         "repo_id": "OpenNMT/nllb-200-3.3B-ct2-int8",
-    },
-    {
-        "id": "nllb_ct2_600m",
-        "name": "Meta NLLB-200 600M (CT2 INT8)",
-        "category": "mt",
-        "size_str": "~600 MB",
-        "description": "Düşük kaynaklı CPU ve eski dizüstü bilgisayarlar için",
-        "repo_id": "OpenNMT/nllb-200-distilled-600M-ct2-int8",
-    },
-    {
-        "id": "qwen25_ct2_1.5b",
-        "name": "Alibaba Qwen2.5 1.5B (CT2 INT8)",
-        "category": "mt",
-        "size_str": "~1.4 GB",
-        "description": "Büyük Dil Modeli tabanlı edebi diyalog çevirisi",
-        "repo_id": "michaelfeil/ct2fast-qwen2.5-1.5b-instruct",
-    },
-    {
-        "id": "whisper-large-v3-turbo",
-        "name": "OpenAI Whisper Large-v3-Turbo (CT2)",
-        "category": "stt",
-        "size_str": "~1.6 GB",
-        "description": "Yüksek doğruluklu konuşma tanıma",
-        "repo_id": "deepdml/faster-whisper-large-v3-turbo-ct2",
     },
 ]
 
@@ -345,8 +355,9 @@ def download_hf_model(
         if not target_folder_name:
             target_folder_name = repo_id.split("/")[-1]
 
-        base_dir = MODELS_DIR if MODELS_DIR.exists() else SHARED_MODELS_DIR
-        target_dir = base_dir / category / target_folder_name
+        # Taşınabilir / yerel models/ klasörünü öncelikli oluştur ve kullan
+        MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        target_dir = MODELS_DIR / category / target_folder_name
         target_dir.mkdir(parents=True, exist_ok=True)
 
         if cancel_event and getattr(cancel_event, "is_set", lambda: False)():
@@ -373,7 +384,7 @@ def download_hf_model(
         return True
     except Exception as e:
         if status_callback:
-            status_callback(f"İndirme hatası: {e}")
+            status_callback(f"Hata: {e}")
         return False
 
 
