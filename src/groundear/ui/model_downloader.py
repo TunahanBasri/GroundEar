@@ -26,7 +26,8 @@ try:
     from PySide6.QtWidgets import (
         QDialog, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
         QPushButton, QLineEdit, QProgressBar,
-        QScrollArea, QFrame, QMessageBox, QFileDialog
+        QScrollArea, QFrame, QMessageBox, QFileDialog,
+        QComboBox, QSizePolicy
     )
     from PySide6.QtGui import QColor, QFont
     HAS_GUI = True
@@ -80,15 +81,54 @@ class BaseDownloaderDialog(QDialog):
                 padding: 12px;
             }}
             QLineEdit {{
-                background-color: {THEME_ELEVATED};
-                border: 1px solid #3B4B61;
+                background-color: #12161F;
+                border: 1px solid #475569;
                 border-radius: 6px;
-                padding: 8px 12px;
-                color: {THEME_TEXT};
+                padding: 6px 10px;
+                color: #FFFFFF;
                 font-size: 12px;
+                min-height: 20px;
+            }}
+            QLineEdit:hover {{
+                border: 1px solid #64748B;
             }}
             QLineEdit:focus {{
-                border: 1px solid #38BDF8;
+                border: 1.5px solid #0A84FF;
+                background-color: #171E2B;
+            }}
+            QLineEdit::placeholder {{
+                color: #94A3B8;
+            }}
+            QComboBox {{
+                background-color: #12161F;
+                border: 1px solid #475569;
+                border-radius: 6px;
+                padding: 6px 10px;
+                color: #FFFFFF;
+                font-size: 12px;
+                font-weight: 500;
+                min-height: 20px;
+            }}
+            QComboBox:hover {{
+                border: 1px solid #64748B;
+                background-color: #171E2B;
+            }}
+            QComboBox:focus {{
+                border: 1.5px solid #0A84FF;
+            }}
+            QComboBox::drop-down {{
+                border: none;
+                width: 22px;
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: #161B22;
+                border: 1px solid #475569;
+                selection-background-color: #0A84FF;
+                selection-color: #FFFFFF;
+                color: #FFFFFF;
+                border-radius: 6px;
+                padding: 4px;
+                outline: none;
             }}
             QPushButton#btnDownload {{
                 background-color: #0A84FF;
@@ -108,18 +148,18 @@ class BaseDownloaderDialog(QDialog):
                 color: #FFFFFF;
             }}
             QPushButton#btnActionSecondary {{
-                background-color: #242B38;
-                color: #E2E8F0;
-                border: 1px solid #3B4B61;
+                background-color: #1E293B;
+                color: #F1F5F9;
+                border: 1px solid #475569;
                 border-radius: 6px;
-                padding: 8px 14px;
+                padding: 7px 14px;
                 font-weight: 500;
                 font-size: 12px;
             }}
             QPushButton#btnActionSecondary:hover {{
-                background-color: #2E3849;
+                background-color: #334155;
                 color: #FFFFFF;
-                border-color: #475569;
+                border-color: #64748B;
             }}
             QPushButton#btnDisabled {{
                 background-color: rgba(48, 209, 88, 0.15);
@@ -154,7 +194,7 @@ class BaseDownloaderDialog(QDialog):
         lbl_title = QLabel(title_text)
         lbl_title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {color_hex};")
         lbl_sub = QLabel(subtitle_text)
-        lbl_sub.setStyleSheet(f"font-size: 11px; color: {THEME_TEXT_MUTED};")
+        lbl_sub.setStyleSheet("font-size: 11px; color: #CBD5E1;")
         sec_layout.addWidget(lbl_title)
         sec_layout.addWidget(lbl_sub)
         return sec_widget
@@ -175,11 +215,11 @@ class BaseDownloaderDialog(QDialog):
         lbl_name = QLabel(
             f"<span style='color: {badge_color}; font-weight: bold;'>[{badge}]</span> "
             f"<b>{model['name']}</b> "
-            f"<span style='color: {THEME_TEXT_MUTED};'>({model['size_str']})</span>"
+            f"<span style='color: #94A3B8;'>({model['size_str']})</span>"
         )
         lbl_name.setStyleSheet(f"color: {THEME_TEXT}; font-size: 13px;")
         lbl_desc = QLabel(model['description'])
-        lbl_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
         lbl_desc.setWordWrap(True)
         info_layout.addWidget(lbl_name)
         info_layout.addWidget(lbl_desc)
@@ -298,7 +338,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         title = QLabel(t("hub_title_stt"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
         subtitle = QLabel("Konuşma sesini ultra düşük gecikmeyle kelimelere döken yapay zeka modelleri.")
-        subtitle.setStyleSheet(f"font-size: 12px; color: {THEME_TEXT_MUTED};")
+        subtitle.setStyleSheet("font-size: 12px; color: #CBD5E1;")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
 
@@ -325,7 +365,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         lbl_hf_title = QLabel(f"2. {t('hub_custom_stt_title')}")
         lbl_hf_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
         lbl_hf_desc = QLabel(t("hub_custom_stt_desc"))
-        lbl_hf_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_hf_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
         lbl_hf_desc.setWordWrap(True)
         l_h.addWidget(lbl_hf_title)
         l_h.addWidget(lbl_hf_desc)
@@ -352,7 +392,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         lbl_loc_title = QLabel("3. 📂 Bilgisayardan Yerel STT Klasörü Ekle (+Dosya Ekleme)")
         lbl_loc_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
         lbl_loc_desc = QLabel(t("hub_import_local_stt_desc"))
-        lbl_loc_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_loc_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
         lbl_loc_desc.setWordWrap(True)
         l_loc.addWidget(lbl_loc_title)
         l_loc.addWidget(lbl_loc_desc)
@@ -432,7 +472,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         title = QLabel(t("hub_title_mt"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
         subtitle = QLabel("Metinleri doğrudan Türkçeye veya hedef dile çeviren nöral çeviri ve dil modelleri.")
-        subtitle.setStyleSheet(f"font-size: 12px; color: {THEME_TEXT_MUTED};")
+        subtitle.setStyleSheet("font-size: 12px; color: #CBD5E1;")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
 
@@ -473,21 +513,45 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         self.lbl_ollama_status.setStyleSheet("font-size: 12px;")
         l_oc.addWidget(self.lbl_ollama_status)
 
-        self.lbl_ollama_installed = QLabel("")
-        self.lbl_ollama_installed.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
-        self.lbl_ollama_installed.setWordWrap(True)
-        l_oc.addWidget(self.lbl_ollama_installed)
+        # 1. Tespit Edilen Modeller ve Hızlı Seçim
+        self.lbl_ollama_count = QLabel("Cihazınızdaki Ollama modelleri taranıyor...")
+        self.lbl_ollama_count.setStyleSheet("color: #E2E8F0; font-size: 12px; font-weight: 600; margin-top: 2px;")
+        l_oc.addWidget(self.lbl_ollama_count)
 
-        lbl_ollama_desc = QLabel(t("hub_ollama_desc"))
-        lbl_ollama_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
-        l_oc.addWidget(lbl_ollama_desc)
+        select_row = QHBoxLayout()
+        select_row.setSpacing(8)
+        self.combo_ollama_models = QComboBox()
+        self.combo_ollama_models.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.combo_ollama_models.setAccessibleName("Kurulu Ollama Modelleri")
+        self.combo_ollama_models.setAccessibleDescription("Cihazınızda tespit edilen yerel Ollama modelleri arasından seçim yapın.")
+        self.combo_ollama_models.activated.connect(lambda idx: self._apply_selected_ollama())
+
+        self.btn_select_ollama = QPushButton("🎯 Bu Modeli Çeviri İçin Seç")
+        self.btn_select_ollama.setObjectName("btnDownload")
+        self.btn_select_ollama.setAccessibleName("Seçili Ollama Modelini Aktif Et")
+        self.btn_select_ollama.clicked.connect(self._apply_selected_ollama)
+
+        select_row.addWidget(self.combo_ollama_models, 1)
+        select_row.addWidget(self.btn_select_ollama)
+        l_oc.addLayout(select_row)
+
+        self.lbl_ollama_feedback = QLabel("")
+        self.lbl_ollama_feedback.setStyleSheet("color: #30D158; font-size: 12px; font-weight: bold;")
+        self.lbl_ollama_feedback.hide()
+        l_oc.addWidget(self.lbl_ollama_feedback)
+
+        # 2. Yeni Model İndir (Pull)
+        lbl_pull_title = QLabel("📥 Yeni Ollama Modeli İndir (Pull):")
+        lbl_pull_title.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 600; margin-top: 4px;")
+        l_oc.addWidget(lbl_pull_title)
 
         pull_row = QHBoxLayout()
         pull_row.setSpacing(8)
         self.txt_ollama_name = QLineEdit()
         self.txt_ollama_name.setPlaceholderText(t("placeholder_ollama_name"))
         btn_ollama_dl = QPushButton(t("hub_ollama_btn"))
-        btn_ollama_dl.setObjectName("btnDownload")
+        btn_ollama_dl.setObjectName("btnActionSecondary")
+        btn_ollama_dl.setStyleSheet("font-weight: 600;")
         btn_ollama_dl.clicked.connect(self._start_ollama_pull)
         pull_row.addWidget(self.txt_ollama_name, 1)
         pull_row.addWidget(btn_ollama_dl)
@@ -503,7 +567,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         lbl_hf_title = QLabel(f"3. {t('hub_custom_mt_title')}")
         lbl_hf_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
         lbl_hf_desc = QLabel(t("hub_custom_mt_desc"))
-        lbl_hf_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_hf_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
         lbl_hf_desc.setWordWrap(True)
         l_h.addWidget(lbl_hf_title)
         l_h.addWidget(lbl_hf_desc)
@@ -530,7 +594,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         lbl_loc_title = QLabel("4. 📂 Bilgisayardan Yerel MT Klasörü Ekle (+Dosya Ekleme)")
         lbl_loc_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
         lbl_loc_desc = QLabel(t("hub_import_local_mt_desc"))
-        lbl_loc_desc.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 11px;")
+        lbl_loc_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
         lbl_loc_desc.setWordWrap(True)
         l_loc.addWidget(lbl_loc_title)
         l_loc.addWidget(lbl_loc_desc)
@@ -590,21 +654,45 @@ class MTDownloaderDialog(BaseDownloaderDialog):
                 self.lbl_ollama_status.setText(t("hub_ollama_status_connected", host=host))
                 self.lbl_ollama_status.setStyleSheet("color: #30D158; font-size: 12px; font-weight: bold;")
                 models = [m.get("name") for m in res.json().get("models", []) if m.get("name")]
+                self.combo_ollama_models.blockSignals(True)
+                self.combo_ollama_models.clear()
                 if models:
-                    disp_items = [f"• {m} (✅ Hazır)" for m in models[:6]]
-                    disp = "   ".join(disp_items)
-                    if len(models) > 6:
-                        disp += f" (+{len(models)-6})"
-                    self.lbl_ollama_installed.setText(f"{t('hub_ollama_installed_header')}\n{disp}")
+                    for m in models:
+                        self.combo_ollama_models.addItem(f"🦙 {m}", m)
+                    self.combo_ollama_models.setEnabled(True)
+                    self.btn_select_ollama.setEnabled(True)
+                    self.lbl_ollama_count.setText(f"Cihazınızda {len(models)} adet hazır model tespit edildi (Listeden seçin):")
+                    self.lbl_ollama_count.setStyleSheet("color: #E2E8F0; font-size: 12px; font-weight: 600;")
                 else:
-                    self.lbl_ollama_installed.setText(t("hub_ollama_no_models"))
+                    self.combo_ollama_models.addItem("Ollama'da henüz kurulu model yok")
+                    self.combo_ollama_models.setEnabled(False)
+                    self.btn_select_ollama.setEnabled(False)
+                    self.lbl_ollama_count.setText("Ollama servisine henüz model indirilmedi.")
+                    self.lbl_ollama_count.setStyleSheet("color: #94A3B8; font-size: 11px;")
+                self.combo_ollama_models.blockSignals(False)
                 return
         except Exception:
             pass
 
         self.lbl_ollama_status.setText(t("hub_ollama_status_disconnected", host=host))
         self.lbl_ollama_status.setStyleSheet("color: #71717A; font-size: 12px;")
-        self.lbl_ollama_installed.setText(t("hub_ollama_no_models"))
+        self.combo_ollama_models.blockSignals(True)
+        self.combo_ollama_models.clear()
+        self.combo_ollama_models.addItem("Ollama servisi çalışmıyor (Ollama'yı başlatın)")
+        self.combo_ollama_models.setEnabled(False)
+        self.btn_select_ollama.setEnabled(False)
+        self.lbl_ollama_count.setText("Ollama servisi kapalı veya yanıt vermiyor.")
+        self.lbl_ollama_count.setStyleSheet("color: #71717A; font-size: 11px;")
+        self.combo_ollama_models.blockSignals(False)
+
+    def _apply_selected_ollama(self):
+        m_name = self.combo_ollama_models.currentData()
+        if not m_name:
+            return
+        self.model_installed_signal.emit(f"ollama:{m_name}")
+        self.lbl_ollama_feedback.setText(f"✅ '{m_name}' seçildi ve aktif çeviri motoru yapıldı!")
+        self.lbl_ollama_feedback.setStyleSheet("color: #30D158; font-size: 12px; font-weight: bold; padding: 2px 0;")
+        self.lbl_ollama_feedback.show()
 
     def _start_custom_hf_download(self):
         repo_id = self.txt_mt_repo.text().strip()
