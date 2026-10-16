@@ -1,0 +1,174 @@
+"""
+GroundEar :: Çok Dilli Arayüz Yerelleştirme Modülü (i18n)
+=============================================================================
+Harici paket bağımlılığı olmadan, hafif ve performanslı arayüz yerelleştirmesi sunar.
+Arayüz dili (UI Language), altyazı hedef dilinden (Translation Target Language)
+tamamen bağımsız çalışır.
+"""
+
+from typing import Dict, Any
+
+TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    "tr": {
+        # Genel & Header
+        "app_title": "GroundEar",
+        "tagline": "Yerin kulağı var. Artık ekranınızın da var.",
+        "status_ready": "●  Hazır",
+        "status_listening": "●  Ses Dinleniyor",
+        "status_translating": "●  Çevriliyor",
+        "status_paused": "●  Duraklatıldı",
+        "status_error": "●  Hata",
+
+        # Sekmeler
+        "tab_basic": "Temel",
+        "tab_models": "Modeller",
+        "tab_view": "Görünüm",
+        "tab_adv": "Gelişmiş",
+
+        # Temel Sekmesi
+        "section_audio": "SES GİRİŞİ (LOOPBACK / HOPARLÖR)",
+        "sub_audio": "Oyun veya video sesini yakalayan doğrudan donanım mikseri.",
+        "default_audio_source": "Varsayılan Sistem Sesi (Loopback)",
+        "section_lang": "DİL ÇİFTİ",
+        "sub_lang": "Konuşulan kaynak dil ve çevrilecek hedef altyazı dili.",
+        "section_control": "DURUM & KONTROL",
+        "btn_start": "CANLI ÇEVİRİYİ BAŞLAT",
+        "btn_stop": "CANLI ÇEVİRİYİ DURDUR",
+        "btn_overlay": "Altyazı Penceresi",
+        "btn_save_subs": "💾 Altyazıları Kaydet",
+        "no_models_warning": "Çeviriye başlamak için en az bir STT ve MT modeli kurulu olmalıdır. 'Modeller' sekmesinden tek tıkla model ekleyebilirsiniz.",
+
+        # Modeller Sekmesi
+        "section_stt": "SES TANIMA (STT) MOTORU",
+        "sub_stt": "Konuşma sesini metne dönüştürür. CPU'da 0 MB VRAM ile çalışır.",
+        "section_mt": "ÇEVİRİ (MT) MOTORU",
+        "sub_mt": "Kaynak metni hedef dile çeviren yapay zeka modeli.",
+        "btn_add_model": "Model Ekle",
+
+        # Görünüm Sekmesi
+        "section_view": "ALTYAZI TİPOGRAFİSİ VE OPAKLIĞI",
+        "font_size": "Yazı Boyutu",
+        "bg_opacity": "Arka Plan Opaklığı",
+        "font_family": "Yazı Tipi Ailesi",
+
+        # Gelişmiş Sekmesi
+        "section_ui_lang": "ARAYÜZ DİLİ (UI LANGUAGE)",
+        "sub_ui_lang": "Kontrol masası ve butonların görüntülenme dili.",
+        "section_hotkeys": "GLOBAL KLAVYE KISAYOLLARI",
+        "chk_hotkeys": "Global Kısayolları Etkinleştir",
+        "hk_overlay_toggle": "Altyazı Penceresini Göster / Gizle",
+        "hk_pipeline_toggle": "Canlı Çeviriyi Başlat / Duraklat",
+        "hk_lock_toggle": "Tıklama Geçirgenliği Kilidi (Film & Oyun Modu)",
+        "section_tools": "SİSTEM ARAÇLARI",
+        "btn_check_update": "Güncellemeleri Denetle",
+        "btn_export_history": "Altyazı Geçmişini Dışa Aktar",
+        "btn_reset_defaults": "Varsayılan Ayarlara Sıfırla",
+
+        # Sihirbaz / Onboarding
+        "wizard_title": "GroundEar - Hoş Geldiniz",
+        "wizard_ready_header": "🚀 GroundEar Çalışmaya Hazır!",
+        "wizard_desc": (
+            "Sistem motoru ve kütüphaneler başarıyla hazırlandı. Çeviri yapabilmek için "
+            "cihazınızda henüz bir ses tanıma (STT) veya çeviri modeli (MT) bulunmuyor.\n\n"
+            "Dilerseniz önerilen modelleri şimdi tek tıkla indirebilir veya doğrudan uygulamayı "
+            "başlatıp arayüzü ve ayarları keşfedebilirsiniz."
+        ),
+        "wizard_btn_download": "📥 Modelleri Şimdi İndir",
+        "wizard_btn_explore": "🚀 Uygulamayı Başlat (Arayüzü Keşfet)",
+        "wizard_status_deps_ok": "✅ Sistem Motoru & Kütüphaneler: Hazır",
+        "wizard_status_no_models": "ℹ️ AI Modelleri: Henüz indirilmedi (Arayüzden sonradan eklenebilir)",
+        "wizard_status_models_ok": "✅ AI Modelleri: Kurulu ve Hazır",
+    },
+    "en": {
+        # General & Header
+        "app_title": "GroundEar",
+        "tagline": "The ground has ears. Now your screen does too.",
+        "status_ready": "●  Ready",
+        "status_listening": "●  Audio Listening",
+        "status_translating": "●  Translating",
+        "status_paused": "●  Paused",
+        "status_error": "●  Error",
+
+        # Tabs
+        "tab_basic": "General",
+        "tab_models": "Models",
+        "tab_view": "Appearance",
+        "tab_adv": "Advanced",
+
+        # Basic Tab
+        "section_audio": "AUDIO INPUT (LOOPBACK / SPEAKER)",
+        "sub_audio": "Direct hardware sound mixer capturing game or video audio.",
+        "default_audio_source": "Default System Audio (Loopback)",
+        "section_lang": "LANGUAGE PAIR",
+        "sub_lang": "Spoken source language and target subtitle translation language.",
+        "section_control": "STATUS & CONTROL",
+        "btn_start": "START LIVE TRANSLATION",
+        "btn_stop": "STOP LIVE TRANSLATION",
+        "btn_overlay": "Subtitle Overlay",
+        "btn_save_subs": "💾 Save Subtitles",
+        "no_models_warning": "At least one STT and MT model must be installed to start translating. You can add models anytime from the 'Models' tab.",
+
+        # Models Tab
+        "section_stt": "SPEECH-TO-TEXT (STT) ENGINE",
+        "sub_stt": "Transcribes spoken audio into text. Runs on CPU with 0 MB VRAM impact.",
+        "section_mt": "MACHINE TRANSLATION (MT) ENGINE",
+        "sub_mt": "Neural model translating source transcript into target subtitles.",
+        "btn_add_model": "Add Model",
+
+        # Appearance Tab
+        "section_view": "SUBTITLE TYPOGRAPHY & OPACITY",
+        "font_size": "Font Size",
+        "bg_opacity": "Background Opacity",
+        "font_family": "Font Family",
+
+        # Advanced Tab
+        "section_ui_lang": "INTERFACE LANGUAGE (UI LANGUAGE)",
+        "sub_ui_lang": "Display language for buttons, menus, and control panel.",
+        "section_hotkeys": "GLOBAL KEYBOARD SHORTCUTS",
+        "chk_hotkeys": "Enable Global Shortcuts",
+        "hk_overlay_toggle": "Show / Hide Subtitle Overlay",
+        "hk_pipeline_toggle": "Start / Pause Live Translation",
+        "hk_lock_toggle": "Click-Through Transparency Lock (Game Mode)",
+        "section_tools": "SYSTEM TOOLS",
+        "btn_check_update": "Check for Updates",
+        "btn_export_history": "Export Subtitle History",
+        "btn_reset_defaults": "Reset to Default Settings",
+
+        # Setup Wizard / Onboarding
+        "wizard_title": "GroundEar - Welcome",
+        "wizard_ready_header": "🚀 GroundEar is Ready!",
+        "wizard_desc": (
+            "System engine and runtime libraries are ready. Currently, no speech recognition (STT) "
+            "or machine translation (MT) models are installed on your device.\n\n"
+            "You can download recommended models now, or launch the application immediately "
+            "to explore the control panel and settings."
+        ),
+        "wizard_btn_download": "📥 Download Models Now",
+        "wizard_btn_explore": "🚀 Launch App (Explore UI)",
+        "wizard_status_deps_ok": "✅ System Engine & Libraries: Ready",
+        "wizard_status_no_models": "ℹ️ AI Models: Not yet installed (Can be added from UI later)",
+        "wizard_status_models_ok": "✅ AI Models: Installed and Ready",
+    }
+}
+
+_current_lang = "tr"
+
+
+def set_ui_language(lang_code: str) -> None:
+    """Aktif arayüz dilini ayarlar ('tr' veya 'en')."""
+    global _current_lang
+    if lang_code in TRANSLATIONS:
+        _current_lang = lang_code
+
+
+def get_ui_language() -> str:
+    """Mevcut arayüz dili kodunu döndürür ('tr' veya 'en')."""
+    return _current_lang
+
+
+def t(key: str, default: str = "") -> str:
+    """Belirtilen anahtarın mevcut dildeki karşılığını döndürür."""
+    lang_dict = TRANSLATIONS.get(_current_lang, TRANSLATIONS["tr"])
+    if key in lang_dict:
+        return lang_dict[key]
+    return default or key

@@ -46,6 +46,9 @@ Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu paha
 2. Arşivi istediğiniz bir klasöre çıkartın.
 3. `GroundEar.bat` veya `GroundEar.exe` dosyasına çift tıklayın!
 
+> 🛡️ **Windows SmartScreen Uyarısı Hakkında:**  
+> GroundEar açık kaynaklı ve bağımsız bir geliştirici projesidir. Yıllık ücretli Microsoft EV sertifikası bulunmadığından Windows ilk açılışta *"Bilinmeyen Yayıncı"* uyarısı verebilir. Güvenle çalıştırmak için **"Ek bilgi" → "Yine de çalıştır"** demeniz yeterlidir. GroundEar %100 çevrimdışıdır, hiçbir sunucuya bağlanmaz.
+
 ### Yöntem 2: Kaynak Koddan Çalıştırma
 
 ```bash

@@ -47,6 +47,9 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 2. Extract the archive anywhere.
 3. Double-click **`GroundEar.bat`** or **`GroundEar.exe`** to launch! It boots inside its isolated runtime automatically.
 
+> 🛡️ **Windows SmartScreen Note:**  
+> Since GroundEar is an open-source, community-driven project without an expensive ($400/yr) commercial EV digital certificate, Windows SmartScreen may show an *"Unknown Publisher"* prompt on the very first launch. Simply click **"More info" → "Run anyway"** (*Ek Bilgi → Yine de Çalıştır*). GroundEar is 100% offline, privacy-safe, and never communicates with any external server.
+
 ### Option 2: Running from Source (Developers)
 
 ```bash

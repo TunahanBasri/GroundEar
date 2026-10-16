@@ -31,8 +31,8 @@ class SetupWizardDialog(QDialog):
     def __init__(self, parent=None, config=None):
         super().__init__(parent)
         self.config = config or {}
-        self.setWindowTitle("GroundEar - İlk Kurulum Sihirbazı")
-        self.setFixedSize(500, 350)
+        self.setWindowTitle("GroundEar - Hoş Geldiniz")
+        self.setFixedSize(520, 360)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
         
         self.missing_packages: List[str] = []
@@ -46,34 +46,40 @@ class SetupWizardDialog(QDialog):
         layout.setContentsMargins(20, 20, 20, 20)
         
         # Header
-        lbl_header = QLabel("🚀 GroundEar'e Hoş Geldiniz!")
-        lbl_header.setStyleSheet("font-size: 18px; font-weight: bold; color: #ffffff;")
+        lbl_header = QLabel("🚀 GroundEar Çalışmaya Hazır!")
+        lbl_header.setStyleSheet("font-size: 19px; font-weight: bold; color: #ffffff;")
         lbl_header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(lbl_header)
         
-        lbl_desc = QLabel("Uygulamanın çevrimdışı çalışabilmesi için gerekli AI modellerinin ve kütüphanelerin cihazınızda kurulu olması gerekmektedir.")
+        lbl_desc = QLabel(
+            "Sistem motoru ve kütüphaneler başarıyla hazırlandı. Çeviri yapabilmek için "
+            "cihazınızda henüz bir ses tanıma (STT) veya çeviri modeli (MT) bulunmuyor.\n\n"
+            "Dilerseniz önerilen modelleri şimdi tek tıkla indirebilir veya doğrudan uygulamayı "
+            "başlatıp arayüzü ve ayarları keşfedebilirsiniz."
+        )
         lbl_desc.setWordWrap(True)
-        lbl_desc.setStyleSheet("font-size: 13px; color: #c8d6e5;")
+        lbl_desc.setStyleSheet("font-size: 13px; color: #D1D1D6; line-height: 1.4;")
         layout.addWidget(lbl_desc)
         
         # Status Frame
         status_frame = QFrame()
         status_frame.setStyleSheet("""
             QFrame {
-                background-color: #2c2c2e;
-                border: 1px solid rgba(255, 255, 255, 0.12);
+                background-color: #242429;
+                border: 1px solid rgba(255, 255, 255, 0.08);
                 border-radius: 10px;
-                padding: 10px;
+                padding: 12px;
             }
         """)
         s_layout = QVBoxLayout(status_frame)
+        s_layout.setSpacing(6)
         
         self.lbl_deps = QLabel("🔄 Sistem Gereksinimleri Kontrol Ediliyor...")
-        self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold;")
+        self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
         s_layout.addWidget(self.lbl_deps)
         
         self.lbl_models = QLabel("🔄 Modeller Kontrol Ediliyor...")
-        self.lbl_models.setStyleSheet("color: #FF9F0A; font-weight: bold;")
+        self.lbl_models.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
         s_layout.addWidget(self.lbl_models)
         
         layout.addWidget(status_frame)
@@ -81,36 +87,39 @@ class SetupWizardDialog(QDialog):
         
         # Buttons
         btn_layout = QHBoxLayout()
-        self.btn_download = QPushButton("📥 İndiriciyi Aç ve Eksikleri Gider")
+        btn_layout.setSpacing(10)
+
+        # İkincil Buton: Modelleri Şimdi İndir
+        self.btn_download = QPushButton("📥 Modelleri Şimdi İndir")
         self.btn_download.setStyleSheet("""
             QPushButton {
-                background-color: #0A84FF; color: white; border: none; 
-                border-radius: 8px; padding: 10px; font-weight: bold; font-size: 13px;
+                background-color: rgba(255, 255, 255, 0.08); color: #E4E4E7; border: 1px solid rgba(255, 255, 255, 0.12); 
+                border-radius: 8px; padding: 10px 14px; font-weight: 600; font-size: 12px;
             }
-            QPushButton:hover { background-color: #0071E3; }
-            QPushButton:disabled { background-color: rgba(255, 255, 255, 0.1); color: #8E8E93; }
+            QPushButton:hover { background-color: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
+            QPushButton:disabled { background-color: rgba(255, 255, 255, 0.04); color: #636366; }
         """)
         self.btn_download.clicked.connect(self._open_downloader)
-        self.btn_download.setEnabled(False)
         
-        self.btn_skip = QPushButton("Devam Et (Zaten Kurulu)")
+        # Birincil Buton: Uygulamayı Başlat (Arayüzü Keşfet)
+        self.btn_skip = QPushButton("🚀 Uygulamayı Başlat (Arayüzü Keşfet)")
         self.btn_skip.setStyleSheet("""
             QPushButton {
-                background-color: rgba(255, 255, 255, 0.12); color: white; border: none; 
-                border-radius: 8px; padding: 10px; font-weight: bold; font-size: 13px;
+                background-color: #0A84FF; color: white; border: none; 
+                border-radius: 8px; padding: 10px 16px; font-weight: bold; font-size: 13px;
             }
-            QPushButton:hover { background-color: rgba(255, 255, 255, 0.2); }
+            QPushButton:hover { background-color: #0071E3; }
         """)
         self.btn_skip.clicked.connect(self.accept)
         
-        btn_layout.addWidget(self.btn_skip)
         btn_layout.addWidget(self.btn_download)
+        btn_layout.addWidget(self.btn_skip)
         
         layout.addLayout(btn_layout)
-        self.setStyleSheet("QDialog { background-color: #1c1c1e; color: #ffffff; }")
+        self.setStyleSheet("QDialog { background-color: #141416; color: #ffffff; }")
         
     def check_system(self):
-        """Eksikleri tarar, gerekirse butonu aktifleştirir."""
+        """Eksikleri tarar, sakin ve açıklayıcı durum gösterir."""
         # 1. Paketler
         for pkg in ["ctranslate2", "transformers", "sentencepiece", "sherpa_onnx"]:
             if importlib.util.find_spec(pkg) is None:
@@ -127,24 +136,24 @@ class SetupWizardDialog(QDialog):
             self.missing_models.append("Çeviri Modeli (MT)")
             
         if self.missing_packages:
-            self.lbl_deps.setText(f"❌ Eksik Kütüphaneler: {', '.join(self.missing_packages)}")
-            self.lbl_deps.setStyleSheet("color: #e74c3c; font-weight: bold;")
+            self.lbl_deps.setText(f"⚠️ Eksik Paketler: {', '.join(self.missing_packages)}")
+            self.lbl_deps.setStyleSheet("color: #FF9F0A; font-weight: bold; font-size: 12px;")
         else:
-            self.lbl_deps.setText("✅ Kütüphaneler Tamam")
-            self.lbl_deps.setStyleSheet("color: #4fae63; font-weight: bold;")
+            self.lbl_deps.setText("✅ Sistem Motoru & Kütüphaneler: Hazır")
+            self.lbl_deps.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
             
         if self.missing_models:
-            self.lbl_models.setText(f"❌ Eksik Modeller: {', '.join(self.missing_models)}")
-            self.lbl_models.setStyleSheet("color: #e74c3c; font-weight: bold;")
+            self.lbl_models.setText("ℹ️ AI Modelleri: Henüz indirilmedi (Arayüzden sonradan eklenebilir)")
+            self.lbl_models.setStyleSheet("color: #0A84FF; font-weight: 500; font-size: 12px;")
         else:
-            self.lbl_models.setText("✅ Önerilen Modeller Kurulu")
-            self.lbl_models.setStyleSheet("color: #4fae63; font-weight: bold;")
+            self.lbl_models.setText("✅ AI Modelleri: Kurulu ve Hazır")
+            self.lbl_models.setStyleSheet("color: #30D158; font-weight: bold; font-size: 12px;")
             
         if self.missing_packages or self.missing_models:
             self.btn_download.setEnabled(True)
-            return False # Needs setup
+            return False # Sihirbazı göster
         
-        self.accept() # Auto skip if everything is fine
+        self.accept() # Her şey kuruluysa doğrudan geç
         return True
 
     def _open_downloader(self):

@@ -50,6 +50,7 @@ class ModelDownloaderDialog(QDialog):
         self.setWindowTitle("📥 Model Yöneticisi & İndirici (Model Hub)")
         self.resize(540, 500)
         self.is_downloading = False
+        self.cancel_event = threading.Event()
 
         self.setStyleSheet(f"""
             QDialog {{
@@ -260,17 +261,47 @@ class ModelDownloaderDialog(QDialog):
         self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(self.lbl_status)
 
+        self.btn_cancel = QPushButton("⏹ İndirmeyi İptal Et")
+        self.btn_cancel.setObjectName("btnCancel")
+        self.btn_cancel.setStyleSheet("""
+            QPushButton#btnCancel {
+                background-color: #242429;
+                color: #EF4444;
+                border: 1px solid #7F1D1D;
+                border-radius: 6px;
+                padding: 6px 16px;
+                font-weight: bold;
+                font-size: 12px;
+            }
+            QPushButton#btnCancel:hover {
+                background-color: #7F1D1D;
+                color: #FFFFFF;
+            }
+        """)
+        self.btn_cancel.hide()
+        self.btn_cancel.clicked.connect(self._cancel_download)
+        main_layout.addWidget(self.btn_cancel, alignment=Qt.AlignmentFlag.AlignCenter)
+
+    def _cancel_download(self):
+        self.cancel_event.set()
+        self.btn_cancel.setEnabled(False)
+        self.lbl_status.setText("⚠️ İndirme iptal ediliyor...")
+
     def _set_status(self, text: str, is_busy: bool = False):
         self.lbl_status.setText(text)
         if is_busy:
             self.progress_bar.show()
+            self.btn_cancel.show()
+            self.btn_cancel.setEnabled(True)
         else:
             self.progress_bar.hide()
+            self.btn_cancel.hide()
 
     def _start_hf_download(self, repo_id: str, folder_name: str, category: str):
         if self.is_downloading:
             return
         self.is_downloading = True
+        self.cancel_event.clear()
         self._set_status(f"İndiriliyor: {folder_name} (Hugging Face)...", is_busy=True)
 
         def worker():
@@ -278,10 +309,13 @@ class ModelDownloaderDialog(QDialog):
                 repo_id=repo_id,
                 target_folder_name=folder_name,
                 category=category,
-                status_callback=lambda s: print(f"[ModelHub] {s}")
+                status_callback=lambda s: print(f"[ModelHub] {s}"),
+                cancel_event=self.cancel_event
             )
             self.is_downloading = False
-            if success:
+            if self.cancel_event.is_set():
+                self._set_status("⚠️ İndirme kullanıcı tarafından iptal edildi.", is_busy=False)
+            elif success:
                 self._set_status(f"✅ {folder_name} başarıyla kuruldu!", is_busy=False)
                 self.model_installed_signal.emit(folder_name)
             else:
@@ -301,12 +335,15 @@ class ModelDownloaderDialog(QDialog):
         if not model_name or self.is_downloading:
             return
         self.is_downloading = True
+        self.cancel_event.clear()
         self._set_status(f"Ollama modeli indiriliyor: {model_name}...", is_busy=True)
 
         def worker():
             success = pull_ollama_model(model_name)
             self.is_downloading = False
-            if success:
+            if self.cancel_event.is_set():
+                self._set_status("⚠️ İndirme kullanıcı tarafından iptal edildi.", is_busy=False)
+            elif success:
                 self._set_status(f"✅ Ollama modeli hazır: {model_name}!", is_busy=False)
                 self.model_installed_signal.emit(f"ollama:{model_name}")
             else:

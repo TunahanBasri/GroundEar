@@ -22,6 +22,9 @@
 3. Klasör içindeki **`GroundEar.bat`** veya **`GroundEar.exe`** dosyasına çift tıklayın!
 4. Sistem kendi izole çalışma ortamını otomatik olarak hazırlayacak ve Kontrol Masasını açacaktır.
 
+> 🛡️ **Windows SmartScreen Uyarısı Hakkında:**  
+> GroundEar, açık kaynaklı ve bağımsız bir topluluk projesidir. Yıllık yüksek ücretli kurumsal Microsoft EV sertifikası bulunmadığından, Windows ilk çalıştırmada *"Kişisel bilgisayarınızı korudu / Bilinmeyen Yayıncı"* uyarısı gösterebilir. Uygulamayı başlatmak için **"Ek bilgi" → "Yine de çalıştır"** seçeneğine tıklamanız yeterlidir. GroundEar %100 çevrimdışı çalışır, kaynak kodları tamamen açıktır ve hiçbir harici sunucuya veri göndermez.
+
 ### Yöntem 2: Kaynak Koddan Geliştirici Kurulumu
 ```bash
 git clone https://github.com/TunahanBasri/GroundEar.git

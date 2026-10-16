@@ -93,6 +93,8 @@ THEME_TEXT = "#FFFFFF"         # Pure White
 THEME_TEXT_MUTED = "#8E8E93"   # iOS Secondary Gray
 THEME_ACCENT_GREEN = "#30D158" # iOS Green
 
+from groundear.ui.i18n import t, set_ui_language, get_ui_language, SUPPORTED_UI_LANGUAGES
+
 
 def play_accessibility_cue(cue_type: str = "ok"):
     """
@@ -850,6 +852,8 @@ class ControlPanel(QWidget):
         """)
 
         self.settings = QSettings("GroundEar", "Overlay")
+        saved_ui_lang = self.settings.value("ui_language", "tr", type=str)
+        set_ui_language(saved_ui_lang)
         self._init_ui()
         QTimer.singleShot(200, self._init_hotkeys)
 
@@ -929,7 +933,7 @@ class ControlPanel(QWidget):
         h_box.addStretch()
 
         # Sağ: Canlı Durum Rozeti (Fosforsuz, şeffaf arka plan)
-        self.lbl_header_status = QLabel("●  Hazır")
+        self.lbl_header_status = QLabel(t("status_ready"))
         self.lbl_header_status.setStyleSheet("""
             font-size: 11px;
             font-weight: 500;
@@ -955,12 +959,12 @@ class ControlPanel(QWidget):
         l_ca = QVBoxLayout(card_audio)
         l_ca.setSpacing(8)
 
-        lbl_dev_header = QLabel("SES GİRİŞ KAYNAĞI")
-        lbl_dev_header.setObjectName("sectionHeader")
-        l_ca.addWidget(lbl_dev_header)
+        self.lbl_dev_header = QLabel(t("section_audio"))
+        self.lbl_dev_header.setObjectName("sectionHeader")
+        l_ca.addWidget(self.lbl_dev_header)
 
         self.combo_devices = QComboBox()
-        self.combo_devices.addItem("Varsayılan Sistem Sesi (Loopback)", "")
+        self.combo_devices.addItem(t("default_audio_source", "Varsayılan Sistem Sesi (Loopback)"), "")
         self.combo_devices.setAccessibleName("Ses Giriş Kaynağı")
         self.combo_devices.setAccessibleDescription("Sistemden yakalanacak ses çıkış veya giriş aygıtını seçer.")
         self.combo_devices.currentIndexChanged.connect(self._on_dev_select)
@@ -991,9 +995,9 @@ class ControlPanel(QWidget):
         l_cl = QVBoxLayout(card_lang)
         l_cl.setSpacing(8)
 
-        lbl_lang_header = QLabel("ÇEVİRİ DİL ÇİFTİ")
-        lbl_lang_header.setObjectName("sectionHeader")
-        l_cl.addWidget(lbl_lang_header)
+        self.lbl_lang_header = QLabel(t("section_lang"))
+        self.lbl_lang_header.setObjectName("sectionHeader")
+        l_cl.addWidget(self.lbl_lang_header)
 
         lang_row = QHBoxLayout()
         lang_row.setSpacing(8)
@@ -1054,9 +1058,9 @@ class ControlPanel(QWidget):
         l_c_stt = QVBoxLayout(card_stt)
         l_c_stt.setSpacing(8)
 
-        lbl_stt_title = QLabel("KONUŞMA TANIMA MOTORU (STT)")
-        lbl_stt_title.setObjectName("sectionHeader")
-        l_c_stt.addWidget(lbl_stt_title)
+        self.lbl_stt_title = QLabel(t("section_stt"))
+        self.lbl_stt_title.setObjectName("sectionHeader")
+        l_c_stt.addWidget(self.lbl_stt_title)
 
         self.combo_stt = QComboBox()
         self.combo_stt.setAccessibleName("Konuşma Tanıma (STT) Motoru")
@@ -1075,7 +1079,7 @@ class ControlPanel(QWidget):
         self.combo_stt.currentIndexChanged.connect(self._on_stt_select)
         l_c_stt.addWidget(self.combo_stt)
 
-        self.lbl_stt_info = QLabel("Öneri: SenseVoice-Small doğrudan CPU üzerinde minimum gecikmeyle çalışır.")
+        self.lbl_stt_info = QLabel(t("sub_stt"))
         self.lbl_stt_info.setObjectName("sub")
         self.lbl_stt_info.setWordWrap(True)
         l_c_stt.addWidget(self.lbl_stt_info)
@@ -1087,9 +1091,9 @@ class ControlPanel(QWidget):
         l_c_mt = QVBoxLayout(card_mt)
         l_c_mt.setSpacing(8)
 
-        lbl_engine_title = QLabel("NÖRAL ÇEVİRİ MOTORU (MT)")
-        lbl_engine_title.setObjectName("sectionHeader")
-        l_c_mt.addWidget(lbl_engine_title)
+        self.lbl_engine_title = QLabel(t("section_mt"))
+        self.lbl_engine_title.setObjectName("sectionHeader")
+        l_c_mt.addWidget(self.lbl_engine_title)
 
         engine_row = QHBoxLayout()
         engine_row.setSpacing(8)
@@ -1100,7 +1104,7 @@ class ControlPanel(QWidget):
         self.combo_engines.setAccessibleDescription("Kaynak metni hedef dile çeviren yapay zeka modelini seçer.")
         self.combo_engines.currentIndexChanged.connect(self._on_eng_select)
 
-        self.btn_download_model = QPushButton("Model Ekle")
+        self.btn_download_model = QPushButton(t("btn_add_model"))
         self.btn_download_model.setObjectName("secondaryBtn")
         self.btn_download_model.setAccessibleName("Model Yöneticisini Aç")
         self.btn_download_model.setAccessibleDescription("Yeni yapay zeka modelleri indirme ve ekleme penceresini açar.")
@@ -1130,9 +1134,9 @@ class ControlPanel(QWidget):
         l_cv = QVBoxLayout(card_view)
         l_cv.setSpacing(12)
 
-        lbl_view_title = QLabel("ALTYAZI TİPOGRAFİSİ VE OPAKLIĞI")
-        lbl_view_title.setObjectName("sectionHeader")
-        l_cv.addWidget(lbl_view_title)
+        self.lbl_view_title = QLabel(t("section_view"))
+        self.lbl_view_title.setObjectName("sectionHeader")
+        l_cv.addWidget(self.lbl_view_title)
 
         saved_f_size = self.settings.value("font_size", 18, type=int)
         saved_f_op = self.settings.value("opacity", 85, type=int)
@@ -1141,7 +1145,7 @@ class ControlPanel(QWidget):
         # Font boyutu
         vbox_size = QVBoxLayout()
         vbox_size.setSpacing(4)
-        self.lbl_size_val = QLabel(f"Yazı Boyutu: {saved_f_size} px")
+        self.lbl_size_val = QLabel(f"{t('font_size')}: {saved_f_size} px")
         self.lbl_size_val.setObjectName("sub")
         self.slider_font_size = QSlider(Qt.Orientation.Horizontal)
         self.slider_font_size.setRange(14, 34)
@@ -1156,7 +1160,7 @@ class ControlPanel(QWidget):
         # Opaklık
         vbox_op = QVBoxLayout()
         vbox_op.setSpacing(4)
-        self.lbl_op_val = QLabel(f"Arka Plan Opaklığı: %{saved_f_op}")
+        self.lbl_op_val = QLabel(f"{t('bg_opacity')}: %{saved_f_op}")
         self.lbl_op_val.setObjectName("sub")
         self.slider_opacity = QSlider(Qt.Orientation.Horizontal)
         self.slider_opacity.setRange(20, 100)
@@ -1171,8 +1175,8 @@ class ControlPanel(QWidget):
         # Yazı tipi seçici
         vbox_font = QVBoxLayout()
         vbox_font.setSpacing(4)
-        lbl_font_header = QLabel("Yazı Tipi Ailesi")
-        lbl_font_header.setObjectName("sub")
+        self.lbl_font_header = QLabel(t("font_family"))
+        self.lbl_font_header.setObjectName("sub")
         self.combo_fonts = QComboBox()
         self.combo_fonts.setAccessibleName("Altyazı Yazı Tipi Ailesi")
         self.combo_fonts.setAccessibleDescription("Altyazı gösteriminde kullanılacak font ailesini seçer.")
@@ -1182,7 +1186,7 @@ class ControlPanel(QWidget):
         if idx_f >= 0:
             self.combo_fonts.setCurrentIndex(idx_f)
         self.combo_fonts.currentTextChanged.connect(self._on_style_slider_changed)
-        vbox_font.addWidget(lbl_font_header)
+        vbox_font.addWidget(self.lbl_font_header)
         vbox_font.addWidget(self.combo_fonts)
         l_cv.addLayout(vbox_font)
 
@@ -1195,17 +1199,47 @@ class ControlPanel(QWidget):
         l_adv.setContentsMargins(4, 8, 4, 4)
         l_adv.setSpacing(10)
 
+        # Arayüz Dili Kartı (UI Language)
+        card_lang_ui = QFrame()
+        card_lang_ui.setObjectName("card")
+        l_c_lang = QVBoxLayout(card_lang_ui)
+        l_c_lang.setSpacing(6)
+
+        self.lbl_ui_lang_header = QLabel(t("section_ui_lang"))
+        self.lbl_ui_lang_header.setObjectName("sectionHeader")
+        l_c_lang.addWidget(self.lbl_ui_lang_header)
+
+        self.lbl_ui_lang_sub = QLabel(t("sub_ui_lang"))
+        self.lbl_ui_lang_sub.setObjectName("sub")
+        l_c_lang.addWidget(self.lbl_ui_lang_sub)
+
+        self.combo_ui_lang = QComboBox()
+        self.combo_ui_lang.setAccessibleName(t("section_ui_lang"))
+        self.combo_ui_lang.setAccessibleDescription(t("sub_ui_lang"))
+        for code, label in SUPPORTED_UI_LANGUAGES.items():
+            self.combo_ui_lang.addItem(label, code)
+
+        current_ui_code = get_ui_language()
+        for i in range(self.combo_ui_lang.count()):
+            if self.combo_ui_lang.itemData(i) == current_ui_code:
+                self.combo_ui_lang.setCurrentIndex(i)
+                break
+
+        self.combo_ui_lang.currentIndexChanged.connect(self._on_ui_lang_select)
+        l_c_lang.addWidget(self.combo_ui_lang)
+        l_adv.addWidget(card_lang_ui)
+
         # Kısayollar Kartı
         hk_card = QFrame()
         hk_card.setObjectName("card")
         l_hk = QVBoxLayout(hk_card)
         l_hk.setSpacing(10)
 
-        lbl_hk_title = QLabel("GLOBAL KLAVYE KISAYOLLARI")
-        lbl_hk_title.setObjectName("sectionHeader")
-        l_hk.addWidget(lbl_hk_title)
+        self.lbl_hk_title = QLabel(t("section_hotkeys"))
+        self.lbl_hk_title.setObjectName("sectionHeader")
+        l_hk.addWidget(self.lbl_hk_title)
 
-        self.chk_hotkeys = QCheckBox("Global Kısayolları Etkinleştir")
+        self.chk_hotkeys = QCheckBox(t("chk_hotkeys"))
         self.chk_hotkeys.setAccessibleName("Global Kısayolları Aç veya Kapat")
         self.chk_hotkeys.setAccessibleDescription("Ctrl+Alt+H, Ctrl+Alt+P ve Ctrl+Alt+L klavye kısayollarını etkinleştirir veya devre dışı bırakır.")
         self.chk_hotkeys.setChecked(True)
@@ -1247,21 +1281,21 @@ class ControlPanel(QWidget):
         l_tools = QVBoxLayout(tools_card)
         l_tools.setSpacing(8)
 
-        lbl_tools_title = QLabel("SİSTEM ARAÇLARI")
-        lbl_tools_title.setObjectName("sectionHeader")
-        l_tools.addWidget(lbl_tools_title)
+        self.lbl_tools_title = QLabel(t("section_tools"))
+        self.lbl_tools_title.setObjectName("sectionHeader")
+        l_tools.addWidget(self.lbl_tools_title)
 
         tools_btn_row = QHBoxLayout()
         tools_btn_row.setSpacing(10)
 
-        self.btn_history = QPushButton("Altyazı Kaydet (SRT)")
+        self.btn_history = QPushButton(t("btn_save_subs"))
         self.btn_history.setObjectName("secondaryBtn")
         self.btn_history.setAccessibleName("Altyazı Geçmişi ve SRT Dışa Aktarma")
         self.btn_history.setAccessibleDescription("Geçmişte çevrilen altyazıları görüntüler ve SRT dosyası olarak kaydetmenizi sağlar.")
         self.btn_history.clicked.connect(self._open_history_dialog)
         tools_btn_row.addWidget(self.btn_history)
 
-        self.btn_check_update = QPushButton("Güncellemeleri Denetle")
+        self.btn_check_update = QPushButton(t("btn_check_update"))
         self.btn_check_update.setObjectName("secondaryBtn")
         self.btn_check_update.setAccessibleName("GitHub Güncellemelerini Denetle")
         self.btn_check_update.setAccessibleDescription("GitHub sunucularından yeni bir kararlı sürüm olup olmadığını denetler.")
@@ -1281,9 +1315,9 @@ class ControlPanel(QWidget):
         hw_card.setObjectName("card")
         l_hw = QVBoxLayout(hw_card)
         l_hw.setSpacing(4)
-        lbl_hw_title = QLabel("DONANIM VE BELLEK DURUMU")
-        lbl_hw_title.setObjectName("sectionHeader")
-        l_hw.addWidget(lbl_hw_title)
+        self.lbl_hw_title = QLabel("DONANIM VE BELLEK DURUMU")
+        self.lbl_hw_title.setObjectName("sectionHeader")
+        l_hw.addWidget(self.lbl_hw_title)
 
         self.lbl_hardware_stats = QLabel("Bellek durumu okunuyor...")
         self.lbl_hardware_stats.setStyleSheet("color: #71717A; font-size: 11px; background: transparent;")
@@ -1294,10 +1328,10 @@ class ControlPanel(QWidget):
         l_adv.addStretch()
 
         # ── Sekmeleri Ekle ─────────────────────────────────────────────
-        self.tabs.addTab(tab_basic, "Temel")
-        self.tabs.addTab(tab_models, "Modeller")
-        self.tabs.addTab(tab_view, "Görünüm")
-        self.tabs.addTab(tab_adv, "Gelişmiş")
+        self.tabs.addTab(tab_basic, t("tab_basic"))
+        self.tabs.addTab(tab_models, t("tab_models"))
+        self.tabs.addTab(tab_view, t("tab_view"))
+        self.tabs.addTab(tab_adv, t("tab_adv"))
 
         main_layout.addWidget(self.tabs)
 
@@ -1305,13 +1339,13 @@ class ControlPanel(QWidget):
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
 
-        self.btn_overlay = QPushButton("Altyazı Penceresi")
+        self.btn_overlay = QPushButton(t("btn_overlay", "Altyazı Penceresi"))
         self.btn_overlay.setObjectName("secondaryBtn")
         self.btn_overlay.setAccessibleName("Altyazı Penceresini Göster veya Gizle")
         self.btn_overlay.setAccessibleDescription("Masaüstündeki şeffaf altyazı penceresinin görünürlüğünü açar veya kapatır.")
         self.btn_overlay.clicked.connect(self._toggle_overlay)
 
-        self.btn_toggle = QPushButton("Canlı Çeviriyi Başlat")
+        self.btn_toggle = QPushButton(t("btn_start"))
         self.btn_toggle.setObjectName("primaryBtn")
         self.btn_toggle.setProperty("state", "stopped")
         self.btn_toggle.setAccessibleName("Canlı Çeviriyi Başlat veya Durdur")
@@ -1328,6 +1362,63 @@ class ControlPanel(QWidget):
         QTimer.singleShot(500, self._update_hardware_stats)
 
         self.setLayout(main_layout)
+
+    def _on_ui_lang_select(self, idx: int):
+        lang_code = self.combo_ui_lang.itemData(idx)
+        if not lang_code:
+            return
+        set_ui_language(lang_code)
+        if hasattr(self, "settings"):
+            self.settings.setValue("ui_language", lang_code)
+        self._apply_ui_language()
+
+    def _apply_ui_language(self):
+        if hasattr(self, "tabs"):
+            self.tabs.setTabText(0, t("tab_basic"))
+            self.tabs.setTabText(1, t("tab_models"))
+            self.tabs.setTabText(2, t("tab_view"))
+            self.tabs.setTabText(3, t("tab_adv"))
+
+        if hasattr(self, "lbl_dev_header"):
+            self.lbl_dev_header.setText(t("section_audio"))
+        if hasattr(self, "lbl_lang_header"):
+            self.lbl_lang_header.setText(t("section_lang"))
+        if hasattr(self, "lbl_stt_title"):
+            self.lbl_stt_title.setText(t("section_stt"))
+        if hasattr(self, "lbl_stt_info"):
+            self.lbl_stt_info.setText(t("sub_stt"))
+        if hasattr(self, "lbl_engine_title"):
+            self.lbl_engine_title.setText(t("section_mt"))
+        if hasattr(self, "btn_download_model"):
+            self.btn_download_model.setText(t("btn_add_model"))
+        if hasattr(self, "lbl_view_title"):
+            self.lbl_view_title.setText(t("section_view"))
+        if hasattr(self, "lbl_font_header"):
+            self.lbl_font_header.setText(t("font_family"))
+        if hasattr(self, "lbl_size_val") and hasattr(self, "slider_font_size"):
+            self.lbl_size_val.setText(f"{t('font_size')}: {self.slider_font_size.value()} px")
+        if hasattr(self, "lbl_op_val") and hasattr(self, "slider_opacity"):
+            self.lbl_op_val.setText(f"{t('bg_opacity')}: %{self.slider_opacity.value()}")
+        if hasattr(self, "lbl_ui_lang_header"):
+            self.lbl_ui_lang_header.setText(t("section_ui_lang"))
+        if hasattr(self, "lbl_ui_lang_sub"):
+            self.lbl_ui_lang_sub.setText(t("sub_ui_lang"))
+        if hasattr(self, "lbl_hk_title"):
+            self.lbl_hk_title.setText(t("section_hotkeys"))
+        if hasattr(self, "chk_hotkeys"):
+            self.chk_hotkeys.setText(t("chk_hotkeys"))
+        if hasattr(self, "lbl_tools_title"):
+            self.lbl_tools_title.setText(t("section_tools"))
+        if hasattr(self, "btn_history"):
+            self.btn_history.setText(t("btn_save_subs"))
+        if hasattr(self, "btn_check_update"):
+            self.btn_check_update.setText(t("btn_check_update"))
+        if hasattr(self, "btn_overlay"):
+            self.btn_overlay.setText(t("btn_overlay", "Altyazı Penceresi"))
+        if hasattr(self, "btn_toggle"):
+            self.btn_toggle.setText(t("btn_stop") if self.is_active else t("btn_start"))
+        if hasattr(self, "lbl_header_status"):
+            self.lbl_header_status.setText(t("status_translating") if self.is_active else t("status_ready"))
 
     def _update_hardware_stats(self):
         """Gerçek zamanlı VRAM ve RAM kullanımını sıfır harici paketle Windows kernel ve Linux /proc/NVML'den okur."""
@@ -1531,19 +1622,19 @@ class ControlPanel(QWidget):
     def _toggle_stream(self):
         self.is_active = not self.is_active
         if self.is_active:
-            self.btn_toggle.setText("Çeviriyi Durdur")
-            self.btn_toggle.setAccessibleName("Canlı Çeviriyi Durdur")
+            self.btn_toggle.setText(t("btn_stop"))
+            self.btn_toggle.setAccessibleName(t("btn_stop"))
             self.btn_toggle.setProperty("state", "running")
-            self.set_engine_status("active", "Canlı Çeviri Aktif")
+            self.set_engine_status("active", t("status_translating"))
             play_accessibility_cue("start")
         else:
-            self.btn_toggle.setText("Canlı Çeviriyi Başlat")
-            self.btn_toggle.setAccessibleName("Canlı Çeviriyi Başlat")
+            self.btn_toggle.setText(t("btn_start"))
+            self.btn_toggle.setAccessibleName(t("btn_start"))
             self.btn_toggle.setProperty("state", "stopped")
             self.audio_bar.setValue(0)
             if hasattr(self, "lbl_vu_pct"):
                 self.lbl_vu_pct.setText("0%")
-            self.set_engine_status("ready", "Hazır")
+            self.set_engine_status("ready", t("status_ready"))
             play_accessibility_cue("stop")
         self.btn_toggle.style().unpolish(self.btn_toggle)
         self.btn_toggle.style().polish(self.btn_toggle)
@@ -1572,8 +1663,8 @@ class ControlPanel(QWidget):
         sz = self.slider_font_size.value()
         op = self.slider_opacity.value()
         font_fam = self.combo_fonts.currentText()
-        self.lbl_size_val.setText(f"Yazı Boyutu: {sz}px")
-        self.lbl_op_val.setText(f"Opaklık: %{op}")
+        self.lbl_size_val.setText(f"{t('font_size')}: {sz}px")
+        self.lbl_op_val.setText(f"{t('bg_opacity')}: %{op}")
         if hasattr(self, "settings"):
             self.settings.setValue("font_size", sz)
             self.settings.setValue("opacity", op)

@@ -333,11 +333,12 @@ def download_hf_model(
     repo_id: str,
     target_folder_name: str = "",
     category: str = "mt",
-    status_callback=None
+    status_callback=None,
+    cancel_event: Optional[Any] = None
 ) -> bool:
     """
     HuggingFace reposundan modeli doğrudan models/<category>/<folder_name>
-    dizinine indirir.
+    dizinine indirir. cancel_event verilirse iptal durumunu kontrol eder.
     """
     try:
         from huggingface_hub import snapshot_download
@@ -348,6 +349,11 @@ def download_hf_model(
         target_dir = base_dir / category / target_folder_name
         target_dir.mkdir(parents=True, exist_ok=True)
 
+        if cancel_event and getattr(cancel_event, "is_set", lambda: False)():
+            if status_callback:
+                status_callback("İndirme kullanıcı tarafından iptal edildi.")
+            return False
+
         if status_callback:
             status_callback(f"İndirme başlatıldı: {repo_id} -> {category}/{target_folder_name}")
 
@@ -356,6 +362,11 @@ def download_hf_model(
             local_dir=str(target_dir),
             resume_download=True
         )
+
+        if cancel_event and getattr(cancel_event, "is_set", lambda: False)():
+            if status_callback:
+                status_callback("İndirme iptal edildi.")
+            return False
 
         if status_callback:
             status_callback(f"Başarıyla indirildi: {target_folder_name}")

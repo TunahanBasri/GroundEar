@@ -68,14 +68,16 @@ class BootstrapperGUI:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("GroundEar")
-        self.root.geometry("520x260")
+        self.root.geometry("520x310")
         self.root.resizable(False, False)
         self.root.configure(bg=self.BG)
+        self.cancel_event = threading.Event()
+        self.current_proc = None
 
         # Pencereyi ekranın ortasına konumlandır
         self.root.update_idletasks()
         w = 520
-        h = 260
+        h = 310
         x = (self.root.winfo_screenwidth() // 2) - (w // 2)
         y = (self.root.winfo_screenheight() // 2) - (h // 2)
         self.root.geometry(f"{w}x{h}+{x}+{y}")
@@ -92,10 +94,10 @@ class BootstrapperGUI:
         tk.Label(
             self.root, text="GroundEar",
             font=("Segoe UI", 18, "bold"), fg=self.TEXT, bg=self.BG
-        ).pack(pady=(25, 2))
+        ).pack(pady=(20, 2))
 
         tk.Label(
-            self.root, text="Çevrimdışı Canlı Altyazı ve Çeviri",
+            self.root, text="Çevrimdışı Canlı Altyazı ve Çeviri Motoru",
             font=("Segoe UI", 10), fg=self.TEXT_MUTED, bg=self.BG
         ).pack()
 
@@ -103,9 +105,9 @@ class BootstrapperGUI:
         self.status_var = tk.StringVar(value="Hazırlanıyor...")
         self.lbl_status = tk.Label(
             self.root, textvariable=self.status_var,
-            font=("Segoe UI", 11), fg=self.ACCENT, bg=self.BG
+            font=("Segoe UI", 11, "bold"), fg=self.ACCENT, bg=self.BG
         )
-        self.lbl_status.pack(pady=(20, 5))
+        self.lbl_status.pack(pady=(16, 4))
 
         # ── Alt Durum (Detay) ──
         self.detail_var = tk.StringVar(value="")
@@ -129,20 +131,64 @@ class BootstrapperGUI:
             self.root, length=440, mode="determinate",
             style="Custom.Horizontal.TProgressbar"
         )
-        self.progress.pack(pady=(10, 0))
+        self.progress.pack(pady=(10, 8))
+
+        # ── İptal Et Butonu & Alt Bilgi ──
+        btn_frame = tk.Frame(self.root, bg=self.BG)
+        btn_frame.pack(pady=(0, 8))
+
+        self.btn_cancel = tk.Button(
+            btn_frame,
+            text="İptal Et",
+            font=("Segoe UI", 9),
+            fg="#D1D1D6",
+            bg=self.SURFACE,
+            activeforeground="#FFFFFF",
+            activebackground="#3A3A3C",
+            relief="flat",
+            padx=16,
+            pady=3,
+            cursor="hand2",
+            command=self._on_close,
+        )
+        self.btn_cancel.pack()
+
+        # Lisans & Gizlilik Dipnotu (Sözleşme pop-up yerine zarif bilgilendirme)
+        tk.Label(
+            self.root,
+            text="Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli",
+            font=("Segoe UI", 8),
+            fg="#636366",
+            bg=self.BG,
+        ).pack(side="bottom", pady=(0, 6))
 
         # Pencere kapatma olayı
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._closed = False
 
+    def _cleanup_temp_files(self):
+        """İptal veya hata durumunda yarım kalan geçici indirmeleri temizler."""
+        for temp_name in ["_python_temp.zip", "_get_pip_temp.py"]:
+            try:
+                (ROOT / temp_name).unlink(missing_ok=True)
+            except Exception:
+                pass
+
     def _on_close(self):
-        """Kullanıcı kurulum sırasında pencereyi kapatırsa."""
+        """Kullanıcı kurulum sırasında çıkmak veya iptal etmek isterse."""
         if messagebox.askyesno(
             "GroundEar",
-            "Kurulum devam ediyor. Çıkmak istediğinize emin misiniz?\n"
-            "İptal ederseniz bir sonraki açılışta kurulum tekrar başlar."
+            "Kurulum devam ediyor. İptal etmek istediğinize emin misiniz?\n\n"
+            "İptal ederseniz geçici dosyalar temizlenir ve sisteminizde çöp kalmaz."
         ):
             self._closed = True
+            self.cancel_event.set()
+            if self.current_proc:
+                try:
+                    self.current_proc.terminate()
+                except Exception:
+                    pass
+            self._cleanup_temp_files()
             self.root.destroy()
             sys.exit(0)
 
@@ -192,7 +238,9 @@ class BootstrapperGUI:
 # ══════════════════════════════════════════════════════════════
 
 def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> bool:
-    """URL'den dosya indirir. İlerleme çubuğunu günceller."""
+    """URL'den dosya indirir. İlerleme çubuğunu günceller ve iptali dinler."""
+    if gui.cancel_event.is_set():
+        return False
     gui.set_status(f"{label} indiriliyor...", url.split("/")[-1])
     try:
         req = urllib.request.urlopen(url, timeout=60)
@@ -200,6 +248,9 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> boo
         downloaded = 0
         with open(dest, "wb") as f:
             while True:
+                if gui.cancel_event.is_set():
+                    dest.unlink(missing_ok=True)
+                    return False
                 chunk = req.read(16384)
                 if not chunk:
                     break
@@ -216,17 +267,21 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> boo
                     )
         return True
     except (urllib.error.URLError, OSError) as e:
-        gui.show_error(
-            f"{label} indirilemedi.\n\n"
-            f"İnternet bağlantınızı kontrol edin.\n"
-            f"Hata: {e}"
-        )
+        if not gui.cancel_event.is_set():
+            gui.show_error(
+                f"{label} indirilemedi.\n\n"
+                f"İnternet bağlantınızı kontrol edin.\n"
+                f"Hata: {e}"
+            )
+        dest.unlink(missing_ok=True)
         return False
 
 
 def run_pip(args: list, gui: BootstrapperGUI, description: str) -> bool:
-    """pip komutunu çalıştırır, çıktıyı detay satırında gösterir."""
-    gui.set_status(f"{description}...", "Bu işlem birkaç dakika sürebilir.")
+    """pip komutunu çalıştırır, çıktıyı detay satırında gösterir ve iptali yönetir."""
+    if gui.cancel_event.is_set():
+        return False
+    gui.set_status(f"{description}...", "Gerekli kütüphaneler kuruluyor, lütfen bekleyin.")
     cmd = [str(PYTHON_EXE), "-m", "pip"] + args + ["--no-warn-script-location", "--disable-pip-version-check"]
     try:
         proc = subprocess.Popen(
@@ -238,18 +293,26 @@ def run_pip(args: list, gui: BootstrapperGUI, description: str) -> bool:
             errors="replace",
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
+        gui.current_proc = proc
         for line in proc.stdout:
+            if gui.cancel_event.is_set():
+                proc.terminate()
+                return False
             line = line.strip()
             if line:
-                # "Collecting torch", "Downloading ...", "Installing ..."
                 gui.set_status(f"{description}...", line[:80])
         proc.wait()
+        gui.current_proc = None
+        if gui.cancel_event.is_set():
+            return False
         if proc.returncode != 0:
             gui.show_error(f"'{description}' adımı başarısız oldu.\nHata kodu: {proc.returncode}")
             return False
         return True
     except Exception as e:
-        gui.show_error(f"'{description}' çalıştırılamadı.\nHata: {e}")
+        gui.current_proc = None
+        if not gui.cancel_event.is_set():
+            gui.show_error(f"'{description}' çalıştırılamadı.\nHata: {e}")
         return False
 
 
@@ -257,6 +320,8 @@ def setup_python(gui: BootstrapperGUI) -> bool:
     """İzole Python ortamını sıfırdan kurar."""
 
     # ── 1. Python İndir ve Aç ─────────────────────────────────
+    if gui.cancel_event.is_set():
+        return False
     gui.set_progress(0)
     zip_path = ROOT / "_python_temp.zip"
 
@@ -264,7 +329,7 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         if not download_file(PYTHON_ZIP_URL, zip_path, gui, f"Python {PYTHON_VERSION}"):
             return False
 
-        gui.set_status("Python ayıklanıyor...", str(RUNTIME_DIR))
+        gui.set_status("Python ortamı ayıklanıyor...", str(RUNTIME_DIR))
         gui.set_progress(15)
         RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
         try:
@@ -276,27 +341,27 @@ def setup_python(gui: BootstrapperGUI) -> bool:
             return False
         zip_path.unlink(missing_ok=True)
 
-        # ._pth dosyasını düzenle: "import site" satırını aktifleştir
-        # Bu olmadan pip ve site-packages çalışmaz
         for pth_file in RUNTIME_DIR.glob("python*._pth"):
             text = pth_file.read_text(encoding="utf-8")
             if "#import site" in text:
                 text = text.replace("#import site", "import site")
                 pth_file.write_text(text, encoding="utf-8")
 
-        gui.set_status("Python kuruldu.", f"Sürüm: {PYTHON_VERSION}")
+        gui.set_status("Python çekirdeği hazırlandı.", f"Sürüm: {PYTHON_VERSION}")
         gui.set_progress(20)
     else:
-        gui.set_status("Python zaten kurulu.", str(PYTHON_EXE))
+        gui.set_status("Python çekirdeği mevcut.", str(PYTHON_EXE))
         gui.set_progress(20)
 
     # ── 2. pip Kur ────────────────────────────────────────────
+    if gui.cancel_event.is_set():
+        return False
     if not PIP_EXE.exists():
         pip_script = ROOT / "_get_pip_temp.py"
-        if not download_file(GET_PIP_URL, pip_script, gui, "pip yükleyicisi"):
+        if not download_file(GET_PIP_URL, pip_script, gui, "pip paket yöneticisi"):
             return False
 
-        gui.set_status("pip kuruluyor...")
+        gui.set_status("pip paket yöneticisi kuruluyor...")
         gui.set_progress(25)
         try:
             result = subprocess.run(
@@ -313,37 +378,43 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         finally:
             pip_script.unlink(missing_ok=True)
 
-        gui.set_status("pip kuruldu.")
+        gui.set_status("pip başarıyla kuruldu.")
         gui.set_progress(30)
     else:
         gui.set_progress(30)
 
     # ── 3. PyTorch CPU Kur ────────────────────────────────────
-    # STT motorları (SenseVoice, Paraformer) CPU'da çalışır.
-    # GPU VRAM'i çeviri motoruna (CTranslate2) bırakılır.
+    if gui.cancel_event.is_set():
+        return False
     gui.set_progress(35)
     if not run_pip(
         ["install", "torch", "torchaudio", "--index-url", TORCH_CPU_INDEX],
-        gui, "PyTorch (CPU) kuruluyor"
+        gui, "PyTorch CPU çekirdeği kuruluyor"
     ):
         return False
     gui.set_progress(60)
 
     # ── 4. Geri Kalan Paketler ────────────────────────────────
+    if gui.cancel_event.is_set():
+        return False
     if REQUIREMENTS.exists():
         if not run_pip(
             ["install", "-r", str(REQUIREMENTS)],
-            gui, "AI paketleri kuruluyor"
+            gui, "Temel yapay zeka paketleri kuruluyor"
         ):
             return False
     gui.set_progress(95)
 
+    if gui.cancel_event.is_set():
+        return False
+
     # ── 5. Hazır İşaretçisi ───────────────────────────────────
     READY_MARKER.write_text("ok", encoding="utf-8")
-    gui.set_status("Kurulum tamamlandı!", "Uygulama başlatılıyor...")
+    gui.set_status("Kurulum başarıyla tamamlandı!", "GroundEar Kontrol Masası başlatılıyor...")
     gui.set_progress(100)
-    time.sleep(1)  # Kullanıcı "tamamlandı" mesajını görsün
+    time.sleep(1.2)  # Kullanıcı tamamlandı mesajını görsün
     return True
+
 
 
 # ══════════════════════════════════════════════════════════════
