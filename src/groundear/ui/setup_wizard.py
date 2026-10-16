@@ -249,10 +249,14 @@ class SetupWizardDialog(QDialog):
 
     def _open_downloader(self):
         try:
-            from groundear.ui.model_downloader import ModelDownloaderDialog
-            dlg = ModelDownloaderDialog(self)
-            dlg.exec()
-            # After downloader is closed, check again
+            from groundear.ui.model_downloader import STTDownloaderDialog, MTDownloaderDialog
+            # 1. Adım: Ses Tanıma (STT) 1x3 Penceresi
+            dlg_stt = STTDownloaderDialog(self)
+            dlg_stt.exec()
+            # 2. Adım: Çeviri (MT) 1x4 Penceresi
+            dlg_mt = MTDownloaderDialog(self)
+            dlg_mt.exec()
+            # Kapatıldıktan sonra sistem durumunu yeniden kontrol et
             self.missing_packages.clear()
             self.missing_models.clear()
             self.check_system()

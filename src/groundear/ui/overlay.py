@@ -1066,7 +1066,7 @@ class ControlPanel(QWidget):
         self.btn_download_stt.setObjectName("secondaryBtn")
         self.btn_download_stt.setAccessibleName("STT Model Yöneticisini Aç")
         self.btn_download_stt.setAccessibleDescription("Yeni ses tanıma modelleri indirme ve ekleme penceresini açar.")
-        self.btn_download_stt.clicked.connect(lambda: self._open_model_downloader("stt"))
+        self.btn_download_stt.clicked.connect(self._open_stt_downloader)
         stt_header_row.addWidget(self.lbl_stt_title)
         stt_header_row.addStretch()
         stt_header_row.addWidget(self.btn_download_stt)
@@ -1100,7 +1100,7 @@ class ControlPanel(QWidget):
         self.btn_download_model.setObjectName("secondaryBtn")
         self.btn_download_model.setAccessibleName("Model Yöneticisini Aç")
         self.btn_download_model.setAccessibleDescription("Yeni yapay zeka modelleri indirme ve ekleme penceresini açar.")
-        self.btn_download_model.clicked.connect(lambda: self._open_model_downloader("mt"))
+        self.btn_download_model.clicked.connect(self._open_mt_downloader)
         mt_header_row.addWidget(self.lbl_engine_title)
         mt_header_row.addStretch()
         mt_header_row.addWidget(self.btn_download_model)
@@ -1550,8 +1550,8 @@ class ControlPanel(QWidget):
         if not data:
             return
         if data == "__add_stt__":
-            # Kullanıcı indirme/ekleme satırına tıkladı -> Model Hub'ı STT sekmesinde aç
-            QTimer.singleShot(50, lambda: self._open_model_downloader("stt"))
+            # Kullanıcı indirme/ekleme satırına tıkladı -> Bağımsız 1x3 STT pop-up'ını aç
+            QTimer.singleShot(50, self._open_stt_downloader)
             # Combobox'ı önceki geçerli modele geri al
             if self.combo_stt.count() > 1:
                 self.combo_stt.blockSignals(True)
@@ -1651,27 +1651,40 @@ class ControlPanel(QWidget):
         self.combo_engines.blockSignals(False)
         self._on_eng_select(selected_idx)
 
-    def _open_model_downloader(self, category: str = "mt"):
-        """Model indirme ve ekleme penceresini açar (istenilen sekmeye odaklanır)."""
+    def _open_stt_downloader(self):
+        """Sadece Ses Tanıma (STT) modellerini içeren 1x3 bağımsız pop-up penceresini açar."""
         try:
-            from groundear.ui.model_downloader import ModelDownloaderDialog
-            dlg = ModelDownloaderDialog(self)
-            dlg.open_category(category)
-            def on_installed(m_id):
-                self.populate_stt_engines(select_id=m_id)
-                self.populate_mt_engines(select_id=m_id)
-            dlg.model_installed_signal.connect(on_installed)
+            from groundear.ui.model_downloader import STTDownloaderDialog
+            dlg = STTDownloaderDialog(self)
+            dlg.model_installed_signal.connect(lambda m_id: self.populate_stt_engines(select_id=m_id))
             dlg.exec()
         except Exception as e:
-            print(f"[ModelDownloader] Açma hatası: {e}")
+            print(f"[STTDownloader] Açma hatası: {e}")
+
+    def _open_mt_downloader(self):
+        """Sadece Çeviri (MT) modellerini içeren 1x4 bağımsız pop-up penceresini açar."""
+        try:
+            from groundear.ui.model_downloader import MTDownloaderDialog
+            dlg = MTDownloaderDialog(self)
+            dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
+            dlg.exec()
+        except Exception as e:
+            print(f"[MTDownloader] Açma hatası: {e}")
+
+    def _open_model_downloader(self, category: str = "mt"):
+        """Geriye dönük uyumluluk: Uygun bağımsız pop-up'ı açar."""
+        if category == "stt":
+            self._open_stt_downloader()
+        else:
+            self._open_mt_downloader()
 
     def _on_eng_select(self, idx: int):
         data = self.combo_engines.currentData()
         if not data:
             return
         if data == "__add_mt__":
-            # Kullanıcı indirme/ekleme satırına tıkladı -> Model Hub'ı MT sekmesinde aç
-            QTimer.singleShot(50, lambda: self._open_model_downloader("mt"))
+            # Kullanıcı indirme/ekleme satırına tıkladı -> Bağımsız 1x4 MT pop-up'ını aç
+            QTimer.singleShot(50, self._open_mt_downloader)
             # Combobox'ı önceki geçerli modele geri al
             if self.combo_engines.count() > 1:
                 self.combo_engines.blockSignals(True)
