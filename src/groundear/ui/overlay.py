@@ -1668,7 +1668,7 @@ class ControlPanel(QWidget):
             from groundear.core.model_manager import get_installed_ollama_models
             ollama_models = get_installed_ollama_models()
             for om in ollama_models:
-                self.combo_engines.addItem(f"Ollama: {om} (Yerel)", f"ollama:{om}")
+                self.combo_engines.addItem(f"Ollama: {om} {t('ollama_local_tag')}", f"ollama:{om}")
                 has_any_model = True
         except Exception:
             pass
@@ -1677,7 +1677,7 @@ class ControlPanel(QWidget):
         custom_cfg = self.config.get("custom_llm", {})
         if custom_cfg.get("api_key") or custom_cfg.get("provider") in ("openai_compatible", "lmstudio"):
             c_name = custom_cfg.get("model_name", "Custom-API")
-            self.combo_engines.addItem(f"Harici API: {c_name}", "custom_api")
+            self.combo_engines.addItem(f"{t('external_api_prefix')}: {c_name}", "custom_api")
             has_any_model = True
 
         # Kullanıcı isteği: Listenin en altına indirme/ekleme satırı koy

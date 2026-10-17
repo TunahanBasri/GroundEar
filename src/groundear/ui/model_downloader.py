@@ -35,6 +35,8 @@ except ImportError:
     HAS_GUI = False
     class QDialog:
         def __init__(self, *args, **kwargs): pass
+    def Signal(*args, **kwargs):
+        return None
 
 from groundear.core.model_manager import (
     AVAILABLE_PRESET_MODELS,
@@ -50,6 +52,16 @@ from .theme import (
     THEME_ACCENT_GREEN, THEME_TEXT, THEME_TEXT_MUTED
 )
 from groundear.ui.i18n import t
+
+PRESET_DESC_MAP = {
+    "sensevoice": "preset_desc_sensevoice",
+    "paraformer": "preset_desc_paraformer",
+    "whisper-large-v3-turbo": "preset_desc_whisper_turbo",
+    "nllb_ct2_1.3b": "preset_desc_nllb_1_3b",
+    "madlad400_3b_ct2": "preset_desc_madlad",
+    "nllb_ct2_600m": "preset_desc_nllb_600m",
+    "nllb_ct2_3.3b": "preset_desc_nllb_3_3b",
+}
 
 
 class BaseDownloaderDialog(QDialog):
@@ -237,7 +249,9 @@ class BaseDownloaderDialog(QDialog):
             f"<span style='color: #94A3B8;'>({model['size_str']})</span>"
         )
         lbl_name.setStyleSheet(f"color: {THEME_TEXT}; font-size: 13px;")
-        lbl_desc = QLabel(model['description'])
+        desc_key = PRESET_DESC_MAP.get(model['id'])
+        desc_text = t(desc_key) if desc_key else model.get('description', '')
+        lbl_desc = QLabel(desc_text)
         lbl_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
         lbl_desc.setWordWrap(True)
         info_layout.addWidget(lbl_name)
@@ -272,7 +286,7 @@ class BaseDownloaderDialog(QDialog):
         self.cancel_event.set()
         if hasattr(self, "btn_cancel"):
             self.btn_cancel.setEnabled(False)
-        self.lbl_status.setText("⚠️ İndirme iptal ediliyor...")
+        self.lbl_status.setText(t("hub_status_cancelling"))
 
     def _set_status(self, text: str, is_busy: bool = False):
         self.lbl_status.setText(text)
@@ -289,7 +303,7 @@ class BaseDownloaderDialog(QDialog):
             return
         self.is_downloading = True
         self.cancel_event.clear()
-        self._set_status(f"İndiriliyor: {folder_name} (Hugging Face)...", is_busy=True)
+        self._set_status(t("hub_status_downloading", name=folder_name), is_busy=True)
 
         last_error = []
         def on_status(s):
@@ -307,14 +321,14 @@ class BaseDownloaderDialog(QDialog):
             )
             self.is_downloading = False
             if self.cancel_event.is_set():
-                self._set_status("⚠️ İndirme kullanıcı tarafından iptal edildi.", is_busy=False)
+                self._set_status(t("hub_status_cancelled"), is_busy=False)
             elif success:
-                self._set_status(f"✅ {folder_name} başarıyla kuruldu!", is_busy=False)
+                self._set_status(t("hub_status_installed", name=folder_name), is_busy=False)
                 self.model_installed_signal.emit(folder_name)
                 QTimer.singleShot(0, self._refresh_installed_status)
             else:
                 err_text = f": {last_error[-1][:80]}" if last_error else ""
-                self._set_status(f"❌ İndirme başarısız oldu{err_text}", is_busy=False)
+                self._set_status(t("hub_status_failed", error=err_text), is_busy=False)
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -356,7 +370,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
 
         title = QLabel(t("hub_title_stt"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
-        subtitle = QLabel("Konuşma sesini ultra düşük gecikmeyle kelimelere döken yapay zeka modelleri.")
+        subtitle = QLabel(t("hub_dialog_stt_subtitle"))
         subtitle.setStyleSheet("font-size: 12px; color: #9ca3af;")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
@@ -428,7 +442,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         l_loc.setContentsMargins(16, 16, 16, 16)
         l_loc.setSpacing(12)
 
-        lbl_loc_title = QLabel(f"3. {t('hub_import_local_stt_btn')} (+Dosya Ekleme)")
+        lbl_loc_title = QLabel(t("hub_section_import_stt_title"))
         lbl_loc_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
         lbl_loc_desc = QLabel(t("hub_import_local_stt_desc"))
         lbl_loc_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
@@ -494,7 +508,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
 
         title = QLabel(t("hub_title_mt"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
-        subtitle = QLabel("Metinleri doğrudan Türkçeye veya hedef dile çeviren nöral çeviri ve dil modelleri.")
+        subtitle = QLabel(t("hub_dialog_mt_subtitle"))
         subtitle.setStyleSheet("font-size: 12px; color: #9ca3af;")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
@@ -554,7 +568,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         l_oc.addWidget(self.lbl_ollama_status)
 
         # 1. Tespit Edilen Modeller ve Hızlı Seçim
-        self.lbl_ollama_count = QLabel("Cihazınızdaki Ollama modelleri taranıyor...")
+        self.lbl_ollama_count = QLabel(t("hub_ollama_scanning"))
         self.lbl_ollama_count.setStyleSheet("color: #E2E8F0; font-size: 12px; font-weight: 600; margin-top: 2px;")
         l_oc.addWidget(self.lbl_ollama_count)
 
@@ -638,7 +652,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         l_loc.setContentsMargins(16, 16, 16, 16)
         l_loc.setSpacing(12)
 
-        lbl_loc_title = QLabel(f"4. {t('hub_import_local_mt_btn')} (+Dosya Ekleme)")
+        lbl_loc_title = QLabel(t("hub_section_import_mt_title"))
         lbl_loc_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
         lbl_loc_desc = QLabel(t("hub_import_local_mt_desc"))
         lbl_loc_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
@@ -692,13 +706,13 @@ class MTDownloaderDialog(BaseDownloaderDialog):
                         self.combo_ollama_models.addItem(f"🦙 {m}", m)
                     self.combo_ollama_models.setEnabled(True)
                     self.btn_select_ollama.setEnabled(True)
-                    self.lbl_ollama_count.setText(f"Cihazınızda {len(models)} adet hazır model tespit edildi (Listeden seçin):")
+                    self.lbl_ollama_count.setText(t("hub_ollama_detected_count", count=len(models)))
                     self.lbl_ollama_count.setStyleSheet("color: #E2E8F0; font-size: 12px; font-weight: 600;")
                 else:
-                    self.combo_ollama_models.addItem("Ollama'da henüz kurulu model yok")
+                    self.combo_ollama_models.addItem(t("hub_ollama_no_models"))
                     self.combo_ollama_models.setEnabled(False)
                     self.btn_select_ollama.setEnabled(False)
-                    self.lbl_ollama_count.setText("Ollama servisine henüz model indirilmedi.")
+                    self.lbl_ollama_count.setText(t("hub_ollama_no_models_hint"))
                     self.lbl_ollama_count.setStyleSheet("color: #94A3B8; font-size: 11px;")
                 self.combo_ollama_models.blockSignals(False)
                 return
@@ -713,7 +727,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         self.combo_ollama_models.setToolTip(t("hub_ollama_disconnected_tip"))
         self.combo_ollama_models.setEnabled(False)
         self.btn_select_ollama.setEnabled(False)
-        self.lbl_ollama_count.setText("Ollama servisi kapalı veya yanıt vermiyor.")
+        self.lbl_ollama_count.setText(t("hub_ollama_offline_hint"))
         self.lbl_ollama_count.setStyleSheet("color: #71717A; font-size: 11px;")
         self.combo_ollama_models.blockSignals(False)
 
@@ -722,7 +736,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         if not m_name:
             return
         self.model_installed_signal.emit(f"ollama:{m_name}")
-        self.lbl_ollama_feedback.setText(f"✅ '{m_name}' seçildi ve aktif çeviri motoru yapıldı!")
+        self.lbl_ollama_feedback.setText(t("hub_ollama_selected_ok", name=m_name))
         self.lbl_ollama_feedback.setStyleSheet("color: #30D158; font-size: 12px; font-weight: bold; padding: 2px 0;")
         self.lbl_ollama_feedback.show()
 
@@ -739,19 +753,19 @@ class MTDownloaderDialog(BaseDownloaderDialog):
             return
         self.is_downloading = True
         self.cancel_event.clear()
-        self._set_status(f"Ollama modeli indiriliyor: {model_name}...", is_busy=True)
+        self._set_status(t("hub_status_ollama_pulling", name=model_name), is_busy=True)
 
         def worker():
             success = pull_ollama_model(model_name)
             self.is_downloading = False
             if self.cancel_event.is_set():
-                self._set_status("⚠️ İndirme kullanıcı tarafından iptal edildi.", is_busy=False)
+                self._set_status(t("hub_status_cancelled"), is_busy=False)
             elif success:
-                self._set_status(f"✅ Ollama modeli hazır: {model_name}!", is_busy=False)
+                self._set_status(t("hub_status_ollama_ready", name=model_name), is_busy=False)
                 self.model_installed_signal.emit(f"ollama:{model_name}")
                 QTimer.singleShot(0, self._check_ollama_status)
             else:
-                self._set_status(f"❌ Ollama modeli çekilemedi (Ollama açık mı?)", is_busy=False)
+                self._set_status(t("hub_status_ollama_failed"), is_busy=False)
 
         threading.Thread(target=worker, daemon=True).start()
 

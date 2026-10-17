@@ -184,6 +184,38 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "model_name_whisper_turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
         "model_name_whisper_small": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
         "local_model_prefix": "📁 Yerel Model: {id}",
+
+        # Model Hub Kart Açıklamaları & Altyazılar
+        "hub_dialog_stt_subtitle": "Konuşma sesini ultra düşük gecikmeyle kelimelere döken yapay zeka modelleri.",
+        "hub_dialog_mt_subtitle": "Metinleri doğrudan Türkçeye veya hedef dile çeviren nöral çeviri ve dil modelleri.",
+        "hub_section_import_stt_title": "3. 📂 Bilgisayardan Yerel STT Klasörü Ekle (+Dosya Ekleme)",
+        "hub_section_import_mt_title": "4. 📂 Bilgisayardan Yerel MT Klasörü Ekle (+Dosya Ekleme)",
+        "hub_ollama_scanning": "Cihazınızdaki Ollama modelleri taranıyor...",
+        "hub_ollama_detected_count": "Cihazınızda {count} adet hazır model tespit edildi (Listeden seçin):",
+        "hub_ollama_no_models_hint": "Ollama servisine henüz model indirilmedi.",
+        "hub_ollama_offline_hint": "Ollama servisi kapalı veya yanıt vermiyor.",
+        "hub_ollama_selected_ok": "✅ '{name}' seçildi ve aktif çeviri motoru yapıldı!",
+
+        # Preset Model Kartları
+        "preset_desc_sensevoice": "Ultra hızlı (~35ms), CPU'da 0 MB VRAM ile ses tanıma [Önerilen / Başlangıç]",
+        "preset_desc_paraformer": "Deyimler, anime ve karmaşık telaffuzlar için yüksek doğruluk [Önerilen]",
+        "preset_desc_whisper_turbo": "Çok dilli, yüksek hassasiyetli küresel konuşma tanıma",
+        "preset_desc_nllb_1_3b": "Ultra hızlı (~60ms) doğrudan Türkçe çeviri (3D Oyunlar için ideal) [Önerilen]",
+        "preset_desc_madlad": "Dizi, film ve görsel romanlar için akıcı SOV Türkçe edebi çeviri [Önerilen]",
+        "preset_desc_nllb_600m": "Düşük kaynaklı CPU ve eski dizüstü bilgisayarlar için hafif model",
+        "preset_desc_nllb_3_3b": "Geniş sözlük ve yüksek doğruluklu nöral çeviri (~3.1 GB VRAM)",
+
+        # İndirme ve Harici Durum Mesajları
+        "hub_status_downloading": "İndiriliyor: {name} (Hugging Face)...",
+        "hub_status_cancelling": "⚠️ İndirme iptal ediliyor...",
+        "hub_status_cancelled": "⚠️ İndirme kullanıcı tarafından iptal edildi.",
+        "hub_status_installed": "✅ {name} başarıyla kuruldu!",
+        "hub_status_failed": "❌ İndirme başarısız oldu{error}",
+        "hub_status_ollama_pulling": "Ollama modeli indiriliyor: {name}...",
+        "hub_status_ollama_ready": "✅ Ollama modeli hazır: {name}!",
+        "hub_status_ollama_failed": "❌ Ollama modeli çekilemedi (Ollama açık mı?)",
+        "ollama_local_tag": "(Yerel)",
+        "external_api_prefix": "Harici API",
     },
     "en": {
         # General & Header
@@ -360,6 +392,38 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "model_name_whisper_turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
         "model_name_whisper_small": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
         "local_model_prefix": "📁 Local Model: {id}",
+
+        # Model Hub Card Descriptions & Subtitles
+        "hub_dialog_stt_subtitle": "AI models transcribing speech into text with ultra-low latency.",
+        "hub_dialog_mt_subtitle": "Neural translation and language models translating text directly into target language.",
+        "hub_section_import_stt_title": "3. 📂 Add Local STT Model Folder (+Add Files)",
+        "hub_section_import_mt_title": "4. 📂 Add Local MT Model Folder (+Add Files)",
+        "hub_ollama_scanning": "Scanning local Ollama models on your system...",
+        "hub_ollama_detected_count": "Found {count} ready model(s) on your system (Select from list):",
+        "hub_ollama_no_models_hint": "No models downloaded to Ollama service yet.",
+        "hub_ollama_offline_hint": "Ollama service is offline or not responding.",
+        "hub_ollama_selected_ok": "✅ '{name}' selected and set as active translation engine!",
+
+        # Preset Model Cards
+        "preset_desc_sensevoice": "Ultra-fast (~35ms), 0 MB GPU VRAM on CPU [Recommended / Starter]",
+        "preset_desc_paraformer": "High accuracy for idioms, anime, and complex terms [Recommended]",
+        "preset_desc_whisper_turbo": "Multilingual, high-accuracy global speech recognition",
+        "preset_desc_nllb_1_3b": "Ultra-fast (~60ms) direct translation (Ideal for 3D games) [Recommended]",
+        "preset_desc_madlad": "Fluent literary translation for shows, movies, and visual novels [Recommended]",
+        "preset_desc_nllb_600m": "Lightweight model for low-spec CPUs and older laptops",
+        "preset_desc_nllb_3_3b": "Extensive vocabulary and high-accuracy neural translation (~3.1 GB VRAM)",
+
+        # Download & External Status Messages
+        "hub_status_downloading": "Downloading: {name} (Hugging Face)...",
+        "hub_status_cancelling": "⚠️ Cancelling download...",
+        "hub_status_cancelled": "⚠️ Download cancelled by user.",
+        "hub_status_installed": "✅ {name} installed successfully!",
+        "hub_status_failed": "❌ Download failed{error}",
+        "hub_status_ollama_pulling": "Pulling Ollama model: {name}...",
+        "hub_status_ollama_ready": "✅ Ollama model ready: {name}!",
+        "hub_status_ollama_failed": "❌ Failed to pull Ollama model (Is Ollama running?)",
+        "ollama_local_tag": "(Local)",
+        "external_api_prefix": "External API",
     }
 }
 
