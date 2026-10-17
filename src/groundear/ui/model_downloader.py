@@ -64,122 +64,136 @@ class BaseDownloaderDialog(QDialog):
 
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: #111317;
-                color: #FFFFFF;
+                background-color: #141416;
+                color: #EDEDED;
                 font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
             }}
             QFrame#cardItem {{
-                background-color: #1A1D24;
-                border: 1px solid rgba(255, 255, 255, 0.10);
-                border-radius: 8px;
-                padding: 10px 12px;
+                background-color: #1B1B1E;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 10px;
+                padding: 12px 14px;
             }}
             QFrame#subSectionCard {{
-                background-color: #1A1D24;
-                border: 1px solid rgba(255, 255, 255, 0.10);
-                border-radius: 8px;
-                padding: 12px;
+                background-color: #1B1B1E;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 10px;
+                padding: 14px;
             }}
             QLineEdit {{
-                background-color: #262B35;
-                border: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: 6px;
-                padding: 7px 11px;
-                color: #FFFFFF;
+                background-color: #242429;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 7px;
+                padding: 8px 12px;
+                color: #FAFAFA;
                 font-size: 12px;
+                font-weight: 500;
                 min-height: 22px;
-                placeholder-text-color: #94A3B8;
+                placeholder-text-color: #71717A;
             }}
             QLineEdit:hover {{
-                background-color: #2C323E;
-                border: 1px solid rgba(255, 255, 255, 0.45);
+                background-color: #2B2B32;
+                border: 1px solid rgba(255, 255, 255, 0.32);
             }}
             QLineEdit:focus {{
-                background-color: #2F3644;
-                border: 1.5px solid rgba(255, 255, 255, 0.90);
+                background-color: #2F2F36;
+                border: 1.5px solid rgba(255, 255, 255, 0.85);
                 outline: none;
             }}
             QComboBox {{
-                background-color: #262B35;
-                border: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: 6px;
-                padding: 7px 11px;
-                color: #FFFFFF;
+                background-color: #242429;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 7px;
+                padding: 8px 12px;
+                color: #FAFAFA;
                 font-size: 12px;
                 font-weight: 500;
                 min-height: 22px;
             }}
             QComboBox:hover {{
-                background-color: #2C323E;
-                border: 1px solid rgba(255, 255, 255, 0.45);
+                background-color: #2B2B32;
+                border: 1px solid rgba(255, 255, 255, 0.32);
             }}
             QComboBox:focus {{
-                border: 1.5px solid rgba(255, 255, 255, 0.90);
+                background-color: #2F2F36;
+                border: 1.5px solid rgba(255, 255, 255, 0.85);
                 outline: none;
             }}
             QComboBox::drop-down {{
                 border: none;
-                width: 22px;
+                width: 20px;
             }}
             QComboBox QAbstractItemView {{
-                background-color: #1E232D;
-                border: 1px solid rgba(255, 255, 255, 0.22);
-                selection-background-color: #333C4D;
+                background-color: #1E1E22;
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                selection-background-color: #2F2F36;
                 selection-color: #FFFFFF;
-                color: #FFFFFF;
-                border-radius: 6px;
+                color: #FAFAFA;
+                border-radius: 8px;
                 padding: 4px;
                 outline: none;
             }}
             QPushButton#btnDownload {{
-                background-color: #0A84FF;
+                background-color: #2563EB;
                 color: #FFFFFF;
                 border: none;
-                border-radius: 6px;
-                padding: 7px 16px;
-                font-weight: bold;
+                border-radius: 8px;
+                padding: 8px 16px;
+                font-weight: 600;
                 font-size: 12px;
+                min-height: 22px;
             }}
             QPushButton#btnDownload:hover {{
-                background-color: #0071E3;
+                background-color: #1D4ED8;
                 color: #FFFFFF;
             }}
             QPushButton#btnDownload:pressed {{
-                background-color: #005BB5;
+                background-color: #1E40AF;
                 color: #FFFFFF;
+            }}
+            QPushButton#btnDownload:focus {{
+                border: 1.5px solid rgba(255, 255, 255, 0.85);
+                outline: none;
             }}
             QPushButton#btnActionSecondary {{
-                background-color: #1E293B;
-                color: #F1F5F9;
-                border: 1px solid #475569;
-                border-radius: 6px;
-                padding: 7px 14px;
+                background-color: #242429;
+                color: #E4E4E7;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 7px;
+                padding: 8px 14px;
                 font-weight: 500;
                 font-size: 12px;
+                min-height: 22px;
             }}
             QPushButton#btnActionSecondary:hover {{
-                background-color: #334155;
+                background-color: #2E2E34;
                 color: #FFFFFF;
-                border-color: #64748B;
+                border-color: rgba(255, 255, 255, 0.25);
+            }}
+            QPushButton#btnActionSecondary:focus {{
+                border: 1.5px solid rgba(255, 255, 255, 0.85);
+                outline: none;
             }}
             QPushButton#btnDisabled {{
-                background-color: rgba(48, 209, 88, 0.15);
+                background-color: rgba(48, 209, 88, 0.12);
                 color: #30D158;
-                border: 1px solid rgba(48, 209, 88, 0.35);
-                border-radius: 6px;
-                padding: 6px 16px;
-                font-weight: bold;
+                border: 1px solid rgba(48, 209, 88, 0.30);
+                border-radius: 7px;
+                padding: 8px 16px;
+                font-weight: 600;
                 font-size: 12px;
+                min-height: 22px;
             }}
             QProgressBar {{
-                background-color: {THEME_ELEVATED};
-                border-radius: 4px;
-                height: 8px;
+                background-color: #242429;
+                border: none;
+                border-radius: 3px;
+                height: 6px;
                 text-align: center;
             }}
             QProgressBar::chunk {{
-                background-color: {THEME_ACCENT_GREEN};
-                border-radius: 4px;
+                background-color: #2563EB;
+                border-radius: 3px;
             }}
         """)
 
@@ -203,6 +217,7 @@ class BaseDownloaderDialog(QDialog):
     def _create_model_card(self, model: dict, installed_models: list) -> QFrame:
         card = QFrame()
         card.setObjectName("cardItem")
+        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         c_layout = QHBoxLayout(card)
         c_layout.setContentsMargins(10, 10, 10, 10)
 
@@ -328,7 +343,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(t("hub_title_stt"))
-        self.resize(560, 540)
+        self.resize(600, 560)
         self._init_ui()
 
     def _init_ui(self):
@@ -360,6 +375,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         # ── 2. Hugging Face'den Özel STT Modeli İndir ───────────────
         hf_card = QFrame()
         hf_card.setObjectName("subSectionCard")
+        hf_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_h = QVBoxLayout(hf_card)
         l_h.setSpacing(8)
 
@@ -387,6 +403,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         # ── 3. 📂 Bilgisayardan Yerel STT Klasörü Ekle ──────────────
         loc_card = QFrame()
         loc_card.setObjectName("subSectionCard")
+        loc_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_loc = QVBoxLayout(loc_card)
         l_loc.setSpacing(8)
 
@@ -462,7 +479,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(t("hub_title_mt"))
-        self.resize(560, 580)
+        self.resize(600, 600)
         self._init_ui()
 
     def _init_ui(self):
@@ -494,6 +511,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         # ── 2. 🦙 Ollama Yerel Modelleri ─────────────────────────────
         ollama_card = QFrame()
         ollama_card.setObjectName("subSectionCard")
+        ollama_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_oc = QVBoxLayout(ollama_card)
         l_oc.setSpacing(8)
 
@@ -562,6 +580,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         # ── 3. Hugging Face'den Özel MT Modeli İndir ───────────────
         hf_card = QFrame()
         hf_card.setObjectName("subSectionCard")
+        hf_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_h = QVBoxLayout(hf_card)
         l_h.setSpacing(8)
 
@@ -589,6 +608,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         # ── 4. 📂 Bilgisayardan Yerel MT Klasörü Ekle ──────────────
         loc_card = QFrame()
         loc_card.setObjectName("subSectionCard")
+        loc_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_loc = QVBoxLayout(loc_card)
         l_loc.setSpacing(8)
 
@@ -679,7 +699,8 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         self.lbl_ollama_status.setStyleSheet("color: #71717A; font-size: 12px;")
         self.combo_ollama_models.blockSignals(True)
         self.combo_ollama_models.clear()
-        self.combo_ollama_models.addItem("Ollama servisi çalışmıyor (Ollama'yı başlatın)")
+        self.combo_ollama_models.addItem(t("hub_ollama_disconnected_item"))
+        self.combo_ollama_models.setToolTip(t("hub_ollama_disconnected_tip"))
         self.combo_ollama_models.setEnabled(False)
         self.btn_select_ollama.setEnabled(False)
         self.lbl_ollama_count.setText("Ollama servisi kapalı veya yanıt vermiyor.")
