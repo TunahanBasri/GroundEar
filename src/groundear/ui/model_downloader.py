@@ -64,136 +64,117 @@ class BaseDownloaderDialog(QDialog):
 
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: #141416;
-                color: #EDEDED;
+                background-color: #0e0e12;
+                color: #ffffff;
                 font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
             }}
+            /* 1. Katman: Bölüm Kartları (Container Divs) */
+            QFrame#sectionContainerCard {{
+                background-color: #16161c;
+                border: 1px solid #282832;
+                border-radius: 12px;
+                padding: 20px;
+            }}
+            /* Model Öğeleri (Bölüm 1) */
             QFrame#cardItem {{
-                background-color: #1B1B1E;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 10px;
-                padding: 12px 14px;
+                background-color: #202028;
+                border: 1px solid #3a3a48;
+                border-radius: 8px;
+                padding: 10px 14px;
             }}
-            QFrame#subSectionCard {{
-                background-color: #1B1B1E;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 10px;
-                padding: 14px;
-            }}
+            /* 2. Katman: Inputlar ve Seçim Kutuları */
             QLineEdit {{
-                background-color: #242429;
-                border: 1px solid rgba(255, 255, 255, 0.16);
-                border-radius: 7px;
-                padding: 8px 12px;
-                color: #FAFAFA;
-                font-size: 12px;
+                background-color: #202028;
+                border: 1px solid #3a3a48;
+                border-radius: 8px;
+                padding: 10px 14px;
+                color: #ffffff;
+                font-size: 13px;
                 font-weight: 500;
-                min-height: 22px;
-                placeholder-text-color: #71717A;
+                min-height: 20px;
+                placeholder-text-color: #9ca3af;
             }}
             QLineEdit:hover {{
-                background-color: #2B2B32;
-                border: 1px solid rgba(255, 255, 255, 0.32);
+                border: 1px solid #525265;
             }}
             QLineEdit:focus {{
-                background-color: #2F2F36;
-                border: 1.5px solid rgba(255, 255, 255, 0.85);
+                border: 1.5px solid #6366f1;
                 outline: none;
             }}
             QComboBox {{
-                background-color: #242429;
-                border: 1px solid rgba(255, 255, 255, 0.16);
-                border-radius: 7px;
-                padding: 8px 12px;
-                color: #FAFAFA;
-                font-size: 12px;
+                background-color: #202028;
+                border: 1px solid #3a3a48;
+                border-radius: 8px;
+                padding: 10px 14px;
+                color: #ffffff;
+                font-size: 13px;
                 font-weight: 500;
-                min-height: 22px;
+                min-height: 20px;
             }}
             QComboBox:hover {{
-                background-color: #2B2B32;
-                border: 1px solid rgba(255, 255, 255, 0.32);
+                border: 1px solid #525265;
             }}
             QComboBox:focus {{
-                background-color: #2F2F36;
-                border: 1.5px solid rgba(255, 255, 255, 0.85);
+                border: 1.5px solid #6366f1;
                 outline: none;
             }}
             QComboBox::drop-down {{
                 border: none;
-                width: 20px;
+                width: 22px;
             }}
             QComboBox QAbstractItemView {{
-                background-color: #1E1E22;
-                border: 1px solid rgba(255, 255, 255, 0.14);
-                selection-background-color: #2F2F36;
-                selection-color: #FFFFFF;
-                color: #FAFAFA;
+                background-color: #1a1a22;
+                border: 1px solid #3a3a48;
+                selection-background-color: #2a2a38;
+                selection-color: #ffffff;
+                color: #ffffff;
                 border-radius: 8px;
                 padding: 4px;
                 outline: none;
             }}
-            QPushButton#btnDownload {{
-                background-color: #2563EB;
-                color: #FFFFFF;
-                border: none;
+            /* 3. Katman: Butonlar */
+            QPushButton#btnCustomAction, QPushButton#btnDownload, QPushButton#btnActionSecondary {{
+                background-color: #2a2a35;
+                border: 1px solid #454555;
                 border-radius: 8px;
                 padding: 8px 16px;
+                color: #ffffff;
                 font-weight: 600;
                 font-size: 12px;
-                min-height: 22px;
+                min-height: 20px;
             }}
-            QPushButton#btnDownload:hover {{
-                background-color: #1D4ED8;
-                color: #FFFFFF;
+            QPushButton#btnCustomAction:hover, QPushButton#btnDownload:hover, QPushButton#btnActionSecondary:hover {{
+                background-color: #353545;
+                border: 1px solid #5a5a6e;
+                color: #ffffff;
             }}
-            QPushButton#btnDownload:pressed {{
-                background-color: #1E40AF;
-                color: #FFFFFF;
+            QPushButton#btnCustomAction:pressed, QPushButton#btnDownload:pressed, QPushButton#btnActionSecondary:pressed {{
+                background-color: #22222b;
             }}
-            QPushButton#btnDownload:focus {{
-                border: 1.5px solid rgba(255, 255, 255, 0.85);
-                outline: none;
-            }}
-            QPushButton#btnActionSecondary {{
-                background-color: #242429;
-                color: #E4E4E7;
-                border: 1px solid rgba(255, 255, 255, 0.12);
-                border-radius: 7px;
-                padding: 8px 14px;
-                font-weight: 500;
-                font-size: 12px;
-                min-height: 22px;
-            }}
-            QPushButton#btnActionSecondary:hover {{
-                background-color: #2E2E34;
-                color: #FFFFFF;
-                border-color: rgba(255, 255, 255, 0.25);
-            }}
-            QPushButton#btnActionSecondary:focus {{
-                border: 1.5px solid rgba(255, 255, 255, 0.85);
+            QPushButton#btnCustomAction:focus, QPushButton#btnDownload:focus, QPushButton#btnActionSecondary:focus {{
+                border: 1.5px solid #6366f1;
                 outline: none;
             }}
             QPushButton#btnDisabled {{
                 background-color: rgba(48, 209, 88, 0.12);
                 color: #30D158;
                 border: 1px solid rgba(48, 209, 88, 0.30);
-                border-radius: 7px;
+                border-radius: 8px;
                 padding: 8px 16px;
                 font-weight: 600;
                 font-size: 12px;
-                min-height: 22px;
+                min-height: 20px;
             }}
             QProgressBar {{
-                background-color: #242429;
-                border: none;
-                border-radius: 3px;
-                height: 6px;
+                background-color: #202028;
+                border: 1px solid #3a3a48;
+                border-radius: 4px;
+                height: 8px;
                 text-align: center;
             }}
             QProgressBar::chunk {{
-                background-color: #2563EB;
-                border-radius: 3px;
+                background-color: #6366f1;
+                border-radius: 4px;
             }}
         """)
 
@@ -343,7 +324,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(t("hub_title_stt"))
-        self.resize(600, 560)
+        self.resize(640, 620)
         self._init_ui()
 
     def _init_ui(self):
@@ -354,7 +335,7 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         title = QLabel(t("hub_title_stt"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
         subtitle = QLabel("Konuşma sesini ultra düşük gecikmeyle kelimelere döken yapay zeka modelleri.")
-        subtitle.setStyleSheet("font-size: 12px; color: #CBD5E1;")
+        subtitle.setStyleSheet("font-size: 12px; color: #9ca3af;")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
 
@@ -363,26 +344,44 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         scroll.setStyleSheet("border: none; background: transparent;")
         content = QWidget()
         l_c = QVBoxLayout(content)
-        l_c.setSpacing(12)
+        l_c.setContentsMargins(0, 4, 0, 4)
+        l_c.setSpacing(20)
 
-        # ── 1. Önerilen Hazır Modeller ──────────────────────────────
-        l_c.addWidget(self._create_section_header("1. Önerilen Hazır Modeller", t("hub_section_stt_desc"), "#38BDF8"))
+        # ── 1. Önerilen Hazır Modeller Kartı ────────────────────────
+        sec1_card = QFrame()
+        sec1_card.setObjectName("sectionContainerCard")
+        sec1_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        l_s1 = QVBoxLayout(sec1_card)
+        l_s1.setContentsMargins(20, 20, 20, 20)
+        l_s1.setSpacing(12)
+
+        lbl_s1_title = QLabel("1. Önerilen Hazır Ses Tanıma Modelleri")
+        lbl_s1_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
+        lbl_s1_desc = QLabel(t("hub_section_stt_desc"))
+        lbl_s1_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
+        lbl_s1_desc.setWordWrap(True)
+        l_s1.addWidget(lbl_s1_title)
+        l_s1.addWidget(lbl_s1_desc)
+
         installed_local = get_installed_local_models().get("stt", [])
         for model in AVAILABLE_PRESET_MODELS:
             if model.get("category") == "stt":
-                l_c.addWidget(self._create_model_card(model, installed_local))
+                l_s1.addWidget(self._create_model_card(model, installed_local))
+
+        l_c.addWidget(sec1_card)
 
         # ── 2. Hugging Face'den Özel STT Modeli İndir ───────────────
         hf_card = QFrame()
-        hf_card.setObjectName("subSectionCard")
+        hf_card.setObjectName("sectionContainerCard")
         hf_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_h = QVBoxLayout(hf_card)
-        l_h.setSpacing(8)
+        l_h.setContentsMargins(20, 20, 20, 20)
+        l_h.setSpacing(12)
 
         lbl_hf_title = QLabel(f"2. {t('hub_custom_stt_title')}")
-        lbl_hf_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        lbl_hf_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
         lbl_hf_desc = QLabel(t("hub_custom_stt_desc"))
-        lbl_hf_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
+        lbl_hf_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
         lbl_hf_desc.setWordWrap(True)
         l_h.addWidget(lbl_hf_title)
         l_h.addWidget(lbl_hf_desc)
@@ -394,29 +393,30 @@ class STTDownloaderDialog(BaseDownloaderDialog):
         l_h.addWidget(self.txt_stt_repo)
         l_h.addWidget(self.txt_stt_folder)
 
-        btn_hf_dl = QPushButton(t("hub_custom_hf_btn"))
-        btn_hf_dl.setObjectName("btnDownload")
+        btn_hf_dl = QPushButton(f"📥 {t('hub_custom_hf_btn')}")
+        btn_hf_dl.setObjectName("btnCustomAction")
         btn_hf_dl.clicked.connect(self._start_custom_hf_download)
         l_h.addWidget(btn_hf_dl)
         l_c.addWidget(hf_card)
 
         # ── 3. 📂 Bilgisayardan Yerel STT Klasörü Ekle ──────────────
         loc_card = QFrame()
-        loc_card.setObjectName("subSectionCard")
+        loc_card.setObjectName("sectionContainerCard")
         loc_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_loc = QVBoxLayout(loc_card)
-        l_loc.setSpacing(8)
+        l_loc.setContentsMargins(20, 20, 20, 20)
+        l_loc.setSpacing(12)
 
         lbl_loc_title = QLabel("3. 📂 Bilgisayardan Yerel STT Klasörü Ekle (+Dosya Ekleme)")
-        lbl_loc_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        lbl_loc_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
         lbl_loc_desc = QLabel(t("hub_import_local_stt_desc"))
-        lbl_loc_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
+        lbl_loc_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
         lbl_loc_desc.setWordWrap(True)
         l_loc.addWidget(lbl_loc_title)
         l_loc.addWidget(lbl_loc_desc)
 
-        btn_loc = QPushButton(t("hub_import_local_stt_btn"))
-        btn_loc.setObjectName("btnActionSecondary")
+        btn_loc = QPushButton(f"📂 {t('hub_import_local_stt_btn')}")
+        btn_loc.setObjectName("btnCustomAction")
         btn_loc.clicked.connect(lambda: self._import_local_folder("stt"))
         l_loc.addWidget(btn_loc)
         l_c.addWidget(loc_card)
@@ -479,7 +479,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(t("hub_title_mt"))
-        self.resize(600, 600)
+        self.resize(640, 680)
         self._init_ui()
 
     def _init_ui(self):
@@ -490,7 +490,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         title = QLabel(t("hub_title_mt"))
         title.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {THEME_TEXT};")
         subtitle = QLabel("Metinleri doğrudan Türkçeye veya hedef dile çeviren nöral çeviri ve dil modelleri.")
-        subtitle.setStyleSheet("font-size: 12px; color: #CBD5E1;")
+        subtitle.setStyleSheet("font-size: 12px; color: #9ca3af;")
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
 
@@ -499,29 +499,46 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         scroll.setStyleSheet("border: none; background: transparent;")
         content = QWidget()
         l_c = QVBoxLayout(content)
-        l_c.setSpacing(12)
+        l_c.setContentsMargins(0, 4, 0, 4)
+        l_c.setSpacing(20)
 
-        # ── 1. Önerilen Hazır Modeller ──────────────────────────────
-        l_c.addWidget(self._create_section_header("1. Önerilen Hazır Modeller", t("hub_section_mt_desc"), "#C084FC"))
+        # ── 1. Önerilen Hazır Modeller Kartı ────────────────────────
+        sec1_card = QFrame()
+        sec1_card.setObjectName("sectionContainerCard")
+        sec1_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        l_s1 = QVBoxLayout(sec1_card)
+        l_s1.setContentsMargins(20, 20, 20, 20)
+        l_s1.setSpacing(12)
+
+        lbl_s1_title = QLabel("1. Önerilen Hazır Çeviri Modelleri")
+        lbl_s1_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
+        lbl_s1_desc = QLabel(t("hub_section_mt_desc"))
+        lbl_s1_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
+        lbl_s1_desc.setWordWrap(True)
+        l_s1.addWidget(lbl_s1_title)
+        l_s1.addWidget(lbl_s1_desc)
+
         installed_local = get_installed_local_models().get("mt", [])
         for model in AVAILABLE_PRESET_MODELS:
             if model.get("category") == "mt":
-                l_c.addWidget(self._create_model_card(model, installed_local))
+                l_s1.addWidget(self._create_model_card(model, installed_local))
 
-        # ── 2. 🦙 Ollama Yerel Modelleri ─────────────────────────────
+        l_c.addWidget(sec1_card)
+
+        # ── 2. 🦙 Ollama Yerel Modelleri Kartı ─────────────────────────────
         ollama_card = QFrame()
-        ollama_card.setObjectName("subSectionCard")
+        ollama_card.setObjectName("sectionContainerCard")
         ollama_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_oc = QVBoxLayout(ollama_card)
-        l_oc.setSpacing(8)
+        l_oc.setContentsMargins(20, 20, 20, 20)
+        l_oc.setSpacing(12)
 
         ollama_head = QHBoxLayout()
         ollama_head.setContentsMargins(0, 0, 0, 0)
         lbl_ollama_title = QLabel(f"2. {t('hub_ollama_title')}")
-        lbl_ollama_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
-        self.btn_refresh_ollama = QPushButton(t("btn_refresh"))
-        self.btn_refresh_ollama.setObjectName("btnActionSecondary")
-        self.btn_refresh_ollama.setStyleSheet("padding: 3px 8px; font-size: 11px;")
+        lbl_ollama_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
+        self.btn_refresh_ollama = QPushButton(f"🔄 {t('btn_refresh')}")
+        self.btn_refresh_ollama.setObjectName("btnCustomAction")
         self.btn_refresh_ollama.clicked.connect(self._check_ollama_status)
         ollama_head.addWidget(lbl_ollama_title)
         ollama_head.addStretch()
@@ -538,7 +555,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         l_oc.addWidget(self.lbl_ollama_count)
 
         select_row = QHBoxLayout()
-        select_row.setSpacing(8)
+        select_row.setSpacing(10)
         self.combo_ollama_models = QComboBox()
         self.combo_ollama_models.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.combo_ollama_models.setAccessibleName("Kurulu Ollama Modelleri")
@@ -546,7 +563,7 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         self.combo_ollama_models.activated.connect(lambda idx: self._apply_selected_ollama())
 
         self.btn_select_ollama = QPushButton("🎯 Bu Modeli Çeviri İçin Seç")
-        self.btn_select_ollama.setObjectName("btnDownload")
+        self.btn_select_ollama.setObjectName("btnCustomAction")
         self.btn_select_ollama.setAccessibleName("Seçili Ollama Modelini Aktif Et")
         self.btn_select_ollama.clicked.connect(self._apply_selected_ollama)
 
@@ -559,18 +576,24 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         self.lbl_ollama_feedback.hide()
         l_oc.addWidget(self.lbl_ollama_feedback)
 
+        # Ayırıcı Çizgi (border-top: 1px solid #282832, margin-top: 16px, padding-top: 16px)
+        sep_ollama = QFrame()
+        sep_ollama.setFrameShape(QFrame.Shape.HLine)
+        sep_ollama.setFrameShadow(QFrame.Shadow.Plain)
+        sep_ollama.setStyleSheet("background-color: #282832; max-height: 1px; min-height: 1px; border: none; margin-top: 10px; margin-bottom: 6px;")
+        l_oc.addWidget(sep_ollama)
+
         # 2. Yeni Model İndir (Pull)
         lbl_pull_title = QLabel("📥 Yeni Ollama Modeli İndir (Pull):")
-        lbl_pull_title.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 600; margin-top: 4px;")
+        lbl_pull_title.setStyleSheet("color: #E2E8F0; font-size: 12px; font-weight: 600;")
         l_oc.addWidget(lbl_pull_title)
 
         pull_row = QHBoxLayout()
-        pull_row.setSpacing(8)
+        pull_row.setSpacing(10)
         self.txt_ollama_name = QLineEdit()
         self.txt_ollama_name.setPlaceholderText(t("placeholder_ollama_name"))
-        btn_ollama_dl = QPushButton(t("hub_ollama_btn"))
-        btn_ollama_dl.setObjectName("btnActionSecondary")
-        btn_ollama_dl.setStyleSheet("font-weight: 600;")
+        btn_ollama_dl = QPushButton(f"🦙 {t('hub_ollama_btn')}")
+        btn_ollama_dl.setObjectName("btnCustomAction")
         btn_ollama_dl.clicked.connect(self._start_ollama_pull)
         pull_row.addWidget(self.txt_ollama_name, 1)
         pull_row.addWidget(btn_ollama_dl)
@@ -579,15 +602,16 @@ class MTDownloaderDialog(BaseDownloaderDialog):
 
         # ── 3. Hugging Face'den Özel MT Modeli İndir ───────────────
         hf_card = QFrame()
-        hf_card.setObjectName("subSectionCard")
+        hf_card.setObjectName("sectionContainerCard")
         hf_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_h = QVBoxLayout(hf_card)
-        l_h.setSpacing(8)
+        l_h.setContentsMargins(20, 20, 20, 20)
+        l_h.setSpacing(12)
 
         lbl_hf_title = QLabel(f"3. {t('hub_custom_mt_title')}")
-        lbl_hf_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        lbl_hf_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
         lbl_hf_desc = QLabel(t("hub_custom_mt_desc"))
-        lbl_hf_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
+        lbl_hf_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
         lbl_hf_desc.setWordWrap(True)
         l_h.addWidget(lbl_hf_title)
         l_h.addWidget(lbl_hf_desc)
@@ -599,29 +623,30 @@ class MTDownloaderDialog(BaseDownloaderDialog):
         l_h.addWidget(self.txt_mt_repo)
         l_h.addWidget(self.txt_mt_folder)
 
-        btn_hf_dl = QPushButton(t("hub_custom_hf_btn"))
-        btn_hf_dl.setObjectName("btnDownload")
+        btn_hf_dl = QPushButton(f"📥 {t('hub_custom_hf_btn')}")
+        btn_hf_dl.setObjectName("btnCustomAction")
         btn_hf_dl.clicked.connect(self._start_custom_hf_download)
         l_h.addWidget(btn_hf_dl)
         l_c.addWidget(hf_card)
 
         # ── 4. 📂 Bilgisayardan Yerel MT Klasörü Ekle ──────────────
         loc_card = QFrame()
-        loc_card.setObjectName("subSectionCard")
+        loc_card.setObjectName("sectionContainerCard")
         loc_card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         l_loc = QVBoxLayout(loc_card)
-        l_loc.setSpacing(8)
+        l_loc.setContentsMargins(20, 20, 20, 20)
+        l_loc.setSpacing(12)
 
         lbl_loc_title = QLabel("4. 📂 Bilgisayardan Yerel MT Klasörü Ekle (+Dosya Ekleme)")
-        lbl_loc_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
+        lbl_loc_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #FFFFFF;")
         lbl_loc_desc = QLabel(t("hub_import_local_mt_desc"))
-        lbl_loc_desc.setStyleSheet("color: #CBD5E1; font-size: 11px;")
+        lbl_loc_desc.setStyleSheet("color: #9ca3af; font-size: 11px;")
         lbl_loc_desc.setWordWrap(True)
         l_loc.addWidget(lbl_loc_title)
         l_loc.addWidget(lbl_loc_desc)
 
-        btn_loc = QPushButton(t("hub_import_local_mt_btn"))
-        btn_loc.setObjectName("btnActionSecondary")
+        btn_loc = QPushButton(f"📂 {t('hub_import_local_mt_btn')}")
+        btn_loc.setObjectName("btnCustomAction")
         btn_loc.clicked.connect(lambda: self._import_local_folder("mt"))
         l_loc.addWidget(btn_loc)
         l_c.addWidget(loc_card)
