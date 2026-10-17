@@ -134,6 +134,56 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "hub_section1_mt_title": "1. Önerilen Hazır Çeviri Modelleri",
         "hub_section1_stt_title": "1. Önerilen Hazır Ses Tanıma Modelleri",
         "hub_section_ollama_pull_title": "📥 Yeni Ollama Modeli İndir (Pull):",
+
+        # Kontrol Masası & Başlık
+        "control_panel_title": "GroundEar - Kontrol Masası",
+        "section_hw_stats": "DONANIM VE BELLEK DURUMU",
+        "lbl_input_signal": "Giriş Sinyali",
+        "hw_reading_stats": "Bellek durumu okunuyor...",
+
+        # Overlay & Durumlar
+        "overlay_drag_hint": "✥ Taşı",
+        "overlay_locked_hint": "🔒 Kilitli",
+        "overlay_settings_btn": "⚙️ Ayarlar",
+        "overlay_hide_tip": "Altyazıyı Gizle",
+        "status_ready_press_start": "● HAZIR — Başlat'a basın",
+        "status_stt_prep": "⏳ STT Hazırlanıyor...",
+        "status_mt_prep": "⏳ MT Hazırlanıyor...",
+        "status_live": "● CANLI",
+        "status_model_error": "⚠️ Model Hatası — Tıklayın",
+        "status_preparing": "⏳ HAZIRLANIYOR...",
+
+        # Model Açıklamaları (STT)
+        "stt_no_model_selected": "Henüz ses tanıma modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.",
+        "stt_desc_paraformer": "Alibaba Paraformer-Large: Yüksek doğrulukta deyim ve anime terimi tanıma.",
+        "stt_desc_sensevoice": "Alibaba SenseVoice-Small: Ultra düşük gecikmeli, anlık diyalog tanıma.",
+        "stt_desc_whisper": "OpenAI Whisper: Çok dilli yüksek hassasiyetli konuşma tanıma.",
+        "stt_desc_qwen": "Alibaba Qwen3-ASR: Müzik ve arka plan seslerine dirençli ASR motoru.",
+        "stt_desc_active": "Aktif Ses Tanıma Motoru: {engine}",
+
+        # Model Açıklamaları (MT)
+        "mt_no_model_selected": "Henüz çeviri modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.",
+        "mt_desc_ollama": "Ollama Aktif: Cihazınızdaki '{name}' modeli yerel çıkarım için devrede.",
+        "mt_desc_madlad": "Google MADLAD-400 3B: Çince diyalogları akıcı, doğal Türkçeyle çevirir.",
+        "mt_desc_nllb_1_3b": "Meta NLLB-200 1.3B: Ultra düşük gecikmeli, anlık Türkçe çeviri motoru.",
+        "mt_desc_nllb_3_3b": "Meta NLLB-200 3.3B: Yüksek doğruluk ve geniş kelime haznesi (~3.1 GB VRAM).",
+        "mt_desc_custom_api": "Harici API: Uzak sunucu (OpenAI / DeepSeek / LM Studio) bulut çıkarımı.",
+        "mt_desc_nllb_600m": "Meta NLLB-200 600M: Ultra hafif CPU çeviri modu.",
+        "mt_desc_qwen": "Alibaba Qwen2.5 Decoder-Only: Doğrudan akıcı diyalog çevirisi ({engine}).",
+        "mt_desc_active": "Aktif Yerel Çeviri Motoru: {engine}",
+
+        # Model Menü İsimleri
+        "model_name_madlad": "📖 Google MADLAD-400 3B (Edebi & Akıcı Çeviri) [Önerilen]",
+        "model_name_nllb_1_3b": "⚡ Meta NLLB-200 1.3B Pro (Ultra Hızlı Çeviri - ~60ms)",
+        "model_name_nllb_3_3b": "💎 Meta NLLB-200 3.3B Ultra (~3.1GB VRAM, Üst Kalite)",
+        "model_name_nllb_600m": "🍃 Meta NLLB-200 600M (Ultra Hafif - CPU Modu)",
+        "model_name_qwen_1_5b": "👑 Alibaba Qwen2.5 1.5B INT8 (GPU CTranslate2)",
+        "model_name_qwen_0_5b": "⚡ Alibaba Qwen2.5 0.5B INT8 (Hafif GPU Çeviri)",
+        "model_name_paraformer": "🧠 Alibaba Paraformer-Large (Anime/Dizi Yüksek Doğruluk) [Önerilen]",
+        "model_name_sensevoice": "⚡ Alibaba SenseVoice-Small (Ultra Hızlı - 35ms - 0 MB VRAM)",
+        "model_name_whisper_turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
+        "model_name_whisper_small": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
+        "local_model_prefix": "📁 Yerel Model: {id}",
     },
     "en": {
         # General & Header
@@ -260,6 +310,56 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "hub_section1_mt_title": "1. Recommended Preset Translation Models",
         "hub_section1_stt_title": "1. Recommended Preset Speech Recognition Models",
         "hub_section_ollama_pull_title": "📥 Pull New Ollama Model:",
+
+        # Control Panel & Headers
+        "control_panel_title": "GroundEar - Control Panel",
+        "section_hw_stats": "HARDWARE & MEMORY STATUS",
+        "lbl_input_signal": "Input Signal",
+        "hw_reading_stats": "Reading memory status...",
+
+        # Overlay & Statuses
+        "overlay_drag_hint": "✥ Drag",
+        "overlay_locked_hint": "🔒 Locked",
+        "overlay_settings_btn": "⚙️ Settings",
+        "overlay_hide_tip": "Hide Subtitles",
+        "status_ready_press_start": "● READY — Press Start",
+        "status_stt_prep": "⏳ Preparing STT...",
+        "status_mt_prep": "⏳ Preparing MT...",
+        "status_live": "● LIVE",
+        "status_model_error": "⚠️ Model Error — Click",
+        "status_preparing": "⏳ PREPARING...",
+
+        # Model Descriptions (STT)
+        "stt_no_model_selected": "No speech recognition model selected yet. You can download one from 'Model Hub'.",
+        "stt_desc_paraformer": "Alibaba Paraformer-Large: High accuracy idiom and anime term recognition.",
+        "stt_desc_sensevoice": "Alibaba SenseVoice-Small: Ultra low latency instant dialogue recognition.",
+        "stt_desc_whisper": "OpenAI Whisper: Multilingual high-accuracy speech recognition.",
+        "stt_desc_qwen": "Alibaba Qwen3-ASR: Noise and music resistant ASR engine.",
+        "stt_desc_active": "Active Speech Recognition Engine: {engine}",
+
+        # Model Descriptions (MT)
+        "mt_no_model_selected": "No translation model selected yet. You can download one from 'Model Hub'.",
+        "mt_desc_ollama": "Ollama Active: Local '{name}' model is active for inference.",
+        "mt_desc_madlad": "Google MADLAD-400 3B: Translates dialogues into fluent, natural text.",
+        "mt_desc_nllb_1_3b": "Meta NLLB-200 1.3B: Ultra low-latency instant neural translation engine.",
+        "mt_desc_nllb_3_3b": "Meta NLLB-200 3.3B: High accuracy and extensive vocabulary (~3.1 GB VRAM).",
+        "mt_desc_custom_api": "External API: Remote server (OpenAI / DeepSeek / LM Studio) cloud inference.",
+        "mt_desc_nllb_600m": "Meta NLLB-200 600M: Ultra-lightweight CPU translation mode.",
+        "mt_desc_qwen": "Alibaba Qwen2.5 Decoder-Only: Direct fluent dialogue translation ({engine}).",
+        "mt_desc_active": "Active Local Translation Engine: {engine}",
+
+        # Model Menu Display Names
+        "model_name_madlad": "📖 Google MADLAD-400 3B (Literary & Fluent Translation) [Recommended]",
+        "model_name_nllb_1_3b": "⚡ Meta NLLB-200 1.3B Pro (Ultra Fast Translation - ~60ms)",
+        "model_name_nllb_3_3b": "💎 Meta NLLB-200 3.3B Ultra (~3.1GB VRAM, High Quality)",
+        "model_name_nllb_600m": "🍃 Meta NLLB-200 600M (Ultra Lightweight - CPU Mode)",
+        "model_name_qwen_1_5b": "👑 Alibaba Qwen2.5 1.5B INT8 (GPU CTranslate2)",
+        "model_name_qwen_0_5b": "⚡ Alibaba Qwen2.5 0.5B INT8 (Lightweight GPU Translation)",
+        "model_name_paraformer": "🧠 Alibaba Paraformer-Large (High Accuracy Idioms/Anime) [Recommended]",
+        "model_name_sensevoice": "⚡ Alibaba SenseVoice-Small (Ultra Fast - 35ms - 0 MB VRAM)",
+        "model_name_whisper_turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
+        "model_name_whisper_small": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
+        "local_model_prefix": "📁 Local Model: {id}",
     }
 }
 

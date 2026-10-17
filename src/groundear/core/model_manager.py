@@ -299,22 +299,27 @@ def get_installed_local_models() -> Dict[str, List[str]]:
 
 def get_model_display_name(model_id: str) -> str:
     """Model klasör adı veya kimliğini güzel, açıklayıcı bir arayüz etiketine çevirir."""
-    lookup = {
-        "madlad400_3b_ct2": "📖 Google MADLAD-400 3B (Edebi & Akıcı Çeviri) [Önerilen]",
-        "nllb_ct2_1.3b": "⚡ Meta NLLB-200 1.3B Pro (Ultra Hızlı Çeviri - ~60ms)",
-        "nllb_ct2_3.3b": "💎 Meta NLLB-200 3.3B Ultra (~3.1GB VRAM, Üst Kalite)",
-        "nllb_ct2_600m": "🍃 Meta NLLB-200 600M (Ultra Hafif - CPU Modu)",
-        "qwen25_ct2_1.5b": "👑 Alibaba Qwen2.5 1.5B INT8 (GPU CTranslate2)",
-        "qwen25_ct2_0.5b": "⚡ Alibaba Qwen2.5 0.5B INT8 (Hafif GPU Çeviri)",
-        "paraformer": "🧠 Alibaba Paraformer-Large (Anime/Dizi Yüksek Doğruluk) [Önerilen]",
-        "sensevoice": "⚡ Alibaba SenseVoice-Small (Ultra Hızlı - 35ms - 0 MB VRAM)",
-        "whisper-large-v3-turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
-        "whisper": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
+    try:
+        from groundear.ui.i18n import t
+    except ImportError:
+        def t(key, **kwargs): return key
+
+    lookup_keys = {
+        "madlad400_3b_ct2": "model_name_madlad",
+        "nllb_ct2_1.3b": "model_name_nllb_1_3b",
+        "nllb_ct2_3.3b": "model_name_nllb_3_3b",
+        "nllb_ct2_600m": "model_name_nllb_600m",
+        "qwen25_ct2_1.5b": "model_name_qwen_1_5b",
+        "qwen25_ct2_0.5b": "model_name_qwen_0_5b",
+        "paraformer": "model_name_paraformer",
+        "sensevoice": "model_name_sensevoice",
+        "whisper-large-v3-turbo": "model_name_whisper_turbo",
+        "whisper": "model_name_whisper_small",
     }
-    if model_id in lookup:
-        return lookup[model_id]
+    if model_id in lookup_keys:
+        return t(lookup_keys[model_id])
     # Kullanıcının eklediği özel model klasör adı (örn: cevirenmodel2.7b)
-    return f"📁 Yerel Model: {model_id}"
+    return t("local_model_prefix", id=model_id)
 
 
 def get_installed_ollama_models(host: Optional[str] = None) -> List[str]:

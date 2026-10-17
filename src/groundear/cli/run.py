@@ -28,6 +28,7 @@ from groundear.utils.logger import get_logger, collect_system_diagnostics
 logger = get_logger()
 
 from groundear.ui.overlay import ControlPanel, SubtitleOverlay, QApplication, HAS_GUI
+from groundear.ui.i18n import t
 
 if sys.platform == "win32":
     from groundear.drivers.audio.wasapi import WASAPICapture as AudioCapture
@@ -169,20 +170,20 @@ class ApplicationPipeline:
             if missing:
                 raise RuntimeError("Eksik kurulum: " + "; ".join(missing))
             if hasattr(self.overlay, "update_status"):
-                self.overlay.update_status("⏳ STT Hazırlanıyor...", "#f39c12")
+                self.overlay.update_status(t("status_stt_prep"), "#f39c12")
 
             if not self._init_stt_engine(self.current_stt_name):
                 raise RuntimeError(f"STT motoru başlatılamadı: {self.current_stt_name}")
 
             if hasattr(self.overlay, "update_status"):
-                self.overlay.update_status("⏳ MT Hazırlanıyor...", "#f39c12")
+                self.overlay.update_status(t("status_mt_prep"), "#f39c12")
 
             if not self._init_mt_engine(self.current_engine_name):
                 raise RuntimeError(f"Çeviri motoru başlatılamadı: {self.current_engine_name}")
 
             self.models_loaded = True
             if hasattr(self.overlay, "update_status"):
-                self.overlay.update_status("● CANLI", "#00d2d3")
+                self.overlay.update_status(t("status_live"), "#00d2d3")
             logger.info("[Pipeline] Tüm yapay zeka modelleri başarıyla yüklendi!")
             return True
         except Exception as e:
@@ -190,7 +191,7 @@ class ApplicationPipeline:
             self.model_load_error = str(e)
             logger.error(f"[Pipeline] Arka plan model yükleme hatası: {e}", exc_info=True)
             if hasattr(self.overlay, "update_status"):
-                self.overlay.update_status("⚠️ Model Hatası — Tıklayın", "#e74c3c", detail=str(e))
+                self.overlay.update_status(t("status_model_error"), "#e74c3c", detail=str(e))
             return False
         finally:
             self._model_loading = False
@@ -375,7 +376,7 @@ class ApplicationPipeline:
         self.current_engine_name = engine_name
         if not self.models_loaded:
             if hasattr(self.overlay, "update_status"):
-                self.overlay.update_status("● HAZIR — 'Başlat' düğmesine tıklayın", "#0A84FF")
+                self.overlay.update_status(t("status_ready_press_start"), "#0A84FF")
             return
         threading.Thread(target=self._init_mt_engine, args=(engine_name,), daemon=True).start()
 
@@ -385,7 +386,7 @@ class ApplicationPipeline:
         self.current_stt_name = engine_name.lower().strip()
         if not self.models_loaded:
             if hasattr(self.overlay, "update_status"):
-                self.overlay.update_status("● HAZIR — Başlat'a basın", "#3498db")
+                self.overlay.update_status(t("status_ready_press_start"), "#3498db")
             return
         threading.Thread(target=self._init_stt_engine, args=(engine_name,), daemon=True).start()
 

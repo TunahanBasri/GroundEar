@@ -275,7 +275,7 @@ class SubtitleOverlay(QWidget):
         top_bar = QHBoxLayout()
         top_bar.setSpacing(8)
 
-        self.lbl_live = QLabel("⏳ HAZIRLANIYOR...")
+        self.lbl_live = QLabel(t("status_preparing"))
         self.lbl_live.setObjectName("badgeLive")
         self.lbl_live.setStyleSheet("color: #f39c12; font-weight: bold;")
         self.lbl_live.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -302,7 +302,7 @@ class SubtitleOverlay(QWidget):
         self.mini_vu.setTextVisible(False)
         self.mini_vu.setAccessibleName("Mini Ses Giriş Düzeyi Göstergesi")
 
-        self.lbl_drag_hint = QLabel("✥ Taşı")
+        self.lbl_drag_hint = QLabel(t("overlay_drag_hint"))
         self.lbl_drag_hint.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 10px;")
         self.lbl_drag_hint.setAccessibleName("Pencere Taşıma ve Kilit Göstergesi")
 
@@ -312,9 +312,9 @@ class SubtitleOverlay(QWidget):
         top_bar.addWidget(self.lbl_drag_hint)
         top_bar.addStretch()
 
-        self.btn_panel = QPushButton("⚙️ Ayarlar")
+        self.btn_panel = QPushButton(t("overlay_settings_btn"))
         self.btn_panel.setObjectName("miniBtn")
-        self.btn_panel.setToolTip("Kontrol Masasını Aç")
+        self.btn_panel.setToolTip(t("control_panel_title"))
         self.btn_panel.setAccessibleName("Altyazı Ayarları")
         self.btn_panel.setAccessibleDescription("Kontrol masası ayarlar penceresini açar.")
         self.btn_panel.clicked.connect(self.request_open_panel.emit)
@@ -322,7 +322,7 @@ class SubtitleOverlay(QWidget):
 
         self.btn_close = QPushButton("✕")
         self.btn_close.setObjectName("miniBtn")
-        self.btn_close.setToolTip("Altyazıyı Gizle")
+        self.btn_close.setToolTip(t("overlay_hide_tip"))
         self.btn_close.setAccessibleName("Altyazı Penceresini Kapat")
         self.btn_close.setAccessibleDescription("Altyazı penceresini ekrandan gizler.")
         self.btn_close.clicked.connect(self.hide)
@@ -539,15 +539,25 @@ class SubtitleOverlay(QWidget):
                 pass
 
         if self._is_locked:
-            self.lbl_drag_hint.setText("🔒 KİLİTLİ")
+            self.lbl_drag_hint.setText(t("overlay_locked_hint"))
             self.lbl_drag_hint.setStyleSheet("color: #ff5252; font-weight: bold; font-size: 10px;")
             self.lbl_drag_hint.setAccessibleName("Pencere Kilitli (Click-Through Aktif)")
             play_accessibility_cue("lock")
         else:
-            self.lbl_drag_hint.setText("✥ Taşı")
+            self.lbl_drag_hint.setText(t("overlay_drag_hint"))
             self.lbl_drag_hint.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 10px;")
             self.lbl_drag_hint.setAccessibleName("Pencere Kilidi Açık (Taşınabilir)")
             play_accessibility_cue("ok")
+
+    def retranslate_ui(self):
+        """Arayüz dili değiştiğinde altyazı mini çubuğunun metinlerini günceller."""
+        if hasattr(self, "btn_panel"):
+            self.btn_panel.setText(t("overlay_settings_btn"))
+            self.btn_panel.setToolTip(t("control_panel_title"))
+        if hasattr(self, "btn_close"):
+            self.btn_close.setToolTip(t("overlay_hide_tip"))
+        if hasattr(self, "lbl_drag_hint"):
+            self.lbl_drag_hint.setText(t("overlay_locked_hint") if self._is_locked else t("overlay_drag_hint"))
 
     def _get_clear_timeout_ms(self) -> int:
         sec = float(self.config.get("ui", {}).get("auto_clear_sec", 25.0))
@@ -659,7 +669,7 @@ class ControlPanel(QWidget):
         self.on_update_check_finished.connect(self._handle_update_result)
         self.overlay.request_open_panel.connect(self.show_and_raise)
 
-        self.setWindowTitle("GroundEar - Kontrol Masası")
+        self.setWindowTitle(t("control_panel_title"))
         
         # Simge (Icon) yükleme
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "app_icon.ico")
@@ -974,8 +984,8 @@ class ControlPanel(QWidget):
         # Mini VU-Metre Barı
         vu_box = QHBoxLayout()
         vu_box.setSpacing(8)
-        lbl_vu = QLabel("Giriş Sinyali")
-        lbl_vu.setObjectName("sub")
+        self.lbl_vu = QLabel(t("lbl_input_signal"))
+        self.lbl_vu.setObjectName("sub")
         self.audio_bar = QProgressBar()
         self.audio_bar.setRange(0, 100)
         self.audio_bar.setValue(0)
@@ -983,7 +993,7 @@ class ControlPanel(QWidget):
         self.lbl_vu_pct = QLabel("0%")
         self.lbl_vu_pct.setObjectName("sub")
         self.lbl_vu_pct.setFixedWidth(28)
-        vu_box.addWidget(lbl_vu)
+        vu_box.addWidget(self.lbl_vu)
         vu_box.addWidget(self.audio_bar, 1)
         vu_box.addWidget(self.lbl_vu_pct)
         l_ca.addLayout(vu_box)
@@ -1262,11 +1272,12 @@ class ControlPanel(QWidget):
         grid_hk.setVerticalSpacing(6)
 
         shortcuts = [
-            ("Ctrl + Alt + H", "Altyazı Penceresini Göster / Gizle"),
-            ("Ctrl + Alt + P", "Canlı Çeviriyi Başlat / Duraklat"),
-            ("Ctrl + Alt + L", "Tıklama Geçirgenliği Kilidi (Film & Oyun Modu)"),
+            ("Ctrl + Alt + H", "hk_overlay_toggle"),
+            ("Ctrl + Alt + P", "hk_pipeline_toggle"),
+            ("Ctrl + Alt + L", "hk_lock_toggle"),
         ]
-        for row, (key_combo, desc) in enumerate(shortcuts):
+        self.lbl_hk_descs = []
+        for row, (key_combo, key_id) in enumerate(shortcuts):
             lbl_key = QLabel(key_combo)
             lbl_key.setStyleSheet("""
                 background-color: #242429;
@@ -1278,8 +1289,9 @@ class ControlPanel(QWidget):
                 border-radius: 5px;
                 border: none;
             """)
-            lbl_desc = QLabel(desc)
+            lbl_desc = QLabel(t(key_id))
             lbl_desc.setStyleSheet("color: #71717A; font-size: 11px; background: transparent;")
+            self.lbl_hk_descs.append((lbl_desc, key_id))
             grid_hk.addWidget(lbl_key, row, 0)
             grid_hk.addWidget(lbl_desc, row, 1)
 
@@ -1326,14 +1338,15 @@ class ControlPanel(QWidget):
         hw_card.setObjectName("card")
         l_hw = QVBoxLayout(hw_card)
         l_hw.setSpacing(4)
-        self.lbl_hw_title = QLabel("DONANIM VE BELLEK DURUMU")
+        self.lbl_hw_title = QLabel(t("section_hw_stats"))
         self.lbl_hw_title.setObjectName("sectionHeader")
         l_hw.addWidget(self.lbl_hw_title)
 
-        self.lbl_hardware_stats = QLabel("Bellek durumu okunuyor...")
+        self.lbl_hardware_stats = QLabel(t("hw_reading_stats"))
         self.lbl_hardware_stats.setStyleSheet("color: #71717A; font-size: 11px; background: transparent;")
         self.lbl_hardware_stats.setWordWrap(True)
         l_hw.addWidget(self.lbl_hardware_stats)
+        l_adv.addWidget(hw_card)
         l_adv.addWidget(hw_card)
 
         l_adv.addStretch()
@@ -1373,6 +1386,7 @@ class ControlPanel(QWidget):
         QTimer.singleShot(500, self._update_hardware_stats)
 
         self.setLayout(main_layout)
+        self._apply_ui_language()
 
     def _on_ui_lang_select(self, idx: int):
         lang_code = self.combo_ui_lang.itemData(idx)
@@ -1384,6 +1398,7 @@ class ControlPanel(QWidget):
         self._apply_ui_language()
 
     def _apply_ui_language(self):
+        self.setWindowTitle(t("control_panel_title"))
         if hasattr(self, "tabs"):
             self.tabs.setTabText(0, t("tab_basic"))
             self.tabs.setTabText(1, t("tab_models"))
@@ -1392,8 +1407,14 @@ class ControlPanel(QWidget):
 
         if hasattr(self, "lbl_dev_header"):
             self.lbl_dev_header.setText(t("section_audio"))
+        if hasattr(self, "lbl_dev_sub"):
+            self.lbl_dev_sub.setText(t("sub_audio"))
+        if hasattr(self, "lbl_vu"):
+            self.lbl_vu.setText(t("lbl_input_signal"))
         if hasattr(self, "lbl_lang_header"):
             self.lbl_lang_header.setText(t("section_lang"))
+        if hasattr(self, "lbl_lang_sub"):
+            self.lbl_lang_sub.setText(t("sub_lang"))
         if hasattr(self, "lbl_stt_title"):
             self.lbl_stt_title.setText(t("section_stt"))
         if hasattr(self, "btn_download_stt"):
@@ -1420,18 +1441,31 @@ class ControlPanel(QWidget):
             self.lbl_hk_title.setText(t("section_hotkeys"))
         if hasattr(self, "chk_hotkeys"):
             self.chk_hotkeys.setText(t("chk_hotkeys"))
+        if hasattr(self, "lbl_hk_descs"):
+            for lbl, key_id in self.lbl_hk_descs:
+                lbl.setText(t(key_id))
         if hasattr(self, "lbl_tools_title"):
             self.lbl_tools_title.setText(t("section_tools"))
         if hasattr(self, "btn_history"):
             self.btn_history.setText(t("btn_save_subs"))
         if hasattr(self, "btn_check_update"):
             self.btn_check_update.setText(t("btn_check_update"))
+        if hasattr(self, "lbl_hw_title"):
+            self.lbl_hw_title.setText(t("section_hw_stats"))
         if hasattr(self, "btn_overlay"):
             self.btn_overlay.setText(t("btn_overlay", "Altyazı Penceresi"))
         if hasattr(self, "btn_toggle"):
             self.btn_toggle.setText(t("btn_stop") if self.is_active else t("btn_start"))
         if hasattr(self, "lbl_header_status"):
             self.lbl_header_status.setText(t("status_translating") if self.is_active else t("status_ready"))
+
+        # Modellerin ve overlay'in anlık güncellenmesi
+        if hasattr(self, "combo_stt"):
+            self.populate_stt_engines()
+        if hasattr(self, "combo_engines"):
+            self.populate_mt_engines()
+        if hasattr(self, "overlay") and hasattr(self.overlay, "retranslate_ui"):
+            self.overlay.retranslate_ui()
 
     def _update_hardware_stats(self):
         """Gerçek zamanlı VRAM ve RAM kullanımını sıfır harici paketle Windows kernel ve Linux /proc/NVML'den okur."""
@@ -1562,7 +1596,7 @@ class ControlPanel(QWidget):
     def _on_stt_select(self, idx: int):
         data = self.combo_stt.currentData()
         if not data or data == "__add_stt__":
-            self.lbl_stt_info.setText("Henüz ses tanıma modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.")
+            self.lbl_stt_info.setText(t("stt_no_model_selected"))
             return
 
         data_str = str(data)
@@ -1570,15 +1604,15 @@ class ControlPanel(QWidget):
             self.settings.setValue("stt_engine", data_str)
 
         if "paraformer" in data_str:
-            self.lbl_stt_info.setText("Alibaba Paraformer-Large: Yüksek doğrulukta deyim ve anime terimi tanıma.")
+            self.lbl_stt_info.setText(t("stt_desc_paraformer"))
         elif "sensevoice" in data_str:
-            self.lbl_stt_info.setText("Alibaba SenseVoice-Small: Ultra düşük gecikmeli, anlık diyalog tanıma.")
+            self.lbl_stt_info.setText(t("stt_desc_sensevoice"))
         elif "whisper" in data_str:
-            self.lbl_stt_info.setText("OpenAI Whisper: Çok dilli yüksek hassasiyetli konuşma tanıma.")
+            self.lbl_stt_info.setText(t("stt_desc_whisper"))
         elif "qwen" in data_str:
-            self.lbl_stt_info.setText("Alibaba Qwen3-ASR: Müzik ve arka plan seslerine dirençli ASR motoru.")
+            self.lbl_stt_info.setText(t("stt_desc_qwen"))
         else:
-            self.lbl_stt_info.setText(f"Aktif Ses Tanıma Motoru: {data_str}")
+            self.lbl_stt_info.setText(t("stt_desc_active", engine=data_str))
 
         self.on_stt_changed.emit(data_str)
 
@@ -1721,7 +1755,7 @@ class ControlPanel(QWidget):
     def _on_eng_select(self, idx: int):
         data = self.combo_engines.currentData()
         if not data or data == "__add_mt__":
-            self.lbl_engine_info.setText("Henüz çeviri modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.")
+            self.lbl_engine_info.setText(t("mt_no_model_selected"))
             return
 
         data_str = str(data)
@@ -1729,21 +1763,21 @@ class ControlPanel(QWidget):
             self.settings.setValue("mt_engine", data_str)
         if data_str.startswith("ollama:"):
             m_name = data_str.split("ollama:", 1)[1]
-            self.lbl_engine_info.setText(f"Ollama Aktif: Cihazınızdaki '{m_name}' modeli yerel çıkarım için devrede.")
+            self.lbl_engine_info.setText(t("mt_desc_ollama", name=m_name))
         elif "madlad" in data_str:
-            self.lbl_engine_info.setText("Google MADLAD-400 3B: Çince diyalogları akıcı, doğal Türkçeyle çevirir.")
+            self.lbl_engine_info.setText(t("mt_desc_madlad"))
         elif "1.3b" in data_str:
-            self.lbl_engine_info.setText("Meta NLLB-200 1.3B: Ultra düşük gecikmeli, anlık Türkçe çeviri motoru.")
+            self.lbl_engine_info.setText(t("mt_desc_nllb_1_3b"))
         elif "3.3b" in data_str:
-            self.lbl_engine_info.setText("Meta NLLB-200 3.3B: Yüksek doğruluk ve geniş kelime haznesi (~3.1 GB VRAM).")
+            self.lbl_engine_info.setText(t("mt_desc_nllb_3_3b"))
         elif "custom_api" in data_str:
-            self.lbl_engine_info.setText("Harici API: Uzak sunucu (OpenAI / DeepSeek / LM Studio) bulut çıkarımı.")
+            self.lbl_engine_info.setText(t("mt_desc_custom_api"))
         elif "600m" in data_str:
-            self.lbl_engine_info.setText("Meta NLLB-200 600M: Ultra hafif CPU çeviri modu.")
+            self.lbl_engine_info.setText(t("mt_desc_nllb_600m"))
         elif "qwen" in data_str:
-            self.lbl_engine_info.setText(f"Alibaba Qwen2.5 Decoder-Only: Doğrudan akıcı diyalog çevirisi ({data_str}).")
+            self.lbl_engine_info.setText(t("mt_desc_qwen", engine=data_str))
         else:
-            self.lbl_engine_info.setText(f"Aktif Yerel Çeviri Motoru: {data_str}")
+            self.lbl_engine_info.setText(t("mt_desc_active", engine=data_str))
         self.on_engine_changed.emit(data_str)
 
     def _on_eng_activated(self, idx: int):
