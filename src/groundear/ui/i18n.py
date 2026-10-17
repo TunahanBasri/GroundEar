@@ -130,6 +130,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "btn_download": "📥 İndir",
         "btn_installed": "✅ Kurulu",
         "btn_cancel_dl": "⏹ İndirmeyi İptal Et",
+        "hub_ollama_select_btn": "🎯 Bu Modeli Çeviri İçin Seç",
+        "hub_section1_mt_title": "1. Önerilen Hazır Çeviri Modelleri",
+        "hub_section1_stt_title": "1. Önerilen Hazır Ses Tanıma Modelleri",
+        "hub_section_ollama_pull_title": "📥 Yeni Ollama Modeli İndir (Pull):",
     },
     "en": {
         # General & Header
@@ -252,6 +256,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "btn_download": "📥 Download",
         "btn_installed": "✅ Installed",
         "btn_cancel_dl": "⏹ Cancel Download",
+        "hub_ollama_select_btn": "🎯 Select This Model for Translation",
+        "hub_section1_mt_title": "1. Recommended Preset Translation Models",
+        "hub_section1_stt_title": "1. Recommended Preset Speech Recognition Models",
+        "hub_section_ollama_pull_title": "📥 Pull New Ollama Model:",
     }
 }
 
