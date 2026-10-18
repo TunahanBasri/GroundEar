@@ -51,7 +51,7 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 4. Launch the application! It boots inside its isolated runtime automatically.
 
 > 📦 **Lightweight Package & Offline Workflow Note:**  
-> The 12.1 MB lightweight setup/launcher package initializes the local execution runtime (PySide6, CTranslate2, ONNX) and lets you download or plug in your preferred models on demand. Once initialized, GroundEar operates **100% offline with zero network connectivity**.
+> The 12.1 MB distribution package bundles the launcher, application engine, PySide6 UI, and drivers without multi-gigabyte neural weights. Models are downloaded on demand during initial setup via the built-in **Model Hub** (or dropped manually into `models/`), after which GroundEar operates **100% offline with zero network connectivity**.
 
 > 🛡️ **Windows SmartScreen Note:**  
 > Since GroundEar is a source-available, community-driven project without an expensive ($400/yr) commercial EV digital certificate, Windows SmartScreen may show an *"Unknown Publisher"* prompt on the very first launch. Simply click **"More info" → "Run anyway"**. GroundEar is 100% offline, privacy-safe, and never communicates with any external server.
