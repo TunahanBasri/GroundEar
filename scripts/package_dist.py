@@ -19,7 +19,7 @@ ARCHIVE_DIR = ROOT / "dist" / "archives"
 SKIP_DIRS = {"models", "logs", "__pycache__", ".cache", ".git", ".venv", "venv"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".log", ".zip", ".tmp", ".lock"}
 LINUX_FILES = (
-    "src", "docs", "scripts", "config.yaml", "requirements.txt", "pyproject.toml", "README.md",
+    "src", "scripts", "config.yaml", "requirements.txt", "pyproject.toml", "README.md",
     "GroundEar.bat", "LICENSE",
 )
 
@@ -74,7 +74,7 @@ def build_archive(name: str, populate, required: set[str]) -> Path:
 
 
 WINDOWS_FILES = (
-    "src", "docs", "config.yaml", "requirements.txt", "GroundEar.bat",
+    "src", "config.yaml", "requirements.txt", "GroundEar.bat",
     "app_icon.ico", "README.md", "LICENSE",
 )
 
