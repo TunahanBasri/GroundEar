@@ -159,9 +159,9 @@ To ensure complete technical transparency, GroundEar measures latency in two dis
    - **Literary Profile (Paraformer CPU + MADLAD-400 3B CUDA):** **~315 ms** (~115 ms STT + ~200 ms MT).
 
 2. **⏱️ VAD Endpointing / Silence Threshold Window (Cümle Sonu Bekleme):**
-   Before dispatching audio to STT, the Voice Activity Detector must verify whether the speaker has paused or finished their sentence. GroundEar provides two switchable profiles in `config.yaml`:
-   - **🎮 Fast Dialogue / Gaming Mode (`silence_threshold_sec: 0.40`):** 400 ms silence window — ultra-low latency for competitive voice chat, fast action cutscenes, and responsive dialogues.
-   - **🎵 Music / Anime / Song Mode (`silence_threshold_sec: 0.75`):** 750 ms silence window — breath pause protection to prevent splitting sentences during vocal rests, songs, and dramatic pauses.
+   Before dispatching audio to STT, the Voice Activity Detector must verify whether the speaker has paused or finished their sentence. Switchable instantly via the Control Panel dropdown or `config.yaml`:
+   - **⚡ Fast Dialogue & Gaming (`gaming`):** 0.40s silence window — ultra-low latency for competitive voice chat, fast action cutscenes, and responsive dialogues.
+   - **🎵 Music, Anime & Cinema (`music_anime`):** 0.75s silence window — breath pause protection to prevent splitting sentences during vocal rests, songs, and dramatic pauses (Default).
 
 ---
 

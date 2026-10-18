@@ -158,9 +158,9 @@ Teknik şeffaflık adına GroundEar'da gecikme iki ayrı aşamada ele alınır:
    - **Edebi Profil (Paraformer CPU + MADLAD 3B CUDA):** **~315 ms** (~115 ms STT + ~200 ms MT).
 
 2. **⏱️ VAD Cümle Sonu Bekleme Penceresi (Endpointing / Silence Threshold):**
-   Konuşmacının cümlesini bitirdiğini anlamak için gereken sessizlik bekleme süresidir. `config.yaml` üzerinden iki hazır profil sunulur:
-   - **🎮 Hızlı Diyalog / Oyun Modu (`silence_threshold_sec: 0.40`):** 400 ms sessizlik eşiği — rekabetçi oyun içi diyaloglar ve hızlı ara sahneler için anında tepki.
-   - **🎵 Müzik / Anime / Şarkı Modu (`silence_threshold_sec: 0.75`):** 750 ms sessizlik eşiği — şarkılardaki ve diyaloglardaki nefes payını koruyarak cümlenin erken bölünmesini önler.
+   Konuşmacının cümlesini bitirdiğini anlamak için gereken sessizlik bekleme süresidir. Kontrol Masasındaki açılır menüden veya `config.yaml` üzerinden iki hazır profil anlık değiştirilebilir:
+   - **⚡ Hızlı Diyalog ve Oyun (`gaming`):** 0.40s sessizlik eşiği — rekabetçi oyun içi diyaloglar ve hızlı ara sahneler için anında tepki.
+   - **🎵 Müzik, Anime ve Dizi (`music_anime`):** 0.75s sessizlik eşiği — şarkılardaki ve diyaloglardaki nefes payını koruyarak cümlenin erken bölünmesini önler (Varsayılan).
 
 ---
 

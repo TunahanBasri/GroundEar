@@ -83,9 +83,9 @@ GroundEar, gecikme ölçümlerinde kullanıcıyı yanıltmaz. Altyazının ekran
 1. **Post-VAD Saf Çıkarım Gecikmesi (Pure Inference Latency):** Ses parçası VAD tarafından kesildikten sonra geçen süre: SenseVoice (~35 ms) + NLLB (~60 ms) = **~95 ms** (Paraformer ile ~175 ms).
 2. **VAD Cümle Sonu Bekleme Penceresi (Endpointing / Silence Threshold):** Konuşmacının cümlesini bitirdiğinden emin olmak için dinlenen sessizlik aralığı.
 
-`config.yaml` içindeki `vad.profile` ayarıyla iki optimize profil arasında geçiş yapabilirsiniz:
-- **`gaming` (Hızlı Diyalog / Oyun Modu):** `silence_threshold_sec: 0.40` (400 ms) — Aksiyon ve rekabetçi oyunlarda hızlı diyalog akışı için anlık tepki.
-- **`music_anime` (Müzik / Anime / Şarkı Modu):** `silence_threshold_sec: 0.75` (750 ms) — Yüksek BGM, dizi ve şarkılarda nefes payı koruması sağlayarak cümlenin ortadan bölünmesini engeller.
+Kontrol Masasındaki **Ayarlar &rarr; Ses Kartı** açılır menüsünden veya `config.yaml` dosyasından iki optimize profil arasında canlı olarak geçiş yapabilirsiniz:
+- **🎵 Müzik, Anime ve Dizi (Doğal Akış) (`music_anime`):** 0.75s sessizlik eşiği — Yüksek BGM, dizi ve şarkılarda nefes payı koruması sağlayarak cümlenin ortadan bölünmesini engeller (Varsayılan).
+- **⚡ Hızlı Diyalog ve Oyun (Düşük Gecikme) (`gaming`):** 0.40s sessizlik eşiği — Aksiyon ve rekabetçi oyunlarda hızlı diyalog akışı için anlık tepki.
 
 ---
 
