@@ -42,7 +42,7 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 
 ## 🚀 Quickstart
 
-### Option 1: Portable Standalone Bundle (Recommended for Windows)
+### Option 1: Lightweight Package (Recommended for Windows)
 1. Download **`GroundEar-v1.0.0-Windows.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases).
 2. Extract the archive anywhere.
 3. Choose your launcher:
@@ -51,13 +51,13 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 4. Launch the application! It boots inside its isolated runtime automatically.
 
 > 📦 **Lightweight Package & Offline Workflow Note:**  
-> The 12.1 MB portable distribution contains the entire execution engine, PySide6 UI, and drivers without bundling multi-gigabyte neural weights. Models are downloaded once during initial setup via the built-in **Model Hub** (or dropped manually into `models/`), after which GroundEar operates **100% offline with zero network connectivity**.
+> The 12.1 MB lightweight setup/launcher package initializes the local execution runtime (PySide6, CTranslate2, ONNX) and lets you download or plug in your preferred models on demand. Once initialized, GroundEar operates **100% offline with zero network connectivity**.
 
 > 🛡️ **Windows SmartScreen Note:**  
 > Since GroundEar is a source-available, community-driven project without an expensive ($400/yr) commercial EV digital certificate, Windows SmartScreen may show an *"Unknown Publisher"* prompt on the very first launch. Simply click **"More info" → "Run anyway"**. GroundEar is 100% offline, privacy-safe, and never communicates with any external server.
 
 > 🖥️ **Display Mode Requirement for Games:**  
-> For the transparent PySide6 HUD overlay to be visible over 3D games, configure your game to run in **Borderless Windowed (Çerçevesiz Pencereli)** or **Windowed** mode. In **Exclusive Fullscreen**, Windows grants exclusive hardware display access to the game engine, preventing external desktop overlays from rendering on top.
+> For the transparent PySide6 HUD overlay to be visible over 3D games, configure your game to run in **Borderless Windowed** or **Windowed** mode. In **Exclusive Fullscreen**, Windows grants exclusive hardware display access to the game engine, preventing external desktop overlays from rendering on top.
 
 ### Option 2: Running from Source (Developers)
 
@@ -153,12 +153,12 @@ flowchart TD
 
 To ensure complete technical transparency, GroundEar measures latency in two distinct phases:
 
-1. **⚡ Post-VAD Pure Inference Latency (Saf Çıkarım Gecikmesi):**
+1. **⚡ Post-VAD Pure Inference Latency:**
    - **Fast Profile (SenseVoice-Small CPU + NLLB-200 1.3B CUDA):** **~95 ms** (~35 ms STT + ~60 ms MT + ~4 ms DSP/UI).
    - **Precision Profile (Paraformer-Large CPU + NLLB-200 1.3B CUDA):** **~175 ms** (~115 ms STT + ~60 ms MT).
    - **Literary Profile (Paraformer CPU + MADLAD-400 3B CUDA):** **~315 ms** (~115 ms STT + ~200 ms MT).
 
-2. **⏱️ VAD Endpointing / Silence Threshold Window (Cümle Sonu Bekleme):**
+2. **⏱️ VAD Endpointing / Silence Threshold Window:**
    Before dispatching audio to STT, the Voice Activity Detector must verify whether the speaker has paused or finished their sentence. Switchable instantly via the Control Panel dropdown or `config.yaml`:
    - **⚡ Fast Dialogue & Gaming (`gaming`):** 0.40s silence window — ultra-low latency for competitive voice chat, fast action cutscenes, and responsive dialogues.
    - **🎵 Music, Anime & Cinema (`music_anime`):** 0.75s silence window — breath pause protection to prevent splitting sentences during vocal rests, songs, and dramatic pauses (Default).
