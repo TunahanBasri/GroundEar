@@ -7,6 +7,7 @@ import os
 import time
 import subprocess
 import requests
+from collections import deque
 from typing import Dict, Any, Optional
 from groundear.drivers.mt.base_mt import BaseTranslator
 from groundear.plugins.cleaner import clean_llm_translation
@@ -30,6 +31,7 @@ class QwenTranslator(BaseTranslator):
     """
     Qwen2.5-3B / 1.5B GPU hızlandırmalı doğrudan çeviri motoru.
     Gereksiz İngilizce pivot basamağını ortadan kaldırır; tek adımda doğal ve edebi Türkçe üretir.
+    Diyalog bütünlüğü ve zamir çözünürlüğü için kayar bağlam penceresi (sliding context window) içerir.
     """
 
     def __init__(self, source_lang: str = "zh", target_lang: str = "tr", model_name: Optional[str] = None, config: Dict[str, Any] = None):
@@ -38,7 +40,11 @@ class QwenTranslator(BaseTranslator):
         self.model_name = model_name or self.config.get("translation", {}).get("model_name", "qwen2.5:3b")
         self.llm_engine = None
 
-        print(f"[MT-Ollama] Yerel Dil Modeli Başlatılıyor (Model: {self.model_name})...")
+        # Kayar bağlam penceresi (Sliding Context Window): Son 2-3 cümleyi akış ve zamir için tutar
+        ctx_size = self.config.get("custom_llm", {}).get("context_window_size", 3) if self.config else 3
+        self._context_history = deque(maxlen=max(1, int(ctx_size)))
+
+        print(f"[MT-Ollama] Yerel Dil Modeli Başlatılıyor (Model: {self.model_name}, Bağlam Penceresi: {self._context_history.maxlen})...")
         self._ensure_backend()
 
     def _ensure_backend(self) -> None:
@@ -167,15 +173,22 @@ class QwenTranslator(BaseTranslator):
         return ""
 
     def set_languages(self, source_lang: str, target_lang: str):
-        """Çeviri kaynak ve hedef dillerini dinamik günceller."""
+        """Çeviri kaynak ve hedef dillerini dinamik günceller ve bağlamı sıfırlar."""
         self.source_lang = source_lang
         self.target_lang = target_lang
+        self.reset_context()
         print(f"[Qwen/Ollama] Çeviri dilleri güncellendi: {source_lang} ➔ {target_lang}")
+
+    def reset_context(self):
+        """Bağlam geçmişini sıfırlar (sahne değişimi veya uzun sessizlik sonrası)."""
+        if hasattr(self, "_context_history"):
+            self._context_history.clear()
 
     def translate(self, text: str) -> str:
         """
         Gelen konuşmayı tek adımda (Doğrudan) edebi ve akıcı hedef dile çevirir.
         Gereksiz İngilizce pivot yapılmaz; gecikme düşer, anlam kayıpları sıfırlanır.
+        Kayar bağlam penceresi (sliding context) sayesinde önceki repliklerle zamir ve akış uyumu sağlar.
         """
         if not text or not text.strip():
             return ""
@@ -186,10 +199,22 @@ class QwenTranslator(BaseTranslator):
         src_name = get_language_name(self.source_lang)
         tgt_name = get_language_name(self.target_lang)
 
+        # Kayar bağlam penceresi blok hazırlığı
+        context_block = ""
+        if hasattr(self, "_context_history") and len(self._context_history) > 0:
+            lines = [f"- {src} ➔ {tgt}" for src, tgt in self._context_history]
+            context_block = (
+                f"Önceki diyalog bağlamı (zamir ve akış referansı içindir, bunu tekrar çevirme):\n"
+                + "\n".join(lines)
+                + "\n\n"
+            )
+
         prompt = (
-            f"Sen profesyonel bir dizi ve film altyazı çevirmenisin. "
+            f"Sen profesyonel bir dizi, film ve oyun altyazı çevirmenisin. "
             f"Verilen {src_name} konuşmayı doğrudan, doğal, edebi ve akıcı bir {tgt_name} diline çevir. "
             f"Asla konuşmacı adı, diyalog etiketi veya açıklama ekleme. Sadece çeviriyi yaz:\n"
+            f"{context_block}"
+            f"Şimdi çevrilecek cümle:\n"
             f"{clean_text}"
         )
 
@@ -199,6 +224,10 @@ class QwenTranslator(BaseTranslator):
         # Eğer model çevirmek yerine girdiyi aynen geri döndürdüyse (echo)
         if cleaned_tr.strip().lower() == clean_text.lower() and self.source_lang != self.target_lang:
             return ""
+
+        # Başarılı çeviriyi bağlam hafızasına kaydet
+        if cleaned_tr and hasattr(self, "_context_history"):
+            self._context_history.append((clean_text, cleaned_tr))
 
         return cleaned_tr
 

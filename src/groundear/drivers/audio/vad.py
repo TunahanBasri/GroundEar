@@ -9,11 +9,40 @@ from typing import Optional
 from groundear.drivers.audio.ring_buffer import AudioRingBuffer
 
 
+VAD_PROFILES = {
+    "gaming": {
+        "silence_threshold_sec": 0.40,
+        "chunk_duration_sec": 4.0,
+        "name": "Hızlı Diyalog / Oyun Modu",
+        "description": "400 ms sessizlik toleransı — Hızlı tempolu oyun diyalogları için anlık tepki."
+    },
+    "fast": {
+        "silence_threshold_sec": 0.40,
+        "chunk_duration_sec": 4.0,
+        "name": "Hızlı Diyalog / Oyun Modu",
+        "description": "400 ms sessizlik toleransı — Hızlı tempolu oyun diyalogları için anlık tepki."
+    },
+    "music_anime": {
+        "silence_threshold_sec": 0.75,
+        "chunk_duration_sec": 4.5,
+        "name": "Müzik / Anime / Şarkı Modu",
+        "description": "750 ms sessizlik toleransı — Müzikli sahneler, anime ve şarkılarda nefes payı korumalı."
+    },
+    "anime": {
+        "silence_threshold_sec": 0.75,
+        "chunk_duration_sec": 4.5,
+        "name": "Müzik / Anime / Şarkı Modu",
+        "description": "750 ms sessizlik toleransı — Müzikli sahneler, anime ve şarkılarda nefes payı korumalı."
+    }
+}
+
+
 class VoiceActivityDetector:
     """
     Gerçek zamanlı VAD (Akustik Enerji & Silero-VAD).
     Anime/film arka plan müziklerinde (BGM) kilitlenmeyi önlemek için
     'energy' (Akustik Enerji) modu varsayılan ve en dayanıklı moddur.
+    'gaming' (400ms) ve 'music_anime' (750ms) profillerini destekler.
     """
 
     def __init__(
@@ -23,11 +52,23 @@ class VoiceActivityDetector:
         threshold: float = 0.005,
         chunk_duration_sec: float = 4.8,
         silence_threshold_sec: float = 0.50,
+        profile: Optional[str] = None,
         model_path: Optional[str] = None
     ):
         self.sample_rate = sample_rate
         self.mode = mode.lower() if mode else "energy"
         self.threshold = threshold
+
+        if profile and profile.lower() in VAD_PROFILES:
+            self.profile = profile.lower()
+            prof = VAD_PROFILES[self.profile]
+            silence_threshold_sec = prof["silence_threshold_sec"]
+            chunk_duration_sec = prof["chunk_duration_sec"]
+        else:
+            self.profile = profile or "custom"
+
+        self.silence_threshold_sec = silence_threshold_sec
+        self.chunk_duration_sec = chunk_duration_sec
         self.max_chunk_samples = int(sample_rate * chunk_duration_sec)
         self.silence_threshold_samples = int(sample_rate * silence_threshold_sec)
         self.preroll_samples = int(sample_rate * 0.30)  # 300 ms geçmiş hafıza
@@ -208,3 +249,21 @@ class VoiceActivityDetector:
         self._preroll_ring.clear()
         if self._vad_iter is not None:
             self._vad_iter.reset_states()
+
+    def set_profile(self, profile_name: str):
+        """
+        VAD profilini çalışma anında dinamik olarak günceller.
+        'gaming' (400 ms) veya 'music_anime' (750 ms) modları arasında geçiş sağlar.
+        """
+        key = profile_name.lower().strip()
+        if key in VAD_PROFILES:
+            self.profile = key
+            prof = VAD_PROFILES[key]
+            self.silence_threshold_sec = prof["silence_threshold_sec"]
+            self.chunk_duration_sec = prof["chunk_duration_sec"]
+            self.silence_threshold_samples = int(self.sample_rate * self.silence_threshold_sec)
+            self.max_chunk_samples = int(self.sample_rate * self.chunk_duration_sec)
+            if self._vad_iter is not None:
+                self._vad_iter.min_silence_duration_ms = int(self.silence_threshold_sec * 1000)
+            print(f"[VAD] Dinamik Profil Değiştirildi: {prof['name']} (Sessizlik: {self.silence_threshold_sec}s, Tavan: {self.chunk_duration_sec}s)")
+

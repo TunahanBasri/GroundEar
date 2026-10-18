@@ -17,13 +17,18 @@
 ## 🚀 Hızlı Başlangıç ve Kurulum
 
 ### Yöntem 1: Kurulumsuz Taşınabilir Paket (Tavsiye Edilen)
-1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin.
+1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin (~12.1 MB).
 2. Arşivi istediğiniz bir klasöre çıkartın.
-3. Klasör içindeki **`GroundEar.bat`** veya **`GroundEar.exe`** dosyasına çift tıklayın!
+3. Başlatıcıyı seçin:
+   - **`GroundEar.exe`**: Standart son kullanıcı başlatıcısıdır (temiz ve modern arayüz, arka plan konsol penceresini gizler).
+   - **`GroundEar.bat`**: Geliştiriciler ve hata ayıklama (debug) çıktılarını anlık izlemek isteyenler için konsol pencereli başlatıcıdır.
 4. Sistem kendi izole çalışma ortamını otomatik olarak hazırlayacak ve Kontrol Masasını açacaktır.
 
+> 📦 **Paket Boyutu ve %100 Çevrimdışı Çalışma Mimarisi:**  
+> Dağıtım paketi (~12.1 MB), gigabaytlarca yer kaplayan ağır yapay zeka modellerini içermez. İhtiyacınız olan modelleri ilk açılışta yerleşik **Model Hub** üzerinden tek tıkla indirebilir (veya harici modelleri `models/` klasörüne bırakabilirsiniz). Modeller cihazınıza bir kez indikten sonra, çalışma anında (live execution) sistem **%100 çevrimdışı ve sıfır ağ trafiğiyle** kendi donanımınızda koşar.
+
 > 🛡️ **Windows SmartScreen Uyarısı Hakkında:**  
-> GroundEar, açık kaynaklı ve bağımsız bir topluluk projesidir. Yıllık yüksek ücretli kurumsal Microsoft EV sertifikası bulunmadığından, Windows ilk çalıştırmada *"Kişisel bilgisayarınızı korudu / Bilinmeyen Yayıncı"* uyarısı gösterebilir. Uygulamayı başlatmak için **"Ek bilgi" → "Yine de çalıştır"** seçeneğine tıklamanız yeterlidir. GroundEar %100 çevrimdışı çalışır, kaynak kodları tamamen açıktır ve hiçbir harici sunucuya veri göndermez.
+> GroundEar, kaynağı görüntülenebilir (source-available) ve bağımsız bir topluluk projesidir. Yıllık yüksek ücretli kurumsal Microsoft EV sertifikası bulunmadığından, Windows ilk çalıştırmada *"Kişisel bilgisayarınızı korudu / Bilinmeyen Yayıncı"* uyarısı gösterebilir. Uygulamayı başlatmak için **"Ek bilgi" → "Yine de çalıştır"** seçeneğine tıklamanız yeterlidir. GroundEar %100 çevrimdışı çalışır, kaynak kodları şeffaftır ve hiçbir harici sunucuya veri göndermez.
 
 ### Yöntem 2: Kaynak Koddan Geliştirici Kurulumu
 ```bash
@@ -55,11 +60,14 @@ python src/main.py
    - Altyazı penceresini farenizle ekranın istediğiniz yerine taşıyabilir, sağ alt köşesinden boyutlandırabilirsiniz.
    - Tıklama kilidini (`Ctrl + Alt + L`) açtığınızda altyazı fareyi hiç engellemez.
 
+> 🖥️ **Önemli: Oyun Görüntü Modu (Borderless Windowed Zorunluluğu):**  
+> PySide6 tabanlı şeffaf altyazı katmanının (overlay) oyunların üzerinde kesintisiz görüntülenebilmesi için, oyun ayarlarından görüntü modunun **Exclusive Fullscreen (Özel Tam Ekran)** yerine **Borderless Windowed (Çerçevesiz Pencereli)** veya **Windowed** olarak ayarlanması gerekmektedir. Özel tam ekran modu grafik kartını kilitlediği için harici pencerelerin çizilmesini engeller.
+
 ---
 
 ## ⌨️ Global Kısayol Tuşları
 
-Oyun içindeyken masaüstüne dönmeden altyazıyı klavyeden yönetin:
+Oyun içindeyken masaüstüne dönmeden altyazıyı klavyeden yönetin (Oyununuz Borderless Windowed modunda olmalıdır):
 
 | Kısayol | İşlev | Açıklama |
 | :--- | :--- | :--- |
@@ -69,18 +77,30 @@ Oyun içindeyken masaüstüne dönmeden altyazıyı klavyeden yönetin:
 
 ---
 
+## ⏱️ VAD Gecikme Şeffaflığı ve Dinamik VAD Profilleri
+
+GroundEar, gecikme ölçümlerinde kullanıcıyı yanıltmaz. Altyazının ekrana düşme süresi iki ayrı bileşenden oluşur:
+1. **Post-VAD Saf Çıkarım Gecikmesi (Pure Inference Latency):** Ses parçası VAD tarafından kesildikten sonra geçen süre: SenseVoice (~35 ms) + NLLB (~60 ms) = **~95 ms** (Paraformer ile ~175 ms).
+2. **VAD Cümle Sonu Bekleme Penceresi (Endpointing / Silence Threshold):** Konuşmacının cümlesini bitirdiğinden emin olmak için dinlenen sessizlik aralığı.
+
+`config.yaml` içindeki `vad.profile` ayarıyla iki optimize profil arasında geçiş yapabilirsiniz:
+- **`gaming` (Hızlı Diyalog / Oyun Modu):** `silence_threshold_sec: 0.40` (400 ms) — Aksiyon ve rekabetçi oyunlarda hızlı diyalog akışı için anlık tepki.
+- **`music_anime` (Müzik / Anime / Şarkı Modu):** `silence_threshold_sec: 0.75` (750 ms) — Yüksek BGM, dizi ve şarkılarda nefes payı koruması sağlayarak cümlenin ortadan bölünmesini engeller.
+
+---
+
 ## 🧠 Modeller ve Donanım Uyumluluğu
 
 Kontrol Masasındaki **Modeller** sekmesinden sisteminize en uygun kombinasyonu seçebilirsiniz:
 
 - **STT (Ses Tanıma):**
-  - `SenseVoice-Small`: Ultra hızlı (~35ms), müzikli arka planları süzer, CPU üzerinde 0 MB VRAM tüketir.
-  - `Alibaba Paraformer`: Çok yüksek doğruluk, karmaşık telaffuzlar için idealdir.
-  - `Whisper Large-v3 Turbo`: Geniş kelime haznesi, sessiz ortamlar için uygundur.
+  - `SenseVoice-Small`: Ultra hızlı (~35ms), müzikli arka planları süzer, CPU üzerinde **0 MB VRAM** tüketir.
+  - `Alibaba Paraformer`: Çok yüksek doğruluk, karmaşık telaffuzlar ve tonlamalar için idealdir (~115ms, CPU üzerinde 0 MB VRAM).
+  - `Whisper Large-v3 Turbo`: Geniş kelime haznesi, sessiz ortamlar için uygundur (~180ms, ~1.6 GB VRAM).
 - **MT (Nöral Çeviri):**
-  - `Meta NLLB-200 1.3B INT8`: Ultra düşük gecikmeli (~60ms) oyun ve canlı diyalog modu.
-  - `Google MADLAD-400 3B INT8`: Edebi, akıcı Türkçe dilbilgisi (JRPG, anime, Donghua ve sinema için).
-  - `Qwen 2.5 / Ollama Entegrasyonu`: Bilgisayarınızda Ollama kuruluysa istediğiniz yerel LLM'i tek tıkla çevirmen yapabilirsiniz.
+  - `Meta NLLB-200 1.3B INT8`: Ultra düşük gecikmeli (~60ms) rekabetçi oyun ve canlı diyalog modu (~1.5 GB VRAM).
+  - `Google MADLAD-400 3B INT8`: Edebi, akıcı Türkçe dilbilgisi (JRPG, anime, Donghua ve sinema için) (~200ms, **~3.2 GB VRAM**).
+  - `Qwen 2.5 / Ollama Entegrasyonu`: Bilgisayarınızda Ollama kuruluysa yerel LLM modellerini çevirmen yapabilirsiniz. Seq2Seq modeller cümle bazlı çalışırken, LLM modu önceki 2-3 cümleyi hafızada tutan **kayar bağlam penceresi (sliding context window)** ile zamir ve akış uyumu sağlar.
 
 ---
 
@@ -90,6 +110,12 @@ Canlı çeviriler gizlilik gereği diske kaydedilmez; yalnızca geçici RAM bell
 - Altyazı çubuğundaki **`💾 Kaydet`** butonuna tıklayın.
 - **`🎬 SRT Olarak Kaydet`**: Video oynatıcıların (VLC, MPC) tanıdığı zaman damgalı standart `.srt` altyazı dosyası üretir.
 - **`📄 TXT Olarak Kaydet`**: Konuşma dökümünü temiz metin belgesi olarak dışa aktarır.
+
+---
+
+## 📜 Lisans ve Yasal Uyarı
+
+GroundEar, **PolyForm Noncommercial License 1.0.0** ile korunmaktadır — **Kaynağı Görüntülenebilir (Source-Available) Topluluk Sürümü**. Kişisel, eğitim ve gayriticari amaçlarla serbestçe kullanılabilir. Ticari kullanım ve kurumsal lisanslama talepleri için [`LICENSE`](../LICENSE) belgesini inceleyin.
 
 ---
 

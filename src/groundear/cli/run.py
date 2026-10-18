@@ -120,6 +120,11 @@ class ApplicationPipeline:
         from groundear.drivers.audio.vad import VoiceActivityDetector
         vad_cfg = config.get("vad", {})
         vad_mode = vad_cfg.get("mode", "energy")
+        vad_profile = None
+        if control_panel and hasattr(control_panel, "combo_vad_profile"):
+            vad_profile = control_panel.combo_vad_profile.currentData()
+        if not vad_profile:
+            vad_profile = vad_cfg.get("profile", "music_anime")
         vad_thresh = vad_cfg.get("threshold", 0.005 if vad_mode == "energy" else 0.35)
         chunk_dur = vad_cfg.get("chunk_duration_sec", 4.5)
         silence_dur = vad_cfg.get("silence_threshold_sec", 0.75)
@@ -128,7 +133,8 @@ class ApplicationPipeline:
             mode=vad_mode,
             threshold=vad_thresh,
             chunk_duration_sec=chunk_dur,
-            silence_threshold_sec=silence_dur
+            silence_threshold_sec=silence_dur,
+            profile=vad_profile
         )
 
         # 2. STT Motoru (Arka Planda Yüklenecek)
@@ -399,6 +405,17 @@ class ApplicationPipeline:
         except Exception as e:
             logger.error(f"[Pipeline] Ses aygıtı değiştirilirken hata: {e}")
 
+    def switch_vad_profile(self, profile_name: str):
+        """Kullanıcı arayüzünden seçilen VAD algılama moduna çalışma anında canlı geçer."""
+        if not profile_name:
+            return
+        try:
+            if hasattr(self, "vad") and self.vad:
+                self.vad.set_profile(profile_name)
+                logger.info(f"[Pipeline] VAD algılama profili çalışma anında güncellendi: {profile_name}")
+        except Exception as e:
+            logger.error(f"[Pipeline] VAD profili güncellenirken hata: {e}")
+
     def audio_callback(self, audio_chunk: np.ndarray):
         if not self.is_running:
             return
@@ -650,6 +667,7 @@ def main():
 
     panel.on_toggle_pipeline.connect(pipeline.toggle)
     panel.on_device_changed.connect(pipeline.switch_audio_device)
+    panel.on_vad_profile_changed.connect(pipeline.switch_vad_profile)
     panel.on_language_changed.connect(pipeline.switch_languages)
     panel.on_stt_changed.connect(pipeline.switch_stt_engine)
     panel.on_engine_changed.connect(pipeline.switch_translation_engine)

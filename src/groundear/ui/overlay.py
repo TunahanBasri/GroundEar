@@ -655,6 +655,7 @@ class ControlPanel(QWidget):
     on_language_changed = Signal(str, str)
     on_stt_changed = Signal(str)
     on_engine_changed = Signal(str)
+    on_vad_profile_changed = Signal(str)
     on_toggle_pipeline = Signal(bool)
     update_level_signal = Signal(int)
     on_update_check_finished = Signal(object)
@@ -997,6 +998,42 @@ class ControlPanel(QWidget):
         vu_box.addWidget(self.audio_bar, 1)
         vu_box.addWidget(self.lbl_vu_pct)
         l_ca.addLayout(vu_box)
+
+        # Konuşma Algılama (VAD) Modu
+        vad_row = QHBoxLayout()
+        vad_row.setSpacing(8)
+        self.lbl_vad_profile = QLabel(t("lbl_vad_profile", "Ses Algılama Modu:"))
+        self.lbl_vad_profile.setObjectName("sub")
+        self.combo_vad_profile = QComboBox()
+        self.combo_vad_profile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.combo_vad_profile.setAccessibleName("Ses Aktivite (VAD) Algılama Modu")
+        self.combo_vad_profile.setAccessibleDescription("Konuşma akışını veya düşük gecikmeli aksiyon modunu seçer.")
+        self.combo_vad_profile.addItem(t("vad_profile_music_anime"), "music_anime")
+        self.combo_vad_profile.addItem(t("vad_profile_gaming"), "gaming")
+        vad_row.addWidget(self.lbl_vad_profile)
+        vad_row.addWidget(self.combo_vad_profile, 1)
+        l_ca.addLayout(vad_row)
+
+        self.lbl_vad_desc = QLabel()
+        self.lbl_vad_desc.setObjectName("sub")
+        self.lbl_vad_desc.setWordWrap(True)
+        self.lbl_vad_desc.setStyleSheet("color: #71717A; font-size: 11px; margin-top: -2px;")
+        l_ca.addWidget(self.lbl_vad_desc)
+
+        saved_vad = ""
+        if hasattr(self, "settings"):
+            saved_vad = self.settings.value("vad_profile", "", type=str)
+        if not saved_vad:
+            saved_vad = self.config.get("vad", {}).get("profile", "music_anime")
+
+        idx_v = 0
+        for i in range(self.combo_vad_profile.count()):
+            if self.combo_vad_profile.itemData(i) == saved_vad:
+                idx_v = i
+                break
+        self.combo_vad_profile.setCurrentIndex(idx_v)
+        self._update_vad_desc(saved_vad)
+        self.combo_vad_profile.currentIndexChanged.connect(self._on_vad_profile_select)
 
         l_basic.addWidget(card_audio)
 
@@ -1411,6 +1448,15 @@ class ControlPanel(QWidget):
             self.lbl_dev_sub.setText(t("sub_audio"))
         if hasattr(self, "lbl_vu"):
             self.lbl_vu.setText(t("lbl_input_signal"))
+        if hasattr(self, "lbl_vad_profile"):
+            self.lbl_vad_profile.setText(t("lbl_vad_profile", "Ses Algılama Modu:"))
+        if hasattr(self, "combo_vad_profile"):
+            cur_key = self.combo_vad_profile.currentData() or "music_anime"
+            self.combo_vad_profile.blockSignals(True)
+            self.combo_vad_profile.setItemText(0, t("vad_profile_music_anime"))
+            self.combo_vad_profile.setItemText(1, t("vad_profile_gaming"))
+            self.combo_vad_profile.blockSignals(False)
+            self._update_vad_desc(cur_key)
         if hasattr(self, "lbl_lang_header"):
             self.lbl_lang_header.setText(t("section_lang"))
         if hasattr(self, "lbl_lang_sub"):
@@ -1567,6 +1613,21 @@ class ControlPanel(QWidget):
     def _on_dev_select(self, idx: int):
         dev_id = self.combo_devices.currentData()
         self.on_device_changed.emit(dev_id or "")
+
+    def _update_vad_desc(self, profile_key: str):
+        if not hasattr(self, "lbl_vad_desc"):
+            return
+        if profile_key == "gaming":
+            self.lbl_vad_desc.setText(t("vad_desc_gaming"))
+        else:
+            self.lbl_vad_desc.setText(t("vad_desc_music_anime"))
+
+    def _on_vad_profile_select(self, idx: int):
+        key = str(self.combo_vad_profile.currentData() or "music_anime")
+        if hasattr(self, "settings"):
+            self.settings.setValue("vad_profile", key)
+        self._update_vad_desc(key)
+        self.on_vad_profile_changed.emit(key)
 
     def populate_stt_engines(self, select_id: Optional[str] = None):
         """Diskteki tüm kurulu STT modellerini dinamik olarak combobox'a doldurur."""

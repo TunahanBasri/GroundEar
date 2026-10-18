@@ -29,9 +29,9 @@
 
 ## ⚡ The Breakthrough: Next-Gen AI Translation Right on Your Hardware
 
-Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential meeting or gaming audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools (ScreenOCR, GameOCR) lag behind, murder GPU frames, and fail on fast text.
+Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools (ScreenOCR, GameOCR) lag behind, murder GPU frames, and fail on fast text.
 
-**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. Engineered with a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar is not confined to entry-level hardware — it is a production-grade standard that scales seamlessly from **4 GB VRAM entry laptops** all the way to **8 GB / 16 GB / 24 GB+ workstation GPUs** (running flagship models like Qwen 2.5 7B/14B, OpenAI Whisper Large-v3, and Meta NLLB 3.3B):
+**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. GroundEar is specifically engineered for **Voiced Game Dialogues, Cutscenes, Anime/Donghua, Visual Novels, and Live Audio Streams** (it is an acoustic speech translator, not an on-screen text OCR scraper). Powered by a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar scales seamlessly from **4 GB VRAM entry laptops** up to **8 GB / 16 GB / 24 GB+ workstation GPUs**:
 
 1. **🛡️ 100% Offline & Anti-Cheat Safe:** Zero cloud calls, zero telemetry, and zero game process injection (DLL-free). Captures digital audio directly from your hardware mixer via Windows WASAPI Loopback and Linux PipeWire (< 4 ms latency).
 2. **⚡ Asymmetric Zero-VRAM Architecture:** Speech recognition (STT) runs entirely on CPU cores with **0 MB VRAM impact**, reserving your full GPU capacity for gameplay and neural translation.
@@ -45,10 +45,19 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 ### Option 1: Portable Standalone Bundle (Recommended for Windows)
 1. Download **`GroundEar-v1.0.0-Windows.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases).
 2. Extract the archive anywhere.
-3. Double-click **`GroundEar.bat`** or **`GroundEar.exe`** to launch! It boots inside its isolated runtime automatically.
+3. Choose your launcher:
+   - **`GroundEar.exe`**: Standard graphical launcher (clean desktop experience without console window).
+   - **`GroundEar.bat`**: Diagnostic / developer console launcher (displays real-time terminal logs for troubleshooting).
+4. Launch the application! It boots inside its isolated runtime automatically.
+
+> 📦 **Lightweight Package & Offline Workflow Note:**  
+> The 12.1 MB portable distribution contains the entire execution engine, PySide6 UI, and drivers without bundling multi-gigabyte neural weights. Models are downloaded once during initial setup via the built-in **Model Hub** (or dropped manually into `models/`), after which GroundEar operates **100% offline with zero network connectivity**.
 
 > 🛡️ **Windows SmartScreen Note:**  
-> Since GroundEar is an open-source, community-driven project without an expensive ($400/yr) commercial EV digital certificate, Windows SmartScreen may show an *"Unknown Publisher"* prompt on the very first launch. Simply click **"More info" → "Run anyway"** (*Ek Bilgi → Yine de Çalıştır*). GroundEar is 100% offline, privacy-safe, and never communicates with any external server.
+> Since GroundEar is a source-available, community-driven project without an expensive ($400/yr) commercial EV digital certificate, Windows SmartScreen may show an *"Unknown Publisher"* prompt on the very first launch. Simply click **"More info" → "Run anyway"**. GroundEar is 100% offline, privacy-safe, and never communicates with any external server.
+
+> 🖥️ **Display Mode Requirement for Games:**  
+> For the transparent PySide6 HUD overlay to be visible over 3D games, configure your game to run in **Borderless Windowed (Çerçevesiz Pencereli)** or **Windowed** mode. In **Exclusive Fullscreen**, Windows grants exclusive hardware display access to the game engine, preventing external desktop overlays from rendering on top.
 
 ### Option 2: Running from Source (Developers)
 
@@ -77,7 +86,7 @@ python src/main.py
 | **Audio Capture Method** | **Direct Hardware Mixer (WASAPI / PipeWire)** | None (Scans screen pixels) | Memory Hooking / DLL Inject | Microphone / Virtual Cable |
 | **Anti-Cheat Safety** | **100% Safe (Zero Hook / External)** | Safe but High Latency | ❌ High Ban Risk (EAC / Vanguard) | Safe |
 | **GPU / Frame Rate Impact** | **< 3% GPU Impact (CPU STT + INT8 CUDA MT)** | 15–30% GPU Drop (OCR Overhead) | Low | 0% |
-| **Untranslated Games** | **All Voiced Games, Visual Novels, Anime & Media** | Requires on-screen text | Requires game modding | Speech only |
+| **Target Media & Content** | **Voiced Games, Cutscenes & Live Media** | Requires on-screen text | Requires game modding | Speech only |
 | **Input Focus Loss** | **Click-Through: Mouse clicks pass to game** | Mouse gets trapped | Forces Windowed Mode | Browser / Overlay |
 | **Cost & Privacy** | **100% Free, Unlimited & Offline** | Freemium / API Limits | Free | $15–$50 / month |
 
@@ -88,7 +97,7 @@ python src/main.py
 
 ## ⌨️ Global Hotkeys
 
-Control your subtitles directly from inside fullscreen games without alt-tabbing:
+Control your subtitles directly from inside games without alt-tabbing (requires game in Borderless Windowed mode):
 
 | Shortcut | Action | Description |
 | :--- | :--- | :--- |
@@ -126,7 +135,7 @@ flowchart TD
     subgraph MTLayer ["🧠 Neural Machine Translation (CUDA GPU)"]
         G --> H{"Translation Engine Switch"}
         H -->|"Fast Mode (3D Gaming)"| I["Meta NLLB-200 1.3B INT8<br/>~1.5 GB VRAM / ~60ms"]
-        H -->|"Literary Mode (2D / VN)"| J["Google MADLAD-400 3B INT8<br/>~3.5 GB VRAM / ~200ms"]
+        H -->|"Literary Mode (2D / VN)"| J["Google MADLAD-400 3B INT8<br/>~3.2 GB VRAM / ~200ms"]
         I --> K["Fluid Translated Subtitle"]
         J --> K["Fluid Translated Subtitle"]
     end
@@ -138,7 +147,21 @@ flowchart TD
 ```
 </details>
 
-👉 **[Read the Full System Architecture Specification & Data Flow](docs/architecture/system_architecture.md)**
+---
+
+## 📊 Latency Transparency & VAD Window Profiles
+
+To ensure complete technical transparency, GroundEar measures latency in two distinct phases:
+
+1. **⚡ Post-VAD Pure Inference Latency (Saf Çıkarım Gecikmesi):**
+   - **Fast Profile (SenseVoice-Small CPU + NLLB-200 1.3B CUDA):** **~95 ms** (~35 ms STT + ~60 ms MT + ~4 ms DSP/UI).
+   - **Precision Profile (Paraformer-Large CPU + NLLB-200 1.3B CUDA):** **~175 ms** (~115 ms STT + ~60 ms MT).
+   - **Literary Profile (Paraformer CPU + MADLAD-400 3B CUDA):** **~315 ms** (~115 ms STT + ~200 ms MT).
+
+2. **⏱️ VAD Endpointing / Silence Threshold Window (Cümle Sonu Bekleme):**
+   Before dispatching audio to STT, the Voice Activity Detector must verify whether the speaker has paused or finished their sentence. GroundEar provides two switchable profiles in `config.yaml`:
+   - **🎮 Fast Dialogue / Gaming Mode (`silence_threshold_sec: 0.40`):** 400 ms silence window — ultra-low latency for competitive voice chat, fast action cutscenes, and responsive dialogues.
+   - **🎵 Music / Anime / Song Mode (`silence_threshold_sec: 0.75`):** 750 ms silence window — breath pause protection to prevent splitting sentences during vocal rests, songs, and dramatic pauses.
 
 ---
 
@@ -154,14 +177,14 @@ Validated Test Environment: **Intel Core i7-12700H (14 Cores) + NVIDIA RTX 3050 
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | **Audio Capture** | WASAPI / PipeWire | Kernel Audio Driver | **0 MB** | < 4 ms | Bit-perfect Loopback |
 | **VAD Filter** | Hybrid RMS + Silero VAD (ONNX) | CPU Native | **0 MB** | 0.2 ms | BGM / OST Neural Voice Separation |
-| **STT (Speech)** | Alibaba Paraformer / SenseVoice | CPU (4 P-Cores) | **0 MB** | ~115 ms | 98.4% Phonetic Accuracy |
+| **STT (Speech)** | Alibaba Paraformer / SenseVoice | CPU (4 P-Cores) | **0 MB** | ~35–115 ms | 98.4% Phonetic Accuracy |
 | **MT (Fast)** | Meta NLLB-200 1.3B INT8 | NVIDIA CUDA | **~1.5 GB** | **~60 ms** | Fast, Responsive Action |
-| **MT (Literary)** | Google MADLAD-400 3B INT8 | NVIDIA CUDA | **~3.5 GB** | **~200 ms** | Fluent Grammatical Quality |
+| **MT (Literary)** | Google MADLAD-400 3B INT8 | NVIDIA CUDA | **~3.2 GB** | **~200 ms** | Fluent Grammatical Quality |
 | **UI HUD Overlay** | PySide6 Frameless Overlay | Hardware Compositor | **~45 MB** | 60 FPS | Transparent Cinematic HUD |
-| **TOTAL (Fast Mode)** | **Paraformer + NLLB 1.3B** | **CPU + GPU Hybrid** | **~1.5 GB** | **~175 ms** | **Ultra Low-Latency (3D Gaming Ready)** |
-| **TOTAL (Literary)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hybrid** | **~3.5 GB** | **~315 ms** | **Literary Depth (2D / VN / Media)** |
+| **TOTAL (Fast Mode)** | **SenseVoice + NLLB 1.3B** | **CPU + GPU Hybrid** | **~1.5 GB** | **~95 ms** | **Ultra Low-Latency (3D Gaming Ready)** |
+| **TOTAL (Literary)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hybrid** | **~3.2 GB** | **~315 ms** | **Literary Depth (2D / VN / Media)** |
 
-> ⚠️ **4 GB VRAM Allocation Note:** On 4 GB VRAM GPUs, Windows DWM and desktop compositing consume ~400–600 MB. **Fast Mode (NLLB 1.3B - ~1.5 GB VRAM)** leaves ~2.0 GB VRAM strictly available for 3D AAA games to maintain a solid 60 FPS without frame drops. **Literary Mode (MADLAD 3B - ~3.5 GB VRAM)** utilizes the full VRAM pool and is optimized for 2D games, Visual Novels, emulators, and video streams.
+> ⚠️ **4 GB VRAM Allocation Note:** On 4 GB VRAM GPUs, Windows DWM and desktop compositing consume ~400–600 MB. **Fast Mode (NLLB 1.3B - ~1.5 GB VRAM)** leaves ~2.0 GB VRAM strictly available for 3D AAA games to maintain a solid 60 FPS without frame drops. **Literary Mode (MADLAD 3B - ~3.2 GB VRAM)** utilizes the full VRAM pool and is optimized for 2D games, Visual Novels, emulators, and video streams.
 
 </details>
 
@@ -171,12 +194,12 @@ Validated Test Environment: **Intel Core i7-12700H (14 Cores) + NVIDIA RTX 3050 
 
 GroundEar adapts dynamically to your hardware tier:
 
-| Hardware Tier | Example Hardware | Recommended STT | Recommended MT | Avg. Latency | Rationale |
+| Hardware Tier | Example Hardware | Recommended STT | Recommended MT | Avg. Pure Inference | Rationale |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **Entry / 4GB VRAM** | **RTX 3050 Ti (4GB)**, GTX 1650, RTX 2060 | Paraformer / SenseVoice (0 MB VRAM) | Meta NLLB 1.3B INT8 (3D Games) / MADLAD 3B INT8 (2D / Media) | **~175 ms** | NLLB 1.3B: Solid 60 FPS 3D gaming \| MADLAD 3B: Ideal for 2D, Visual Novels & Video |
+| **Entry / 4GB VRAM** | **RTX 3050 Ti (4GB)**, GTX 1650, RTX 2060 | SenseVoice / Paraformer (0 MB VRAM) | Meta NLLB 1.3B INT8 (3D Games) / MADLAD 3B INT8 (2D / Media) | **~95–175 ms** | NLLB 1.3B: Solid 60 FPS 3D gaming \| MADLAD 3B: Ideal for 2D, Visual Novels & Video |
 | **Mid-Range** | **RTX 3060 / 4060 (6–8GB)**, RTX 3070 | Whisper Turbo GPU, SenseVoice | Meta NLLB 3.3B INT8, MADLAD 3B | **~140 ms** | Rich vocabulary and rapid response |
-| **High-End Workstation** | **RTX 4080 / 4090 (16–24GB)**, RTX 3090 | Whisper Large-v3 (FP16), Paraformer | **Qwen 2.5 7B / 14B, MADLAD 3B / 7B, NLLB 3.3B** | **< 85 ms** | State-of-the-art LLM live translation |
-| **Integrated / Laptop** | Intel Core i5/i7, AMD Ryzen, Apple Silicon | SenseVoice ONNX (ONNX Runtime / AVX2 / ARM NEON) | Meta NLLB 600M / 1.3B (CPU INT8) | **~240 ms** | 100% offline edge execution without dGPU |
+| **High-End Workstation** | **RTX 4080 / 4090 (16–24GB)**, RTX 3090 | Whisper Large-v3 (FP16), Paraformer | **Qwen 2.5 7B / 14B, MADLAD 3B / 7B, NLLB 3.3B** | **< 85 ms** | State-of-the-art LLM live translation with context |
+| **Integrated / Laptop** | Intel Core i5/i7, AMD Ryzen | SenseVoice ONNX (ONNX Runtime / AVX2) | Meta NLLB 600M / 1.3B (CPU INT8) | **~240 ms** | 100% offline edge execution without dGPU |
 
 ---
 
@@ -198,7 +221,7 @@ GroundEar/
     │
     ├── mt/                           # 🧠 Machine Translation Models
     │   ├── nllb_ct2_1.3b/            # Meta NLLB-200 1.3B (Fast Mode)
-    │   ├── madlad400_3b_ct2/         # Google MADLAD-400 3B (Literary Mode)
+    │   ├── madlad400_3b_ct2/         # Google MADLAD-400 3B (Literary Mode - ~3.2 GB)
     │   ├── nllb_ct2_3.3b/            # Meta NLLB-200 3.3B (Extended Lexicon)
     │   └── qwen25_ct2_1.5b/          # Qwen 2.5 1.5B INT8
     │
@@ -209,7 +232,7 @@ GroundEar/
 </details>
 
 - **Zero-Code Model Swapping:** Download any CTranslate2 or ONNX model into `models/mt/` or `models/stt/`; the UI detects and lists it automatically.
-- **Ollama Integration:** If Ollama is running on your system, local models (`qwen2.5`, `llama3.2`, etc.) populate the Control Panel automatically.
+- **Ollama Integration:** If Ollama is running on your system, local models (`qwen2.5`, `llama3.2`, etc.) populate the Control Panel automatically, utilizing a sliding context window for narrative continuity.
 
 ---
 
@@ -231,7 +254,7 @@ Check out our rigorous stress testing under dense instrumental music, vocal isol
 
 ## 🤝 Community Call & Model Expansion
 
-GroundEar is designed to scale across every language family. Have benchmarked CTranslate2/ONNX models for Japanese, Korean, German, or Spanish? Share your recommendations in **[Community Tracker #1](https://github.com/TunahanBasri/GroundEar/issues/1)** — see [docs/architecture/system_architecture.md](docs/architecture/system_architecture.md) and [docs/benchmarks/benchmark_report.md](docs/benchmarks/benchmark_report.md) for architectural details and contribution guidelines.
+GroundEar is designed to scale across every language family. Have benchmarked CTranslate2/ONNX models for Japanese, Korean, German, or Spanish? Share your recommendations in **[Community Tracker #1](https://github.com/TunahanBasri/GroundEar/issues/1)**.
 
 ---
 
@@ -243,6 +266,10 @@ GroundEar is designed to scale across every language family. Have benchmarked CT
 
 ---
 
-## 📄 License & Fair-Use Policy
+## 📄 License & Commercial Inquiries
 
-- **License:** Licensed under the **[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)** — Free for personal, gaming, educational, and academic use. Commercial use, paid redistribution, or commercial service integration requires a separate commercial license from the author. See [`LICENSE`](LICENSE) for full legal terms.
+GroundEar is licensed under the **[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)** — **Source-Available Community Edition**.
+
+- **Personal & Noncommercial Use:** Free for personal gaming, watching media/anime/donghua, education, commentary, and noncommercial research.
+- **Commercial Use:** Any commercial benefit, corporate deployment, proprietary packaging, or commercial service integration requires a commercial license from the maintainer.
+- **Commercial Licensing:** Contact the maintainer directly via **[GitHub Sponsors / Profile](https://github.com/TunahanBasri)**. See [`LICENSE`](LICENSE) for complete legal terms.

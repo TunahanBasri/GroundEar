@@ -14,8 +14,10 @@ audio:
 vad:
   # mode: energy (Önerilen: BGM/Anime müziğinde asla kilitlenmez) | silero (Yapay Zeka)
   mode: energy
+  # profile: gaming (Hızlı Diyalog / Oyun - 400ms) | music_anime (Müzik / Anime / Şarkı - 750ms)
+  profile: music_anime
   threshold: 0.005        # RMS ses eşiği (Düşük = daha hassas)
-  silence_threshold_sec: 0.75  # Cümle sonu sessizlik toleransı (750ms - şarkı ve donghua nefes payı)
+  silence_threshold_sec: 0.75  # Cümle sonu sessizlik toleransı (Gaming: 0.40s, Anime/Müzik: 0.75s)
   chunk_duration_sec: 4.5      # Maksimum tek altyazı süresi (4.5 saniye)
 
 
@@ -67,6 +69,7 @@ custom_llm:
   base_url: "http://127.0.0.1:11434"
   api_key: ""                # Harici API'ler için bearer token (yerel için boş)
   model_name: "qwen2.5:3b"   # Cihazınızda kurulu herhangi bir model: qwen2.5:7b, smollm2:1.7b vb.
+  context_window_size: 3     # Kayar bağlam penceresi: Önceki 2-3 diyaloğu zamir ve akış için hafızada tutar
 
 
 # ── Sözlük / Glossary ─────────────────────────────────────────────────────────

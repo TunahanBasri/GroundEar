@@ -25,7 +25,7 @@ All benchmarks were evaluated under an active gaming session profile to measure 
 | **Alibaba Paraformer** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~115 ms** | **0.07x** | High-Phonetic Precision, CJK Accents |
 | **Whisper-Large-v3-Turbo** | STT | CUDA INT8 / FP16 | ~1.6 GB VRAM | ~180 ms | 0.12x | Quiet Studio Audio, Extended Vocabulary |
 | **Meta NLLB-200 1.3B** | MT | **CUDA INT8** | **~1.5 GB VRAM** | **~60 ms** | — | Ultra-Low Latency Competitive Gaming |
-| **Google MADLAD-400 3B** | MT | **CUDA INT8** | **~2.75 GB VRAM** | **~200 ms** | — | Literary Dialogue, Idiom Context (JRPG/Anime) |
+| **Google MADLAD-400 3B** | MT | **CUDA INT8** | **~3.2 GB VRAM** | **~200 ms** | — | Literary Dialogue, Idiom Context (JRPG/Anime) |
 | **Meta NLLB-200 3.3B** | MT | CUDA INT8 | ~3.1 GB VRAM | ~650 ms | — | Deep Lexicon, Extended Language Coverage |
 
 ---
@@ -55,7 +55,7 @@ Whisper-Turbo (CUDA)    | [ 180 ms ] -> 1,600 MB VRAM (Competes with game graphi
 | Architecture | Model | Quantization | VRAM | Avg. Inference | SOV Syntax Accuracy | Complex Idiom Handling |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **M2M / Seq2Seq** | Meta NLLB-200 1.3B | INT8 | ~1.5 GB | **~60 ms** ⚡ | 8.8 / 10 | Direct, Concise |
-| **T5 Encoder-Decoder** | Google MADLAD-400 3B | INT8 | ~2.75 GB | **~200 ms** ⚡ | **9.4 / 10** | Rich Contextual & Idiomatic |
+| **T5 Encoder-Decoder** | Google MADLAD-400 3B | INT8 | **~3.2 GB** | **~200 ms** ⚡ | **9.4 / 10** | Rich Contextual & Idiomatic |
 | **M2M / Seq2Seq** | Meta NLLB-200 3.3B | INT8 | ~3.1 GB | ~650 ms | 9.0 / 10 | Extended Nuance |
 
 ### Highlights on MADLAD-400 3B Optimization:
@@ -67,24 +67,30 @@ Whisper-Turbo (CUDA)    | [ 180 ms ] -> 1,600 MB VRAM (Competes with game graphi
 
 ## 4. End-to-End Pipeline Combinations & Real-Time Profiles
 
-Depending on hardware capacity and content pacing, GroundEar provides three pre-tuned pipeline profiles:
+Depending on hardware capacity and content pacing, GroundEar provides three pre-tuned pipeline profiles.
+
+> ⏱️ **Latency Transparency Note:**  
+> Measurements are reported as **Pure Post-VAD Inference Latency** (time elapsed after the VAD signals end-of-speech until the subtitle appears on the HUD). In live conditions, the total time to display also includes the **VAD Endpointing Window** (the silence threshold required to confirm the speaker has finished, preventing mid-sentence clipping).
 
 ### ⚡ Profile 1: Fast Gaming (Recommended for Competitive / Fast Dialogue)
 - **STT:** SenseVoice-Small (CPU Native)
 - **MT:** Meta NLLB-200 1.3B (CUDA INT8)
-- **Total Pipeline Latency:** **~95 ms** (Audio VAD ~0.2ms + STT ~35ms + MT ~60ms + UI Compositor ~4ms)
+- **Pure Post-VAD Inference Latency:** **~95 ms** (SenseVoice ~35ms + NLLB ~60ms + UI Compositor ~4ms)
+- **VAD Endpointing Window:** `0.40s` (400 ms silence threshold for rapid response)
 - **Total VRAM Consumption:** **~1.5 GB** (62% of 4GB VRAM free for 60 FPS gaming)
 
 ### 📖 Profile 2: Literary & Cinematic (Recommended for JRPG, Story Games & Anime)
 - **STT:** Alibaba Paraformer / SenseVoice (CPU Native)
 - **MT:** Google MADLAD-400 3B (CUDA INT8)
-- **Total Pipeline Latency:** **~315 ms**
-- **Total VRAM Consumption:** **~2.75 GB** (31% of 4GB VRAM free)
+- **Pure Post-VAD Inference Latency:** **~315 ms** (Paraformer ~115ms + MADLAD ~200ms)
+- **VAD Endpointing Window:** `0.75s` (750 ms breathing margin protection for songs and dramatic pauses)
+- **Total VRAM Consumption:** **~3.2 GB** (20% of 4GB VRAM free)
 
 ### 💻 Profile 3: Pure CPU Edge (Laptops without Dedicated GPU)
 - **STT:** SenseVoice-Small (ONNX CPU MKL)
 - **MT:** Meta NLLB-200 600M / 1.3B (CPU INT8)
-- **Total Pipeline Latency:** **~240 ms**
+- **Pure Post-VAD Inference Latency:** **~240 ms**
+- **VAD Endpointing Window:** `0.50s` (500 ms)
 - **Total VRAM Consumption:** **0 MB** (Works entirely in system RAM)
 
 ---
@@ -104,3 +110,9 @@ If you find GroundEar helpful, we want to continuously expand support for more l
 ## 6. Conclusion
 
 By decoupling speech recognition to CPU cores and dedicating lightweight INT8 tensor pipelines to GPU translation, **GroundEar achieves sub-150ms end-to-end live translation on standard consumer laptops with 4 GB VRAM**. This enables flawless 60 FPS gameplay, zero cloud latency, and 100% offline data privacy.
+
+---
+
+## 📜 License & Inquiries
+
+GroundEar is licensed under the **PolyForm Noncommercial License 1.0.0** — **Source-Available Community Edition**. Free for personal, research, and noncommercial benchmarking. For commercial licensing and deployment inquiries, see [`LICENSE`](../../LICENSE).

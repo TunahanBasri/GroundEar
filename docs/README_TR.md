@@ -28,9 +28,9 @@
 
 ## ⚡ Devrimsel Yaklaşım: Donanımınızda Koşan Yeni Nesil Yapay Zeka
 
-Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu pahalı bulut API'lerine (OpenAI Whisper API, DeepL, Google Cloud) bağımlıdır. Bu araçlar 2 ila 5 saniyelik tahammül edilemez gecikmelere yol açar, özel oyun veya toplantı seslerinizi dış sunuculara sızdırır ve her kelimede fatura üretir. Ekran okuma (OCR) tabanlı araçlar ise GPU kare hızınızı (FPS) düşürür ve hızlı akan metinleri kaçırır.
+Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu pahalı bulut API'lerine (OpenAI Whisper API, DeepL, Google Cloud) bağımlıdır. Bu araçlar 2 ila 5 saniyelik tahammül edilemez gecikmelere yol açar, özel seslerinizi dış sunuculara sızdırır ve her kelimede fatura üretir. Ekran okuma (OCR) tabanlı araçlar ise GPU kare hızınızı (FPS) düşürür ve hızlı akan metinleri kaçırır.
 
-**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde GroundEar yalnızca kısıtlı donanımlara hapsolmaz; **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** (Qwen 2.5 7B/14B, OpenAI Whisper Large-v3, Meta NLLB 3.3B gibi amiral gemisi modellere) kadar tam kapasite ölçeklenen endüstriyel bir standarttır:
+**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. GroundEar özellikle **Sesli Oyun Diyalogları, Ara Sahneler (Cutscenes), Anime/Donghua, Görsel Romanlar ve Canlı Yayınlar** için tasarlanmış akustik bir konuşma çevirmenidir (ekrandaki sessiz menüleri okuyan bir OCR tarayıcısı değildir). Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** kadar tam kapasite ölçeklenir:
 
 1. **🛡️ %100 Çevrimdışı & Anti-Cheat Korumalı:** Sıfır bulut çağrısı, sıfır telemetri ve sıfır oyun içi kod enjeksiyonu (DLL-free). Sesi doğrudan donanım ses mikserinizden (Windows WASAPI Loopback & Linux PipeWire, < 4 ms gecikme) yakalar.
 2. **⚡ Asimetrik Sıfır VRAM Mimarisi:** Konuşma Tanıma (STT) motoru tamamen CPU çekirdeklerinde **0 MB VRAM** etkisiyle çalışır; tüm ekran kartı kapasitesi oyununuza ve nöral çeviriye kalır.
@@ -44,10 +44,19 @@ Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu paha
 ### Yöntem 1: Taşınabilir Hazır Paket (Kurulumsuz)
 1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin.
 2. Arşivi istediğiniz bir klasöre çıkartın.
-3. `GroundEar.bat` veya `GroundEar.exe` dosyasına çift tıklayın!
+3. Başlatıcınızı seçin:
+   - **`GroundEar.exe`**: Standart grafiksel başlatıcı (konsol penceresi olmadan temiz masaüstü deneyimi).
+   - **`GroundEar.bat`**: Konsollu hata ayıklama başlatıcısı (sorun giderme için terminal günlüklerini ekranda gösterir).
+4. Uygulamayı başlatın! Kendi izole çalışma ortamında otomatik olarak açılacaktır.
+
+> 📦 **Hafif Paket Boyutu ve Çevrimdışı Çalışma Notu:**  
+> 12.1 MB boyutundaki taşınabilir dağıtım paketi; tüm motoru, PySide6 arayüzünü ve sürücüleri içerir, GB'larca ağırlıktaki modelleri içinde barındırmaz. Modeller yalnızca ilk kurulumda yerleşik **Model Hub** üzerinden (veya manuel olarak `models/` klasörüne bırakılarak) indirilir. Canlı çalışma sırasında GroundEar **%100 çevrimdışı ve sıfır ağ trafiğiyle** çalışır.
 
 > 🛡️ **Windows SmartScreen Uyarısı Hakkında:**  
-> GroundEar açık kaynaklı ve bağımsız bir geliştirici projesidir. Yıllık ücretli Microsoft EV sertifikası bulunmadığından Windows ilk açılışta *"Bilinmeyen Yayıncı"* uyarısı verebilir. Güvenle çalıştırmak için **"Ek bilgi" → "Yine de çalıştır"** demeniz yeterlidir. GroundEar %100 çevrimdışıdır, hiçbir sunucuya bağlanmaz.
+> GroundEar kaynağı görüntülenebilir (source-available), bağımsız bir topluluk projesidir. Yıllık ücretli kurumsal Microsoft EV sertifikası bulunmadığından Windows ilk açılışta *"Bilinmeyen Yayıncı"* uyarısı verebilir. Güvenle çalıştırmak için **"Ek bilgi" → "Yine de çalıştır"** seçeneğine tıklamanız yeterlidir. GroundEar %100 çevrimdışıdır, hiçbir sunucuya bağlanmaz.
+
+> 🖥️ **Oyunlar İçin Ekran Modu Şartı:**  
+> Şeffaf altyazı katmanının (HUD) 3D oyunların üzerinde sorunsuz görünebilmesi için oyununuzun **Exclusive Fullscreen (Özel Tam Ekran)** yerine **Borderless Windowed (Çerçevesiz Pencereli)** veya **Windowed** modda çalışması gerekir.
 
 ### Yöntem 2: Kaynak Koddan Çalıştırma
 
@@ -76,7 +85,7 @@ python src/main.py
 | **Ses Yakalama Yöntemi** | **Donanım Ses Çıkışı (WASAPI / PipeWire)** | Yok (Görüntü tarar) | Oyun belleğine sızar | Mikrofon / Sanal Kablo |
 | **Anti-Cheat Güvenliği** | **%100 Güvenli (Sıfır Müdahale)** | Güvenli ama gecikmeli | ❌ Ban Riski (Easy Anti-Cheat / Vanguard) | Güvenli |
 | **FPS / GPU Etkisi** | **< %3 GPU Etkisi (CPU STT + INT8 CUDA MT)** | %15-30 GPU kaybı (Ekran OCR) | Düşük | Sıfır |
-| **Çevrilmemiş Oyunlar** | **Seslendirmeli Oyunlar, Görsel Romanlar, Anime & Medya** | Sadece ekranda yazı varsa | Sadece desteklenen oyunlar | Ses anlaşılırsa |
+| **Hedef İçerik & Medya** | **Seslendirmeli Oyunlar, Ara Sahneler ve Canlı Medya** | Sadece ekranda yazı varsa | Sadece desteklenen oyunlar | Ses anlaşılırsa |
 | **Oyun İçi Kontrol Kaybı** | **Click-Through: Tıklamalar oyuna geçer** | Fare pencereye takılır | Pencere moduna zorlar | Web arayüzü |
 | **Maliyet & Gizlilik** | **%100 Ücretsiz, Sınırsız & Çevrimdışı** | Sınırlı / API Ücreti | Ücretsiz | Aylık $15 - $50 |
 
@@ -87,7 +96,7 @@ python src/main.py
 
 ## ⌨️ Global Kısayol Tuşları (Win32 & Linux)
 
-Tam ekran oyun oynarken veya video izlerken masaüstüne dönmeden altyazıyı klavyenizden anında yönetin:
+Oyun pencereliyken veya çerçevesiz pencereliyken masaüstüne dönmeden altyazıyı klavyenizden anında yönetin:
 
 | Kısayol | Eylem | Açıklama |
 | :--- | :--- | :--- |
@@ -102,42 +111,56 @@ Tam ekran oyun oynarken veya video izlerken masaüstüne dönmeden altyazıyı k
 GroundEar; ses yakalama, ses tanıma ve çeviri işlemlerini asimetrik ve donanım izolasyonlu bir boru hattına böler:
 
 <details>
-<summary><b>🔍 Click to expand Full System Architecture Diagram</b></summary>
+<summary><b>🔍 Tam Sistem Mimarisi Diyagramını Genişletmek İçin Tıklayın</b></summary>
 
 ```mermaid
 flowchart TD
-    subgraph AudioCapture ["🔊 Direct Hardware Loopback (Zero-Hook)"]
-        A1["Game / Video Audio Output"] -->|"Windows WASAPI Loopback"| B["Digital Ring Buffer"]
-        A2["Game / Video Audio Output"] -->|"Linux PipeWire / PulseAudio"| B["Digital Ring Buffer"]
+    subgraph AudioCapture ["🔊 Doğrudan Donanım Loopback (Kancasız)"]
+        A1["Oyun / Video Ses Çıkışı"] -->|"Windows WASAPI Loopback"| B["Dijital Halka Tampon (RingBuffer)"]
+        A2["Oyun / Video Ses Çıkışı"] -->|"Linux PipeWire / PulseAudio"| B["Dijital Halka Tampon (RingBuffer)"]
     end
 
-    subgraph VADLayer ["⚡ Hybrid RMS & Silero Neural VAD"]
-        B -->|"16kHz Resampled Stream"| C{"RMS Pre-Filter & Silero VAD"}
-        C -->|"Below Threshold / BGM"| D["BGM, OST & Sound Effects Filtered Out"]
-        C -->|"Above Threshold / Voice"| E["Speech Chunk Sliced (0.75s Breath Tol.)"]
+    subgraph VADLayer ["⚡ Hibrit RMS & Silero Nöral VAD"]
+        B -->|"16kHz Yeniden Örneklenmiş Akış"| C{"RMS Ön Filtre & Silero VAD"}
+        C -->|"Eşik Altı / Arka Plan Müziği"| D["BGM, OST ve Ses Efektleri Süzülür"]
+        C -->|"Eşik Üstü / İnsan Sesi"| E["Konuşma Kesiti Ayrıştırılır"]
     end
 
-    subgraph STTLayer ["🎙️ Speech-to-Text (CPU Isolated - 0 MB VRAM)"]
+    subgraph STTLayer ["🎙️ Ses Tanıma (CPU İzole - 0 MB VRAM)"]
         E --> F["Alibaba Paraformer-Large / SenseVoice-Small"]
-        F -->|"Pure Inference: ~115ms"| G["Raw Source Subtitle Text"]
+        F -->|"Saf Çıkarım: ~35-115ms"| G["Ham Kaynak Altyazı Metni"]
     end
 
-    subgraph MTLayer ["🧠 Neural Machine Translation (CUDA GPU)"]
-        G --> H{"Translation Engine Switch"}
-        H -->|"Fast Mode (3D Gaming)"| I["Meta NLLB-200 1.3B INT8<br/>~1.5 GB VRAM / ~60ms"]
-        H -->|"Literary Mode (2D / VN)"| J["Google MADLAD-400 3B INT8<br/>~3.5 GB VRAM / ~200ms"]
-        I --> K["Fluid Translated Subtitle"]
-        J --> K["Fluid Translated Subtitle"]
+    subgraph MTLayer ["🧠 Nöral Makine Çevirisi (CUDA GPU)"]
+        G --> H{"Çeviri Motoru Seçimi"}
+        H -->|"Hızlı Mod (3D Oyunlar)"| I["Meta NLLB-200 1.3B INT8<br/>~1.5 GB VRAM / ~60ms"]
+        H -->|"Edebi Mod (2D / VN / Dizi)"| J["Google MADLAD-400 3B INT8<br/>~3.2 GB VRAM / ~200ms"]
+        I --> K["Akıcı Çevrilmiş Altyazı"]
+        J --> K["Akıcı Çevrilmiş Altyazı"]
     end
 
-    subgraph PresentationLayer ["🖥️ 60 FPS Transparent Compositor"]
-        K --> L["PySide6 Click-Through HUD Overlay"]
-        K --> M["High-Speed Telemetry Terminal CLI"]
+    subgraph PresentationLayer ["🖥️ 60 FPS Şeffaf Kompozitör"]
+        K --> L["PySide6 Tıklama Geçirgen HUD Katmanı"]
+        K --> M["Yüksek Hızlı Telemetri Terminali (CLI)"]
     end
 ```
 </details>
 
-👉 **[Detaylı Sistem Mimarisi ve Veri Akışı Dokümantasyonu](architecture/system_architecture.md)**
+---
+
+## 📊 Gecikme Şeffaflığı & Dinamik VAD Profilleri
+
+Teknik şeffaflık adına GroundEar'da gecikme iki ayrı aşamada ele alınır:
+
+1. **⚡ Post-VAD Saf Çıkarım Gecikmesi (Pure Inference Latency):**
+   - **Hızlı Profil (SenseVoice CPU + NLLB 1.3B CUDA):** **~95 ms** (~35 ms STT + ~60 ms MT + ~4 ms DSP/UI).
+   - **Hassas Profil (Paraformer CPU + NLLB 1.3B CUDA):** **~175 ms** (~115 ms STT + ~60 ms MT).
+   - **Edebi Profil (Paraformer CPU + MADLAD 3B CUDA):** **~315 ms** (~115 ms STT + ~200 ms MT).
+
+2. **⏱️ VAD Cümle Sonu Bekleme Penceresi (Endpointing / Silence Threshold):**
+   Konuşmacının cümlesini bitirdiğini anlamak için gereken sessizlik bekleme süresidir. `config.yaml` üzerinden iki hazır profil sunulur:
+   - **🎮 Hızlı Diyalog / Oyun Modu (`silence_threshold_sec: 0.40`):** 400 ms sessizlik eşiği — rekabetçi oyun içi diyaloglar ve hızlı ara sahneler için anında tepki.
+   - **🎵 Müzik / Anime / Şarkı Modu (`silence_threshold_sec: 0.75`):** 750 ms sessizlik eşiği — şarkılardaki ve diyaloglardaki nefes payını koruyarak cümlenin erken bölünmesini önler.
 
 ---
 
@@ -153,14 +176,14 @@ Test Ortamı: **Intel Core i7-12700H (14 Çekirdek) + NVIDIA RTX 3050 Ti Laptop 
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | **Ses Yakalama** | WASAPI / PipeWire | Çekirdek Sürücü | **0 MB** | < 4 ms | Bit-perfect Loopback |
 | **VAD (Ses Filtresi)**| Hibrit RMS + Silero VAD (ONNX) | CPU Native | **0 MB** | 0.2 ms | BGM / OST Nöral Ses Ayrıştırma |
-| **STT (Ses Tanıma)** | Alibaba Paraformer / SenseVoice | CPU (4 P-Cores) | **0 MB** | ~115 ms | %98.4 Yüksek Doğruluk |
+| **STT (Ses Tanıma)** | Alibaba Paraformer / SenseVoice | CPU (4 P-Cores) | **0 MB** | ~35–115 ms | %98.4 Yüksek Doğruluk |
 | **MT (Hızlı Çeviri)** | Meta NLLB-200 1.3B INT8 | NVIDIA CUDA | **~1.5 GB** | **~60 ms** | Hızlı, Canlı Diyaloglar |
-| **MT (Edebi Çeviri)**| Google MADLAD-400 3B INT8 | NVIDIA CUDA | **~3.5 GB** | **~200 ms** | Akıcı Edebi SOV Türkçe |
+| **MT (Edebi Çeviri)**| Google MADLAD-400 3B INT8 | NVIDIA CUDA | **~3.2 GB** | **~200 ms** | Akıcı Edebi SOV Türkçe |
 | **UI HUD Arayüzü** | PySide6 Frameless Overlay | Donanım Kompozitörü | **~45 MB** | 60 FPS | Şeffaf, Sinematik Render |
-| **TOPLAM (Hızlı)** | **Paraformer + NLLB 1.3B** | **CPU + GPU Hibrit** | **~1.5 GB** | **~175 ms** | **Ultra Düşük Gecikme (3D Oyuna Hazır)** |
-| **TOPLAM (Edebi)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hibrit** | **~3.5 GB** | **~315 ms** | **Edebi Derinlik (2D / VN / Medya)** |
+| **TOPLAM (Hızlı)** | **SenseVoice + NLLB 1.3B** | **CPU + GPU Hibrit** | **~1.5 GB** | **~95 ms** | **Ultra Düşük Gecikme (3D Oyuna Hazır)** |
+| **TOPLAM (Edebi)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hibrit** | **~3.2 GB** | **~315 ms** | **Edebi Derinlik (2D / VN / Medya)** |
 
-> ⚠️ **4 GB VRAM Tahsis Notu:** 4 GB VRAM'e sahip kartlarda Windows DWM ve masaüstü kompozitörü 400–600 MB VRAM tüketir. **Hızlı Mod (NLLB 1.3B - ~1.5 GB VRAM)**, 3D AAA oyunların 60 FPS akıcılığını koruması için ~2.0 GB VRAM'i boş bırakır. **Edebi Mod (MADLAD 3B - ~3.5 GB VRAM)** ise tüm VRAM havuzunu kullanır; 2D oyunlar, Görsel Romanlar (Visual Novel), emülatörler ve video yayınları için uygundur.
+> ⚠️ **4 GB VRAM Tahsis Notu:** 4 GB VRAM'e sahip kartlarda Windows DWM ve masaüstü kompozitörü 400–600 MB VRAM tüketir. **Hızlı Mod (NLLB 1.3B - ~1.5 GB VRAM)**, 3D AAA oyunların 60 FPS akıcılığını koruması için ~2.0 GB VRAM'i boş bırakır. **Edebi Mod (MADLAD 3B - ~3.2 GB VRAM)** ise tüm VRAM havuzunu kullanır; 2D oyunlar, Görsel Romanlar (Visual Novel), emülatörler ve video yayınları için uygundur.
 
 </details>
 
@@ -168,12 +191,12 @@ Test Ortamı: **Intel Core i7-12700H (14 Çekirdek) + NVIDIA RTX 3050 Ti Laptop 
 
 ## 🎛️ Donanım Esnekliği ve Modüler Model Desteği
 
-| Donanım Seviyesi | Örnek Donanım | Önerilen STT | Önerilen MT (Çeviri) | Ort. Gecikme | Neden Bu Tercih? |
+| Donanım Seviyesi | Örnek Donanım | Önerilen STT | Önerilen MT (Çeviri) | Ort. Saf Çıkarım | Neden Bu Tercih? |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **Giriş / Kısıtlı VRAM** | **RTX 3050 Ti (4GB)**, GTX 1650, RTX 2060 | Paraformer / SenseVoice (0 MB VRAM) | Meta NLLB 1.3B INT8 (3D Oyunlar) / MADLAD 3B INT8 (2D / Medya) | **~175 ms** | NLLB 1.3B: Katı 60 FPS 3D oyunculuk \| MADLAD 3B: Görsel Romanlar & Video için ideal |
+| **Giriş / Kısıtlı VRAM** | **RTX 3050 Ti (4GB)**, GTX 1650, RTX 2060 | SenseVoice / Paraformer (0 MB VRAM) | Meta NLLB 1.3B INT8 (3D Oyunlar) / MADLAD 3B INT8 (2D / Medya) | **~95–175 ms** | NLLB 1.3B: Katı 60 FPS 3D oyunculuk \| MADLAD 3B: Görsel Romanlar & Video için ideal |
 | **Orta Segment** | **RTX 3060 / 4060 (6–8GB)**, RTX 3070 | Whisper Turbo GPU, SenseVoice | Meta NLLB 3.3B INT8, MADLAD 3B | **~140 ms** | Zengin kelime dağarcığı |
-| **Yüksek Güç & İş İstasyonu** | **RTX 4080 / 4090 (16–24GB)**, RTX 3090 | Whisper Large-v3 (FP16), Paraformer | **Qwen 2.5 7B / 14B, MADLAD 3B / 7B, NLLB 3.3B** | **< 85 ms** | Üst düzey LLM kalitesinde canlı çeviri |
-| **Harici E. Kartsız / Laptop** | Intel Core i5/i7/i9, AMD Ryzen, Apple Silicon | SenseVoice ONNX (ONNX Runtime / AVX2 / ARM NEON) | Meta NLLB 600M / 1.3B (CPU INT8) | **~240 ms** | GPU olmadan her yerde çevrimdışı çalışma |
+| **Yüksek Güç & İş İstasyonu** | **RTX 4080 / 4090 (16–24GB)**, RTX 3090 | Whisper Large-v3 (FP16), Paraformer | **Qwen 2.5 7B / 14B, MADLAD 3B / 7B, NLLB 3.3B** | **< 85 ms** | Üst düzey LLM kalitesinde canlı bağlamsal çeviri |
+| **Harici E. Kartsız / Laptop** | Intel Core i5/i7/i9, AMD Ryzen | SenseVoice ONNX (ONNX Runtime / AVX2) | Meta NLLB 600M / 1.3B (CPU INT8) | **~240 ms** | GPU olmadan her yerde çevrimdışı çalışma |
 
 ---
 
@@ -195,7 +218,7 @@ GroundEar/
     │
     ├── mt/                           # 🧠 Nöral Çeviri Modelleri (Machine Translation)
     │   ├── nllb_ct2_1.3b/            # Meta NLLB-200 1.3B (Hızlı Çeviri)
-    │   ├── madlad400_3b_ct2/         # Google MADLAD-400 3B (Edebi Kalite)
+    │   ├── madlad400_3b_ct2/         # Google MADLAD-400 3B (Edebi Kalite - ~3.2 GB)
     │   ├── nllb_ct2_3.3b/            # Meta NLLB-200 3.3B (Geniş Kelime Dağarcığı)
     │   └── qwen25_ct2_1.5b/          # Qwen 2.5 1.5B INT8
     │
@@ -206,7 +229,7 @@ GroundEar/
 </details>
 
 - **Sıfır Kodla Model Değişimi:** İndirdiğiniz CTranslate2 veya ONNX modelini `models/mt/` veya `models/stt/` altına atın; arayüz otomatik olarak algılar ve listeler.
-- **Ollama Entegrasyonu:** Sisteminizde Ollama çalışıyorsa yerel modeller (`qwen2.5`, `llama3.2` vb.) Kontrol Masasında otomatik listelenir.
+- **Ollama Entegrasyonu:** Sisteminizde Ollama çalışıyorsa yerel modeller (`qwen2.5`, `llama3.2` vb.) Kontrol Masasında otomatik listelenir ve diyalog akışını kaybetmemek için kayan bağlam penceresini (sliding context) kullanır.
 
 ---
 
@@ -218,7 +241,7 @@ GroundEar/
 
 ## 🤝 Topluluk Çağrısı & Model Ekosistemi
 
-GroundEar her dil ailesine ölçeklenecek şekilde tasarlanmıştır. Diliniz için hızlı çalışan kuantize bir model (CTranslate2, ONNX, GGUF) test ettiyseniz **[Topluluk Modelleri Başlığı #1](https://github.com/TunahanBasri/GroundEar/issues/1)** üzerinden önerilerinizi paylaşın — detaylı mimari ve test metodolojisi için [docs/architecture/system_architecture.md](architecture/system_architecture.md) ve [docs/benchmarks/benchmark_report.md](benchmarks/benchmark_report.md) sayfalarını inceleyebilirsiniz.
+GroundEar her dil ailesine ölçeklenecek şekilde tasarlanmıştır. Diliniz için hızlı çalışan kuantize bir model (CTranslate2, ONNX, GGUF) test ettiyseniz **[Topluluk Modelleri Başlığı #1](https://github.com/TunahanBasri/GroundEar/issues/1)** üzerinden önerilerinizi paylaşın.
 
 ---
 
@@ -226,10 +249,14 @@ GroundEar her dil ailesine ölçeklenecek şekilde tasarlanmıştır. Diliniz i�
 
 - **Sıfır Ağ Trafiği:** Canlı çalışma sırasında hiçbir internet bağlantısı gerektirmez.
 - **Sıfır Ses Kaydı:** Yakalanan ses tamponları yalnızca uçucu RAM belleğinde geçici olarak tutulur.
-- **Denetlenebilir Kaynak Kodu Açık (Source-Available) Mimari:** Tamamen şeffaf, incelenebilir ve çoğaltılabilir kod tabanı.
+- **Denetlenebilir Kaynağı Görüntülenebilir (Source-Available) Mimari:** Tamamen şeffaf, incelenebilir ve çoğaltılabilir kod tabanı.
 
 ---
 
-## 📄 Lisans & Adil Kullanım Politikası
+## 📄 Lisans & Ticari Başvurular
 
-- **Lisans:** **[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)** (Gayriticari Lisans) altında yayımlanmıştır — Kişisel, oyunculuk, eğitim ve akademik kullanım için ücretsizdir. Ticari kullanım, ücretli yeniden dağıtım veya ticari servislere entegrasyon geliştiricinin ayrı bir ticari lisansına tabidir. Tam yasal şartlar için [`LICENSE`](../LICENSE) belgesini inceleyin.
+GroundEar, **[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)** ile korunmaktadır — **Kaynağı Görüntülenebilir (Source-Available) Topluluk Sürümü**.
+
+- **Kişisel ve Gayriticari Kullanım:** Kişisel oyun oynama, anime/film/dizi izleme, eğitim, inceleme ve gayriticari araştırma için tamamen ücretsizdir.
+- **Ticari Kullanım:** Ticari bir fayda sağlama, kurumsal dağıtım, kapalı paketleme veya ticari servislere entegrasyon geliştiricinin ayrı bir ticari lisansına tabidir.
+- **Ticari Lisanslama İletişimi:** Geliştiriciyle doğrudan **[GitHub Sponsors / Profil](https://github.com/TunahanBasri)** üzerinden iletişime geçebilirsiniz. Ayrıntılı yasal şartlar için [`LICENSE`](../LICENSE) belgesini inceleyin.
