@@ -1418,11 +1418,25 @@ class ControlPanel(QWidget):
         if hasattr(self, "lbl_stt_title"):
             self.lbl_stt_title.setText(t("section_stt"))
         if hasattr(self, "btn_download_stt"):
-            self.btn_download_stt.setText(t("btn_add_model"))
+            self.btn_download_stt.setText(t("btn_model_hub"))
         if hasattr(self, "lbl_engine_title"):
             self.lbl_engine_title.setText(t("section_mt"))
         if hasattr(self, "btn_download_model"):
-            self.btn_download_model.setText(t("btn_add_model"))
+            self.btn_download_model.setText(t("btn_model_hub"))
+        if hasattr(self, "_mt_dlg") and self._mt_dlg is not None:
+            try:
+                self._mt_dlg.close()
+                self._mt_dlg.deleteLater()
+            except Exception:
+                pass
+            self._mt_dlg = None
+        if hasattr(self, "_stt_dlg") and self._stt_dlg is not None:
+            try:
+                self._stt_dlg.close()
+                self._stt_dlg.deleteLater()
+            except Exception:
+                pass
+            self._stt_dlg = None
         if hasattr(self, "lbl_view_title"):
             self.lbl_view_title.setText(t("section_view"))
         if hasattr(self, "lbl_font_header"):
@@ -1709,16 +1723,15 @@ class ControlPanel(QWidget):
         """Sadece Ses Tanıma (STT) modellerini içeren 1x3 bağımsız pencereyi açar."""
         try:
             from groundear.ui.model_downloader import STTDownloaderDialog
-            create_new = True
             if hasattr(self, "_stt_dlg") and self._stt_dlg is not None:
                 try:
-                    self._stt_dlg.isVisible()
-                    create_new = False
-                except RuntimeError:
-                    create_new = True
-            if create_new:
-                self._stt_dlg = STTDownloaderDialog(self)
-                self._stt_dlg.model_installed_signal.connect(lambda m_id: self.populate_stt_engines(select_id=m_id))
+                    self._stt_dlg.close()
+                    self._stt_dlg.deleteLater()
+                except Exception:
+                    pass
+                self._stt_dlg = None
+            self._stt_dlg = STTDownloaderDialog(self)
+            self._stt_dlg.model_installed_signal.connect(lambda m_id: self.populate_stt_engines(select_id=m_id))
             self._stt_dlg.show()
             self._stt_dlg.activateWindow()
             self._stt_dlg.raise_()
@@ -1729,16 +1742,15 @@ class ControlPanel(QWidget):
         """Sadece Çeviri (MT) modellerini içeren 1x4 bağımsız pencereyi açar."""
         try:
             from groundear.ui.model_downloader import MTDownloaderDialog
-            create_new = True
             if hasattr(self, "_mt_dlg") and self._mt_dlg is not None:
                 try:
-                    self._mt_dlg.isVisible()
-                    create_new = False
-                except RuntimeError:
-                    create_new = True
-            if create_new:
-                self._mt_dlg = MTDownloaderDialog(self)
-                self._mt_dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
+                    self._mt_dlg.close()
+                    self._mt_dlg.deleteLater()
+                except Exception:
+                    pass
+                self._mt_dlg = None
+            self._mt_dlg = MTDownloaderDialog(self)
+            self._mt_dlg.model_installed_signal.connect(lambda m_id: self.populate_mt_engines(select_id=m_id))
             self._mt_dlg.show()
             self._mt_dlg.activateWindow()
             self._mt_dlg.raise_()
