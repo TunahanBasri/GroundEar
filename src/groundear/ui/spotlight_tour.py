@@ -213,6 +213,15 @@ class SpotlightTourWidget(QWidget):
 
         self.current_step_idx = step_idx
         step = self.steps[step_idx]
+
+        # Adıma özel hazırlık hook'u (örn: Sekme değiştirme)
+        on_enter = step.get("on_enter")
+        if callable(on_enter):
+            try:
+                on_enter()
+            except Exception:
+                pass
+
         target_widget = step.get("widget")
 
         if not target_widget or not target_widget.isVisible():

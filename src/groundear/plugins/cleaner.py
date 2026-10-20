@@ -64,13 +64,16 @@ def clean_llm_translation(raw_text: str, source_text: str = "") -> str:
     if cleaned_line.lower() in ["çeviri", "ceviri", "altyazı", "altyazi", "translation", "subtitles"]:
         return ""
 
-    # NLLB tekil mırıldanma ("嗯", "哦") halüsinasyonunu ele: Kaynakta 'bilmiyorum' yoksa 'Bilmiyorum' yazma
+    # NLLB / MADLAD tekil mırıldanma ("嗯", "哦") halüsinasyonunu ele: Kaynakta 'bilmiyorum' yoksa 'Bilmiyorum' yazma
     norm_candidate = cleaned_line.lower().strip(" .!?-")
     if norm_candidate == "bilmiyorum":
         if source_text and not any(kw in source_text for kw in ["不知", "不懂", "明白", "清楚"]):
             return ""
     elif norm_candidate in ["aman tanrım", "aman tanrım - ne"]:
         if source_text and not any(kw in source_text for kw in ["天", "神", "天哪", "老天", "我的天"]):
+            return ""
+    elif any(rel_term in norm_candidate for rel_term in ["kur'an", "kuran", "kuran-ı kerim", "ayet", "sure ", "incil", "tevrat"]):
+        if source_text and not any(kw in source_text for kw in ["古兰", "经", "圣经", "真主", "安拉", "穆斯林"]):
             return ""
 
     # Ardışık tekrar eden kelimeleri/halüsinasyonları temizle (Örn: Prens, Prens, Prens...)

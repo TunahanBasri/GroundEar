@@ -20,8 +20,8 @@ class MADLAD400Translator(UniversalCT2Translator):
         target_lang: str = "tr",
         model_dir: Optional[str] = None,
         config: Dict[str, Any] = None,
-        beam_size: int = 2,
-        repetition_penalty: float = 1.2,
+        beam_size: Optional[int] = None,
+        repetition_penalty: Optional[float] = None,
         compute_type: str = "default",
         inter_threads: int = 1,
         intra_threads: int = 4

@@ -953,28 +953,35 @@ class ControlPanel(QWidget):
                 steps = [
                     {
                         "widget": self.combo_devices,
-                        "title": "1/5: Ses Kaynağı",
+                        "title": "1/6: Ses Kaynağı",
                         "desc": "Oyun veya video sesini yakalamak için sistem hoparlörünü (Loopback) buradan seçin."
                     },
                     {
                         "widget": self.audio_bar,
-                        "title": "2/5: Ses Düzeyi",
+                        "title": "2/6: Ses Düzeyi",
                         "desc": "Oyun veya video başladığında bu çubuğun hareket ettiğini doğrulayarak ses sinyalini kontrol edin."
                     },
                     {
                         "widget": self.combo_vad_profile,
-                        "title": "3/5: VAD Profili",
+                        "title": "3/6: VAD Profili",
                         "desc": "Hızlı oyun diyalogları için 'Oyun (400ms)', anime veya şarkılar için 'Müzik (750ms)' seçin."
                     },
                     {
                         "widget": self.combo_tgt_lang,
-                        "title": "4/5: Dil Ayarı",
+                        "title": "4/6: Dil Ayarı",
                         "desc": "Orijinal ses dilini ve altyazının anlık çevrileceği hedef dili buradan belirleyin."
                     },
                     {
+                        "widget": self.btn_download_model,
+                        "title": "5/6: Model Yöneticisi",
+                        "desc": "Çeviriye başlamadan önce buradan gerekli ses tanıma ve çeviri yapay zeka modellerini tek tıkla indirin veya kontrol edin.",
+                        "on_enter": lambda: (self.tabs.setCurrentIndex(1), QApplication.processEvents())
+                    },
+                    {
                         "widget": self.btn_toggle,
-                        "title": "5/5: Canlı Çeviriyi Başlat",
-                        "desc": "Hazırsınız! Bu butona tıklayarak şeffaf altyazıyı açın ve çeviriyi başlatın."
+                        "title": "6/6: Canlı Çeviriyi Başlat",
+                        "desc": "Hazırsınız! Modeller hazır olduğunda bu butona tıklayarak şeffaf altyazıyı açın ve çeviriyi başlatın.",
+                        "on_enter": lambda: (self.tabs.setCurrentIndex(0), QApplication.processEvents())
                     }
                 ]
                 self.tour_widget = SpotlightTourWidget(self, steps=steps)
@@ -2008,6 +2015,31 @@ class ControlPanel(QWidget):
                 self.combo_engines.blockSignals(False)
 
     def _toggle_stream(self):
+        if not self.is_active:
+            # Başlatmadan önce modellerin kurulu olduğunu doğrula
+            stt_sel = self.combo_stt.currentData() if hasattr(self, "combo_stt") else None
+            eng_sel = self.combo_engines.currentData() if hasattr(self, "combo_engines") else None
+            missing = False
+            if not stt_sel or stt_sel == "__add_stt__":
+                missing = True
+            elif not eng_sel or eng_sel == "__add_mt__":
+                missing = True
+            else:
+                try:
+                    from groundear.core.model_manager import get_installed_local_models
+                    installed = get_installed_local_models()
+                    if not installed.get("stt") or not installed.get("mt"):
+                        missing = True
+                except Exception:
+                    pass
+
+            if missing:
+                # Modeller henüz inmemiş: Hata yerine Modeller sekmesine geçip indiriciyi aç
+                self.tabs.setCurrentIndex(1)
+                self.set_engine_status("busy", "Lütfen önce model indirin")
+                self._open_model_downloader("stt" if not (stt_sel and stt_sel != "__add_stt__") else "mt")
+                return
+
         self.is_active = not self.is_active
         if self.is_active:
             self.btn_toggle.setText(t("btn_stop"))

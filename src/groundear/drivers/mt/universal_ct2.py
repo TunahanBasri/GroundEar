@@ -58,8 +58,8 @@ class UniversalCT2Translator(BaseTranslator):
         device: str = "auto",
         config: Dict[str, Any] = None,
         model_dir: Optional[Any] = None,
-        beam_size: int = 2,
-        repetition_penalty: float = 1.25,
+        beam_size: Optional[int] = None,
+        repetition_penalty: Optional[float] = None,
         model_family: Optional[str] = None
     ):
         super().__init__(source_lang, target_lang, config)
@@ -69,9 +69,16 @@ class UniversalCT2Translator(BaseTranslator):
         else:
             self.model_dir = get_model_path("mt", model_name)
         self.compute_type = compute_type
-        # Greedy search uydurmalarını ve döngülerini (Ah Nadine vb.) önleme
-        self.beam_size = max(2, int(beam_size))
-        self.repetition_penalty = max(1.20, float(repetition_penalty))
+        # Çözümleme (decoding) ayarları: config.yaml > translation altından okunur.
+        # NMT'de repetition_penalty meşru tekrar eden alt-kelimeleri (Türkçe ekler,
+        # noktalama) de cezalandırır; döngü koruması için no_repeat_ngram_size kullanılır.
+        tr_cfg = (config or {}).get("translation", {}) or {}
+        self.beam_size = max(1, int(beam_size if beam_size is not None else tr_cfg.get("beam_size", 2)))
+        self.repetition_penalty = float(repetition_penalty if repetition_penalty is not None else tr_cfg.get("repetition_penalty", 1.0))
+        self.no_repeat_ngram_size = int(tr_cfg.get("no_repeat_ngram_size", 3))
+        # Çıktı uzunluğu kaynakla orantılı sınırlanır: max_len = a * kaynak_token + b
+        self.max_len_a = float(tr_cfg.get("max_len_a", 3.0))
+        self.max_len_b = int(tr_cfg.get("max_len_b", 10))
         self.model_family = model_family or self._detect_model_family()
         self.translator = None
         self.sp = None
@@ -216,6 +223,16 @@ class UniversalCT2Translator(BaseTranslator):
         except Exception:
             return text.strip()
 
+    def _decode_kwargs(self, n_src_tokens: int) -> Dict[str, Any]:
+        """Tüm model aileleri için ortak CTranslate2 çözümleme parametreleri."""
+        max_len = int(self.max_len_a * max(1, n_src_tokens) + self.max_len_b)
+        return {
+            "beam_size": self.beam_size,
+            "repetition_penalty": self.repetition_penalty,
+            "no_repeat_ngram_size": self.no_repeat_ngram_size,
+            "max_decoding_length": max(8, min(128, max_len)),
+        }
+
     def translate_batch(self, texts: List[str]) -> List[str]:
         """Birden fazla metni toplu olarak çevirir."""
         if not texts:
@@ -241,10 +258,8 @@ class UniversalCT2Translator(BaseTranslator):
                 tokens = self.sp.encode(full_input, out_type=str)
                 results = self.translator.translate_batch(
                     [tokens],
-                    beam_size=self.beam_size,
-                    repetition_penalty=self.repetition_penalty,
-                    max_decoding_length=64,
-                    replace_unknowns=True
+                    replace_unknowns=True,
+                    **self._decode_kwargs(len(tokens))
                 )
                 out_tokens = results[0].hypotheses[0]
                 out_text = self.sp.decode(out_tokens).strip()
@@ -264,9 +279,7 @@ class UniversalCT2Translator(BaseTranslator):
                     results = self.translator.translate_batch(
                         [source_tokens],
                         target_prefix=[target_prefix],
-                        beam_size=self.beam_size,
-                        repetition_penalty=self.repetition_penalty,
-                        max_decoding_length=64
+                        **self._decode_kwargs(len(source_tokens))
                     )
                     out_tokens = results[0].hypotheses[0]
                     if target_prefix[0] in out_tokens:
@@ -278,8 +291,7 @@ class UniversalCT2Translator(BaseTranslator):
                     results = self.translator.translate_batch(
                         [tokens],
                         target_prefix=[[nllb_target]],
-                        beam_size=self.beam_size,
-                        repetition_penalty=self.repetition_penalty
+                        **self._decode_kwargs(len(tokens))
                     )
                     raw_out = self.sp.decode(results[0].hypotheses[0]).strip()
                     return self._postprocess(raw_out, clean_text)
@@ -289,9 +301,7 @@ class UniversalCT2Translator(BaseTranslator):
                 tokens = self.sp.encode(clean_text, out_type=str)
                 results = self.translator.translate_batch(
                     [tokens],
-                    beam_size=self.beam_size,
-                    repetition_penalty=self.repetition_penalty,
-                    max_decoding_length=64
+                    **self._decode_kwargs(len(tokens))
                 )
                 raw_out = self.sp.decode(results[0].hypotheses[0]).strip()
                 return self._postprocess(raw_out, clean_text)
@@ -300,9 +310,7 @@ class UniversalCT2Translator(BaseTranslator):
                 source_tokens = self.hf_tokenizer.convert_ids_to_tokens(self.hf_tokenizer.encode(clean_text))
                 results = self.translator.translate_batch(
                     [source_tokens],
-                    beam_size=self.beam_size,
-                    repetition_penalty=self.repetition_penalty,
-                    max_decoding_length=64
+                    **self._decode_kwargs(len(source_tokens))
                 )
                 raw_out = self.hf_tokenizer.decode(self.hf_tokenizer.convert_tokens_to_ids(results[0].hypotheses[0])).strip()
                 return self._postprocess(raw_out, clean_text)

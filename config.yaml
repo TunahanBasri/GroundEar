@@ -37,6 +37,12 @@ translation:
   source_lang: "zh"       # "zh" | "en" | "ja" | "ko" | "auto"
   target_lang: "tr"       # "tr" (Türkçe) | "en" | "de" vb.
   engine: "nllb_ct2_1.3b" # Varsayılan başlangıç çeviri modeli
+  # CTranslate2 çözümleme ayarları (MADLAD / NLLB)
+  beam_size: 2               # 1 = en hızlı (greedy), 2-4 = daha isabetli
+  repetition_penalty: 1.0    # NMT'de 1.0 önerilir; döngüleri no_repeat_ngram_size engeller
+  no_repeat_ngram_size: 3
+  max_len_a: 3.0             # Çıktı token sınırı = a * kaynak_token + b
+  max_len_b: 10
 
 # Bu dağıtımda yalnızca hafif SenseVoice STT modeli bulunur.
 stt:

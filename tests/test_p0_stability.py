@@ -187,14 +187,19 @@ def test_onboarding_and_ux_stability():
     assert hasattr(SpotlightTourWidget, "start_tour"), "SpotlightTourWidget.start_tour bulunamadı!"
     assert hasattr(SpotlightTourWidget, "skip_tour"), "SpotlightTourWidget.skip_tour bulunamadı!"
 
-    # 2. UniversalCT2Translator Greedy Search koruma parametreleri
+    # 2. UniversalCT2Translator NMT çözümleme ve dinamik ölçekleme mimarisi
     from groundear.drivers.mt.universal_ct2 import UniversalCT2Translator
+    assert hasattr(UniversalCT2Translator, "_decode_kwargs"), "UniversalCT2Translator._decode_kwargs bulunamadı!"
     translator = UniversalCT2Translator.__new__(UniversalCT2Translator)
-    sig = inspect.signature(UniversalCT2Translator.__init__)
-    beam_default = sig.parameters["beam_size"].default
-    rep_default = sig.parameters["repetition_penalty"].default
-    assert beam_default >= 2, f"beam_size varsayılanı en az 2 olmalıdır (Bulunan: {beam_default})"
-    assert rep_default >= 1.2, f"repetition_penalty varsayılanı en az 1.2 olmalıdır (Bulunan: {rep_default})"
+    translator.beam_size = 2
+    translator.repetition_penalty = 1.0
+    translator.no_repeat_ngram_size = 3
+    translator.max_len_a = 3.0
+    translator.max_len_b = 10
+    kwargs_short = translator._decode_kwargs(1)
+    kwargs_long = translator._decode_kwargs(20)
+    assert kwargs_short["max_decoding_length"] < kwargs_long["max_decoding_length"], "Dinamik uzunluk ölçeklemesi çalışmıyor!"
+    assert kwargs_short["no_repeat_ngram_size"] == 3, "NMT döngü koruyucu no_repeat_ngram_size 3 olmalıdır!"
 
     # 3. ModernSubtitleWidget Smart Roll tamponu
     from groundear.ui.overlay import ModernSubtitleWidget
