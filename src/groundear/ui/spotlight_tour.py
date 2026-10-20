@@ -171,7 +171,7 @@ class SpotlightTourWidget(QWidget):
             border: none;
         """)
 
-        self.lbl_card_hint = QLabel("👉 Devam etmek için aydınlatılan alana tıkla")
+        self.lbl_card_hint = QLabel("👉 Devam etmek için tıkla")
         self.lbl_card_hint.setStyleSheet("""
             color: #A1A1AA;
             font-size: 10px;
@@ -181,9 +181,33 @@ class SpotlightTourWidget(QWidget):
             margin-top: 4px;
         """)
 
+        # İleri / Bitir Butonu
+        action_row = QHBoxLayout()
+        action_row.setContentsMargins(0, 4, 0, 0)
+        action_row.addWidget(self.lbl_card_hint)
+        action_row.addStretch()
+        self.btn_next = QPushButton("Sonraki →", self.card)
+        self.btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_next.setStyleSheet("""
+            QPushButton {
+                background-color: #4F46E5;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 6px;
+                padding: 4px 12px;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            QPushButton:hover {
+                background-color: #4338CA;
+            }
+        """)
+        self.btn_next.clicked.connect(self._advance_step)
+        action_row.addWidget(self.btn_next)
+
         card_layout.addWidget(self.lbl_card_title)
         card_layout.addWidget(self.lbl_card_desc)
-        card_layout.addWidget(self.lbl_card_hint)
+        card_layout.addLayout(action_row)
 
         self._update_skip_button_pos()
         self.hide()
@@ -204,6 +228,14 @@ class SpotlightTourWidget(QWidget):
         self.raise_()
         self.setFocus()
         self._show_step(0)
+
+    def _advance_step(self):
+        """Sonraki tura ilerler veya son adımdaysa turu tamamlar."""
+        next_idx = self.current_step_idx + 1
+        if next_idx < len(self.steps):
+            self._show_step(next_idx)
+        else:
+            self.complete_tour()
 
     def _show_step(self, step_idx: int):
         """Belirtilen adımı gösterir, hedef bileşenin koordinatlarını hesaplar."""
@@ -241,6 +273,15 @@ class SpotlightTourWidget(QWidget):
         # Kart içeriğini güncelle
         self.lbl_card_title.setText(step.get("title", f"Adım {step_idx + 1}/{len(self.steps)}"))
         self.lbl_card_desc.setText(step.get("desc", ""))
+
+        is_last = (step_idx == len(self.steps) - 1)
+        if is_last:
+            self.btn_next.setText(step.get("btn_text", "Turu Tamamla"))
+            self.lbl_card_hint.setText("👉 Bitirmek için tıkla")
+        else:
+            self.btn_next.setText(step.get("btn_text", "Sonraki →"))
+            self.lbl_card_hint.setText("👉 Devam etmek için tıkla")
+
         self.card.adjustSize()
 
         # Kart konumlandırması: Hedefin altına yerleştir; sığmıyorsa üstüne al
@@ -317,12 +358,7 @@ class SpotlightTourWidget(QWidget):
         """
         pos = event.position()
         if self.target_rect.contains(pos):
-            # Hedef bileşene tıklandı: Sonraki adıma geç
-            next_idx = self.current_step_idx + 1
-            if next_idx < len(self.steps):
-                self._show_step(next_idx)
-            else:
-                self.complete_tour()
+            self._advance_step()
         else:
             # Boş alana tıklandı, widget üzerinde işlem yapılmaz
             event.accept()

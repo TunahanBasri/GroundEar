@@ -972,16 +972,16 @@ class ControlPanel(QWidget):
                         "desc": "Orijinal ses dilini ve altyazının anlık çevrileceği hedef dili buradan belirleyin."
                     },
                     {
-                        "widget": self.btn_download_model,
-                        "title": "5/6: Model Yöneticisi",
-                        "desc": "Çeviriye başlamadan önce buradan gerekli ses tanıma ve çeviri yapay zeka modellerini tek tıkla indirin veya kontrol edin.",
-                        "on_enter": lambda: (self.tabs.setCurrentIndex(1), QApplication.processEvents())
+                        "widget": self.btn_overlay,
+                        "title": "5/6: Altyazı Penceresi",
+                        "desc": "Masaüstündeki şeffaf altyazı çubuğunun görünürlüğünü buradan dilediğiniz zaman açıp kapatabilirsiniz."
                     },
                     {
-                        "widget": self.btn_toggle,
-                        "title": "6/6: Canlı Çeviriyi Başlat",
-                        "desc": "Hazırsınız! Modeller hazır olduğunda bu butona tıklayarak şeffaf altyazıyı açın ve çeviriyi başlatın.",
-                        "on_enter": lambda: (self.tabs.setCurrentIndex(0), QApplication.processEvents())
+                        "widget": self.btn_download_model,
+                        "title": "6/6: Model Yöneticisi",
+                        "desc": "Çeviriye başlamadan önce buradan gerekli konuşma tanıma ve çeviri modellerinizi tek tıkla indirin. Modeller indikten sonra ana ekrandaki 'Canlı Çeviriyi Başlat' butonuyla çeviriyi başlatabilirsiniz.",
+                        "btn_text": "Anladım, Modelleri Göster",
+                        "on_enter": lambda: (self.tabs.setCurrentIndex(1), QApplication.processEvents())
                     }
                 ]
                 self.tour_widget = SpotlightTourWidget(self, steps=steps)
