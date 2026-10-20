@@ -72,13 +72,131 @@ def is_turkish_system() -> bool:
         return False
 
 
-class BootstrapperGUI:
-    """Son kullanıcıya kurulum ilerlemesini gösteren modern pencere."""
+import os
+import sys
+import re
+import subprocess
+import zipfile
+import urllib.request
+import urllib.error
+import threading
+import time
+from pathlib import Path
 
-    # Apple iOS / macOS Modern Glass Dark renk paleti
+# tkinter GUI (Python stdlib — harici paket değil)
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+# ── Sabitler ──────────────────────────────────────────────────
+PYTHON_VERSION = "3.12.7"
+PYTHON_ZIP_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
+GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
+
+# Dizin hesaplama: 
+# Frozen EXE ise: Eğer exe dist/ içindeyse projenin kök dizinini (bir üst klasörü) otomatik tespit et
+if getattr(sys, "frozen", False):
+    exe_dir = Path(os.path.dirname(os.path.abspath(sys.executable)))
+    if (exe_dir / "src" / "main.py").exists():
+        ROOT = exe_dir
+    elif (exe_dir.parent / "src" / "main.py").exists():
+        ROOT = exe_dir.parent
+    else:
+        ROOT = exe_dir
+else:
+    script_dir = Path(os.path.dirname(os.path.abspath(__file__)))
+    if (script_dir.parent / "src" / "main.py").exists():
+        ROOT = script_dir.parent
+    else:
+        ROOT = script_dir
+
+RUNTIME_DIR = ROOT / "_runtime"
+PYTHON_EXE = RUNTIME_DIR / "python.exe"
+PIP_EXE = RUNTIME_DIR / "Scripts" / "pip.exe"
+READY_MARKER = RUNTIME_DIR / ".ready"
+REQUIREMENTS = ROOT / "requirements.txt"
+MAIN_PY = ROOT / "src" / "main.py"
+
+
+# ══════════════════════════════════════════════════════════════
+# GUI: Kurulum İlerleme Penceresi (Modern Dark Glass Dark Teması)
+# ══════════════════════════════════════════════════════════════
+
+def is_turkish_system() -> bool:
+    """Sistem dilinin Türkçe olup olmadığını kontrol eder."""
+    try:
+        import locale
+        loc = os.environ.get("LANG", "") or os.environ.get("LC_ALL", "")
+        if not loc:
+            try:
+                loc = locale.getlocale()[0] or ""
+            except Exception:
+                loc = ""
+        if not loc:
+            try:
+                loc = getattr(locale, "getdefaultlocale", lambda: ("", ""))()[0] or ""
+            except Exception:
+                loc = ""
+        return loc.lower().startswith("tr")
+    except Exception:
+        return False
+
+
+def clean_pip_message(line: str, is_tr: bool = True) -> tuple[str, bool]:
+    """
+    Pip ham çıktısını son kullanıcıya güven veren temiz duruma çevirir.
+    Dosya yollarını (C:\\Users\\...) asla arayüze yansıtmaz.
+    (temiz_mesaj, onemli_paket_mi) döner.
+    """
+    if not line:
+        return "", False
+    
+    # Ham kullanıcı dosya yollarını filtrele
+    if re.search(r"[a-zA-Z]:\\[Uu]sers\\", line) or "AppData" in line:
+        return "", False
+
+    line_clean = line.strip()
+
+    # Paket indirme: Collecting <pkg>
+    m = re.search(r"Collecting\s+([a-zA-Z0-9_\-\.]+)", line_clean)
+    if m:
+        pkg = m.group(1).split("=")[0].split("<")[0].split(">")[0]
+        msg = f"Paket indiriliyor: {pkg}" if is_tr else f"Downloading package: {pkg}"
+        return msg, True
+
+    # Paket kurma: Installing collected packages: <pkgs>
+    m = re.search(r"Installing collected packages:\s*(.*)", line_clean)
+    if m:
+        pkgs = [p.strip() for p in m.group(1).split(",") if p.strip()]
+        display_pkgs = ", ".join(pkgs[:3])
+        if len(pkgs) > 3:
+            display_pkgs += f" (+{len(pkgs)-3})"
+        msg = f"Yapay zeka motorları kuruluyor: {display_pkgs}" if is_tr else f"Installing AI runtime: {display_pkgs}"
+        return msg, True
+
+    # Derleme veya doğrulama
+    m = re.search(r"Requirement already satisfied:\s*([a-zA-Z0-9_\-\.]+)", line_clean)
+    if m:
+        pkg = m.group(1).split("=")[0].split("<")[0]
+        msg = f"Doğrulandı: {pkg}" if is_tr else f"Verified: {pkg}"
+        return msg, False
+
+    m = re.search(r"Building wheel for\s+([a-zA-Z0-9_\-\.]+)", line_clean)
+    if m:
+        pkg = m.group(1)
+        msg = f"Derleniyor: {pkg}" if is_tr else f"Compiling: {pkg}"
+        return msg, True
+
+    return "", False
+
+
+class BootstrapperGUI:
+    """Tek pencereli, Modern Dark Glass Dark temalı karşılama ve kurulum arayüzü."""
+
     BG = "#1C1C1E"
     SURFACE = "#2C2C2E"
+    SURFACE_HOVER = "#3A3A3C"
     ACCENT = "#0A84FF"
+    ACCENT_HOVER = "#0071E3"
     GREEN = "#30D158"
     RED = "#FF3B30"
     TEXT = "#FFFFFF"
@@ -87,17 +205,21 @@ class BootstrapperGUI:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("GroundEar")
-        self.root.geometry("520x310")
+        self.root.geometry("540x330")
         self.root.resizable(False, False)
         self.root.configure(bg=self.BG)
         self.cancel_event = threading.Event()
         self.current_proc = None
         self.is_tr = is_turkish_system()
+        self.in_welcome = True
+        self.on_start_setup = None
+        self._closed = False
+        self._progress_val = 0
 
         # Pencereyi ekranın ortasına konumlandır
         self.root.update_idletasks()
-        w = 520
-        h = 310
+        w = 540
+        h = 330
         x = (self.root.winfo_screenwidth() // 2) - (w // 2)
         y = (self.root.winfo_screenheight() // 2) - (h // 2)
         self.root.geometry(f"{w}x{h}+{x}+{y}")
@@ -110,7 +232,7 @@ class BootstrapperGUI:
         except Exception:
             pass
 
-        # ── Dil Değiştirici Buton (Top-Right Language Switcher) ──
+        # ── Dil Değiştirici Buton (Sağ Üst) ──
         self.btn_lang = tk.Button(
             self.root,
             text="English" if self.is_tr else "Türkçe",
@@ -118,7 +240,7 @@ class BootstrapperGUI:
             fg="#9CA3AF",
             bg=self.SURFACE,
             activeforeground="#FFFFFF",
-            activebackground="#2C2C2E",
+            activebackground=self.SURFACE_HOVER,
             relief="flat",
             padx=8,
             pady=2,
@@ -127,36 +249,141 @@ class BootstrapperGUI:
         )
         self.btn_lang.place(relx=1.0, rely=0.0, x=-14, y=14, anchor="ne")
 
-        # ── Başlık ──
+        # ── 1. KARŞILAMA GÖRÜNÜMÜ (Welcome View) ──
+        self.frame_welcome = tk.Frame(self.root, bg=self.BG)
+        self._init_welcome_ui()
+
+        # ── 2. İLERLEME GÖRÜNÜMÜ (Progress View) ──
+        self.frame_progress = tk.Frame(self.root, bg=self.BG)
+        self._init_progress_ui()
+
+        # Başlangıçta karşılama kartını göster
+        self.frame_welcome.pack(fill="both", expand=True)
+
+        # Pencere kapatma protokolü
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _init_welcome_ui(self):
+        """Kullanıcıyı karşılayan şık ve modern koyu kart."""
         tk.Label(
-            self.root, text="GroundEar",
+            self.frame_welcome, text="GroundEar",
             font=("Segoe UI", 18, "bold"), fg=self.TEXT, bg=self.BG
-        ).pack(pady=(20, 2))
+        ).pack(pady=(22, 2))
 
         tagline = "Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
-        self.lbl_tagline = tk.Label(
-            self.root, text=tagline,
+        self.lbl_welcome_tagline = tk.Label(
+            self.frame_welcome, text=tagline,
             font=("Segoe UI", 10), fg=self.TEXT_MUTED, bg=self.BG
         )
-        self.lbl_tagline.pack()
+        self.lbl_welcome_tagline.pack()
 
-        # ── Durum Metni ──
-        initial_status = "Hazırlanıyor..." if self.is_tr else "Initializing environment..."
-        self.status_var = tk.StringVar(value=initial_status)
+        # Şık Bilgilendirme Kartı
+        card = tk.Frame(self.frame_welcome, bg=self.SURFACE, padx=20, pady=16)
+        card.pack(fill="x", padx=32, pady=(18, 16))
+
+        card_title = "İzole Çalışma Ortamı Kurulumu" if self.is_tr else "Isolated Runtime Environment Setup"
+        self.lbl_card_title = tk.Label(
+            card, text=card_title,
+            font=("Segoe UI", 11, "bold"), fg=self.TEXT, bg=self.SURFACE
+        )
+        self.lbl_card_title.pack(anchor="w", pady=(0, 6))
+
+        desc = (
+            "GroundEar bağımsız ve izole bir yapay zeka çalışma ortamı (~350 MB) gerektirir.\n"
+            "Kuruluma başlamak istiyor musunuz?"
+            if self.is_tr else
+            "GroundEar requires an isolated and lightweight AI runtime environment (~350 MB).\n"
+            "Would you like to start the installation now?"
+        )
+        self.lbl_card_desc = tk.Label(
+            card, text=desc,
+            font=("Segoe UI", 9), fg="#D1D1D6", bg=self.SURFACE,
+            justify="left", wraplength=430
+        )
+        self.lbl_card_desc.pack(anchor="w")
+
+        # Butonlar Satırı: [Kuruluma Başla] ve [İptal]
+        btn_box = tk.Frame(self.frame_welcome, bg=self.BG)
+        btn_box.pack(pady=(4, 12))
+
+        self.btn_start = tk.Button(
+            btn_box,
+            text="Kuruluma Başla" if self.is_tr else "Start Setup",
+            font=("Segoe UI", 10, "bold"),
+            fg="#FFFFFF",
+            bg=self.ACCENT,
+            activeforeground="#FFFFFF",
+            activebackground=self.ACCENT_HOVER,
+            relief="flat",
+            padx=20,
+            pady=5,
+            cursor="hand2",
+            command=self._on_start_clicked,
+        )
+        self.btn_start.pack(side="left", padx=8)
+
+        self.btn_welcome_cancel = tk.Button(
+            btn_box,
+            text="İptal" if self.is_tr else "Cancel",
+            font=("Segoe UI", 10),
+            fg="#D1D1D6",
+            bg=self.SURFACE,
+            activeforeground="#FFFFFF",
+            activebackground=self.SURFACE_HOVER,
+            relief="flat",
+            padx=16,
+            pady=5,
+            cursor="hand2",
+            command=self._on_close,
+        )
+        self.btn_welcome_cancel.pack(side="left", padx=8)
+
+        # Alt Lisans Bilgisi
+        footer_txt = (
+            "Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli"
+            if self.is_tr else
+            "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
+        )
+        self.lbl_welcome_footer = tk.Label(
+            self.frame_welcome,
+            text=footer_txt,
+            font=("Segoe UI", 8),
+            fg="#636366",
+            bg=self.BG,
+        )
+        self.lbl_welcome_footer.pack(side="bottom", pady=(0, 8))
+
+    def _init_progress_ui(self):
+        """Kurulum başladığında görüntülenen akıcı ilerleme görünümü."""
+        tk.Label(
+            self.frame_progress, text="GroundEar",
+            font=("Segoe UI", 18, "bold"), fg=self.TEXT, bg=self.BG
+        ).pack(pady=(22, 2))
+
+        tagline = "Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
+        self.lbl_prog_tagline = tk.Label(
+            self.frame_progress, text=tagline,
+            font=("Segoe UI", 10), fg=self.TEXT_MUTED, bg=self.BG
+        )
+        self.lbl_prog_tagline.pack()
+
+        # Durum Metni
+        self.status_var = tk.StringVar(value="Kurulum hazırlanıyor...")
         self.lbl_status = tk.Label(
-            self.root, textvariable=self.status_var,
+            self.frame_progress, textvariable=self.status_var,
             font=("Segoe UI", 11, "bold"), fg=self.ACCENT, bg=self.BG
         )
         self.lbl_status.pack(pady=(16, 4))
 
-        # ── Alt Durum (Detay) ──
+        # Alt Detay Metni
         self.detail_var = tk.StringVar(value="")
-        tk.Label(
-            self.root, textvariable=self.detail_var,
+        self.lbl_detail = tk.Label(
+            self.frame_progress, textvariable=self.detail_var,
             font=("Segoe UI", 9), fg=self.TEXT_MUTED, bg=self.BG
-        ).pack()
+        )
+        self.lbl_detail.pack()
 
-        # ── İlerleme Çubuğu ──
+        # İlerleme Çubuğu
         style = ttk.Style()
         style.theme_use("default")
         style.configure(
@@ -168,62 +395,86 @@ class BootstrapperGUI:
             darkcolor=self.ACCENT,
         )
         self.progress = ttk.Progressbar(
-            self.root, length=440, mode="determinate",
+            self.frame_progress, length=440, mode="determinate",
             style="Custom.Horizontal.TProgressbar"
         )
-        self.progress.pack(pady=(10, 8))
+        self.progress.pack(pady=(12, 10))
 
-        # ── İptal Et Butonu & Alt Bilgi ──
-        btn_frame = tk.Frame(self.root, bg=self.BG)
-        btn_frame.pack(pady=(0, 8))
-
-        cancel_txt = "İptal Et" if self.is_tr else "Cancel"
+        # İptal Butonu
         self.btn_cancel = tk.Button(
-            btn_frame,
-            text=cancel_txt,
+            self.frame_progress,
+            text="İptal Et" if self.is_tr else "Cancel",
             font=("Segoe UI", 9),
             fg="#D1D1D6",
             bg=self.SURFACE,
             activeforeground="#FFFFFF",
-            activebackground="#3A3A3C",
+            activebackground=self.SURFACE_HOVER,
             relief="flat",
             padx=16,
             pady=3,
             cursor="hand2",
             command=self._on_close,
         )
-        self.btn_cancel.pack()
+        self.btn_cancel.pack(pady=(0, 8))
 
-        # Lisans & Gizlilik Dipnotu (Sözleşme pop-up yerine zarif bilgilendirme)
+        # Lisans Dipnotu
         footer_txt = (
             "Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli"
             if self.is_tr else
             "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
         )
-        self.lbl_footer = tk.Label(
-            self.root,
+        self.lbl_prog_footer = tk.Label(
+            self.frame_progress,
             text=footer_txt,
             font=("Segoe UI", 8),
             fg="#636366",
             bg=self.BG,
         )
-        self.lbl_footer.pack(side="bottom", pady=(0, 6))
-
-        # Pencere kapatma olayı
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
-        self._closed = False
+        self.lbl_prog_footer.pack(side="bottom", pady=(0, 8))
 
     def _toggle_language(self):
-        """Kullanıcının tek tıkla kurulum sihirbazı dilini Türkçe/İngilizce değiştirmesini sağlar."""
+        """Kullanıcının tek tıkla dil değiştirmesini sağlar."""
         self.is_tr = not self.is_tr
         self.btn_lang.config(text="English" if self.is_tr else "Türkçe")
-        self.lbl_tagline.config(
+
+        # Welcome view metinleri
+        self.lbl_welcome_tagline.config(
+            text="Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
+        )
+        self.lbl_card_title.config(
+            text="İzole Çalışma Ortamı Kurulumu" if self.is_tr else "Isolated Runtime Environment Setup"
+        )
+        self.lbl_card_desc.config(
+            text=(
+                "GroundEar bağımsız ve izole bir yapay zeka çalışma ortamı (~350 MB) gerektirir.\n"
+                "Kuruluma başlamak istiyor musunuz?"
+                if self.is_tr else
+                "GroundEar requires an isolated and lightweight AI runtime environment (~350 MB).\n"
+                "Would you like to start the installation now?"
+            )
+        )
+        self.btn_start.config(text="Kuruluma Başla" if self.is_tr else "Start Setup")
+        self.btn_welcome_cancel.config(text="İptal" if self.is_tr else "Cancel")
+        self.lbl_welcome_footer.config(
+            text="Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli" if self.is_tr else "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
+        )
+
+        # Progress view metinleri
+        self.lbl_prog_tagline.config(
             text="Çevrimdışı Canlı Altyazı ve Çeviri Motoru" if self.is_tr else "Universal Game & Media Subtitler · 100% Offline"
         )
         self.btn_cancel.config(text="İptal Et" if self.is_tr else "Cancel")
-        self.lbl_footer.config(
+        self.lbl_prog_footer.config(
             text="Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli" if self.is_tr else "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
         )
+
+    def _on_start_clicked(self):
+        """Kullanıcı [Kuruluma Başla] butonuna bastığında aynı pencerede kuruluma geçer."""
+        self.in_welcome = False
+        self.frame_welcome.pack_forget()
+        self.frame_progress.pack(fill="both", expand=True)
+        if callable(self.on_start_setup):
+            self.on_start_setup()
 
     def _cleanup_temp_files(self):
         """İptal veya hata durumunda yarım kalan geçici indirmeleri temizler."""
@@ -234,24 +485,23 @@ class BootstrapperGUI:
                 pass
 
     def _on_close(self):
-        """Kullanıcı kurulum sırasında çıkmak veya iptal etmek isterse."""
-        msg_title = "GroundEar"
-        msg_text = (
-            "Kurulum devam ediyor. İptal etmek istediğinize emin misiniz?\n\nİptal ederseniz geçici dosyalar temizlenir."
-            if self.is_tr else
-            "Setup is in progress. Are you sure you want to cancel?\n\nTemporary download files will be cleaned up."
-        )
-        if messagebox.askyesno(msg_title, msg_text):
+        """Kullanıcı pencereyi kapattığında veya iptal ettiğinde."""
+        if self.in_welcome:
             self._closed = True
-            self.cancel_event.set()
-            if self.current_proc:
-                try:
-                    self.current_proc.terminate()
-                except Exception:
-                    pass
-            self._cleanup_temp_files()
             self.root.destroy()
             sys.exit(0)
+
+        # Kurulum devam ediyorken iptal
+        self._closed = True
+        self.cancel_event.set()
+        if self.current_proc:
+            try:
+                self.current_proc.terminate()
+            except Exception:
+                pass
+        self._cleanup_temp_files()
+        self.root.destroy()
+        sys.exit(0)
 
     def set_status(self, text: str, detail: str = ""):
         """Ana durum metnini günceller (thread-safe)."""
@@ -268,10 +518,14 @@ class BootstrapperGUI:
         """İlerleme çubuğunu günceller (thread-safe)."""
         if self._closed:
             return
+        self._progress_val = min(100, max(0, value))
         try:
-            self.root.after(0, lambda: self.progress.configure(value=min(100, max(0, value))))
+            self.root.after(0, lambda: self.progress.configure(value=self._progress_val))
         except Exception:
             pass
+
+    def get_progress(self) -> int:
+        return self._progress_val
 
     def show_error(self, message: str):
         """Hata mesajı gösterir."""
@@ -281,9 +535,9 @@ class BootstrapperGUI:
             pass
 
     def _show_error_dialog(self, message: str):
-        self.status_var.set("Kurulum Hatası")
+        self.status_var.set("Kurulum Hatası" if self.is_tr else "Setup Error")
         self.lbl_status.configure(fg=self.RED)
-        messagebox.showerror("GroundEar - Kurulum Hatası", message)
+        messagebox.showerror("GroundEar", message)
 
     def close(self):
         """Pencereyi kapatır."""
@@ -298,8 +552,8 @@ class BootstrapperGUI:
 # İndirme ve Kurulum İşlemleri
 # ══════════════════════════════════════════════════════════════
 
-def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> bool:
-    """URL'den dosya indirir. İlerleme çubuğunu günceller ve iptali dinler."""
+def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str, progress_start: int = 0, progress_end: int = 100) -> bool:
+    """URL'den dosya indirir. İlerleme çubuğunu verilen aralıkta pürüzsüz günceller."""
     if gui.cancel_event.is_set():
         return False
     dl_status = f"{label} indiriliyor..." if gui.is_tr else f"Downloading {label}..."
@@ -319,11 +573,12 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> boo
                 f.write(chunk)
                 downloaded += len(chunk)
                 if total > 0:
-                    pct = int(downloaded / total * 100)
-                    gui.set_progress(pct)
+                    pct = downloaded / total
+                    mapped_pct = int(progress_start + pct * (progress_end - progress_start))
+                    gui.set_progress(mapped_pct)
                     size_mb = downloaded / (1024 * 1024)
                     total_mb = total / (1024 * 1024)
-                    dl_pct = f"{label} indiriliyor... %{pct}" if gui.is_tr else f"Downloading {label}... {pct}%"
+                    dl_pct = f"{label} indiriliyor... %{int(pct*100)}" if gui.is_tr else f"Downloading {label}... {int(pct*100)}%"
                     gui.set_status(
                         dl_pct,
                         f"{size_mb:.1f} MB / {total_mb:.1f} MB"
@@ -341,13 +596,25 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str) -> boo
         return False
 
 
-def run_pip(args: list, gui: BootstrapperGUI, description: str) -> bool:
-    """pip komutunu çalıştırır, çıktıyı detay satırında gösterir ve iptali yönetir."""
+def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 40, progress_end: int = 85) -> bool:
+    """
+    pip komutunu çalıştırır. Ham dosya yollarını filtreler, aktif paket adını
+    yansıtır ve ilerleme çubuğunu 40% - 85% aralığında akıcı ilerletir.
+    """
     if gui.cancel_event.is_set():
         return False
-    wait_sub = "Gerekli kütüphaneler kuruluyor, lütfen bekleyin." if gui.is_tr else "Installing required runtime libraries, please wait."
-    gui.set_status(f"{description}...", wait_sub)
+
+    status_header = (
+        "Yapay zeka motorları kuruluyor (sherpa-onnx, ctranslate2, pyside6)..."
+        if gui.is_tr else
+        "Installing AI engines (sherpa-onnx, ctranslate2, pyside6)..."
+    )
+    gui.set_status(status_header, "Bileşenler hazırlanıyor...")
+    gui.set_progress(progress_start)
+
     cmd = [str(PYTHON_EXE), "-m", "pip"] + args + ["--no-warn-script-location", "--disable-pip-version-check"]
+    curr_prog = progress_start
+
     try:
         proc = subprocess.Popen(
             cmd,
@@ -359,57 +626,86 @@ def run_pip(args: list, gui: BootstrapperGUI, description: str) -> bool:
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
         gui.current_proc = proc
-        for line in proc.stdout:
+
+        for raw_line in proc.stdout:
             if gui.cancel_event.is_set():
                 proc.terminate()
                 return False
-            line = line.strip()
-            if line:
-                gui.set_status(f"{description}...", line[:80])
+
+            clean_msg, is_important = clean_pip_message(raw_line, gui.is_tr)
+            if clean_msg:
+                gui.set_status(status_header, clean_msg)
+                if is_important and curr_prog < progress_end:
+                    curr_prog = min(progress_end, curr_prog + 3)
+                    gui.set_progress(curr_prog)
+
         proc.wait()
         gui.current_proc = None
+
         if gui.cancel_event.is_set():
             return False
+
         if proc.returncode != 0:
-            err_msg = f"'{description}' adımı başarısız oldu.\nHata kodu: {proc.returncode}" if gui.is_tr else f"'{description}' failed.\nError code: {proc.returncode}"
+            err_msg = (
+                f"Paket kurulumu başarısız oldu (Kod: {proc.returncode})."
+                if gui.is_tr else
+                f"Package installation failed (Code: {proc.returncode})."
+            )
             gui.show_error(err_msg)
             return False
+
+        gui.set_progress(progress_end)
         return True
+
     except Exception as e:
         gui.current_proc = None
         if not gui.cancel_event.is_set():
-            err_msg = f"'{description}' çalıştırılamadı.\nHata: {e}" if gui.is_tr else f"Failed to execute '{description}'.\nError: {e}"
+            err_msg = f"Kurulum çalıştırılamadı.\nHata: {e}" if gui.is_tr else f"Execution failed.\nError: {e}"
             gui.show_error(err_msg)
         return False
 
 
 def setup_python(gui: BootstrapperGUI) -> bool:
-    """İzole Python ortamını sıfırdan kurar."""
+    """
+    İzole Python ortamını 4 aşamalı pürüzsüz akışla kurar:
+    1. %10: Python çalışma ortamı hazırlanıyor...
+    2. %30: Temel paket yöneticisi (pip) kuruluyor...
+    3. %40 - %85: Yapay zeka motorları kuruluyor (sherpa-onnx, ctranslate2, pyside6)...
+    4. %100: Kurulum tamamlandı! GroundEar başlatılıyor...
+    """
 
-    # ── 1. Python İndir ve Aç ─────────────────────────────────
+    # ── Aşama 1: %10 Python Çalışma Ortamı ─────────────────────
     if gui.cancel_event.is_set():
         return False
-    gui.set_progress(0)
+
+    gui.set_status(
+        "Python çalışma ortamı hazırlanıyor..." if gui.is_tr else "Preparing Python runtime environment...",
+        f"Python {PYTHON_VERSION}"
+    )
+    gui.set_progress(5)
+
     zip_path = ROOT / "_python_temp.zip"
 
     if not PYTHON_EXE.exists():
         py_label = f"Python {PYTHON_VERSION}" if not gui.is_tr else f"Python {PYTHON_VERSION} çekirdeği"
-        if not download_file(PYTHON_ZIP_URL, zip_path, gui, py_label):
+        if not download_file(PYTHON_ZIP_URL, zip_path, gui, py_label, progress_start=2, progress_end=8):
             return False
 
-        ext_status = "Python ortamı ayıklanıyor..." if gui.is_tr else "Extracting Python runtime..."
-        gui.set_status(ext_status, str(RUNTIME_DIR))
-        gui.set_progress(15)
         RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
         try:
             with zipfile.ZipFile(zip_path, "r") as zf:
                 zf.extractall(RUNTIME_DIR)
         except zipfile.BadZipFile:
-            bad_zip_err = "İndirilen Python dosyası bozuk. Lütfen tekrar deneyin." if gui.is_tr else "Downloaded Python zip is corrupt. Please try again."
+            bad_zip_err = (
+                "İndirilen Python dosyası bozuk. Lütfen tekrar deneyin."
+                if gui.is_tr else
+                "Downloaded Python zip is corrupt. Please try again."
+            )
             gui.show_error(bad_zip_err)
             zip_path.unlink(missing_ok=True)
             return False
-        zip_path.unlink(missing_ok=True)
+        finally:
+            zip_path.unlink(missing_ok=True)
 
         for pth_file in RUNTIME_DIR.glob("python*._pth"):
             text = pth_file.read_text(encoding="utf-8")
@@ -417,27 +713,29 @@ def setup_python(gui: BootstrapperGUI) -> bool:
                 text = text.replace("#import site", "import site")
                 pth_file.write_text(text, encoding="utf-8")
 
-        py_ready_status = "Python çekirdeği hazırlandı." if gui.is_tr else "Python runtime ready."
-        ver_label = f"Sürüm: {PYTHON_VERSION}" if gui.is_tr else f"Version: {PYTHON_VERSION}"
-        gui.set_status(py_ready_status, ver_label)
-        gui.set_progress(20)
-    else:
-        py_exist_status = "Python çekirdeği mevcut." if gui.is_tr else "Python runtime verified."
-        gui.set_status(py_exist_status, str(PYTHON_EXE))
-        gui.set_progress(20)
+    gui.set_progress(10)
+    gui.set_status(
+        "Python çalışma ortamı hazır." if gui.is_tr else "Python runtime ready.",
+        f"v{PYTHON_VERSION}"
+    )
+    time.sleep(0.3)
 
-    # ── 2. pip Kur ────────────────────────────────────────────
+    # ── Aşama 2: %30 Temel Paket Yöneticisi (pip) ─────────────
     if gui.cancel_event.is_set():
         return False
+
+    gui.set_status(
+        "Temel paket yöneticisi (pip) kuruluyor..." if gui.is_tr else "Installing package manager (pip)...",
+        "bootstrap.pypa.io"
+    )
+    gui.set_progress(18)
+
     if not PIP_EXE.exists():
         pip_script = ROOT / "_get_pip_temp.py"
         pip_label = "pip paket yöneticisi" if gui.is_tr else "pip package manager"
-        if not download_file(GET_PIP_URL, pip_script, gui, pip_label):
+        if not download_file(GET_PIP_URL, pip_script, gui, pip_label, progress_start=18, progress_end=24):
             return False
 
-        pip_installing = "pip paket yöneticisi kuruluyor..." if gui.is_tr else "Installing pip package manager..."
-        gui.set_status(pip_installing)
-        gui.set_progress(25)
         try:
             result = subprocess.run(
                 [str(PYTHON_EXE), str(pip_script), "--no-warn-script-location"],
@@ -445,7 +743,11 @@ def setup_python(gui: BootstrapperGUI) -> bool:
                 creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
             )
             if result.returncode != 0:
-                pip_fail = f"pip kurulamadı.\n{result.stderr[:500]}" if gui.is_tr else f"Failed to install pip.\n{result.stderr[:500]}"
+                pip_fail = (
+                    f"pip kurulamadı.\n{result.stderr[:500]}"
+                    if gui.is_tr else
+                    f"Failed to install pip.\n{result.stderr[:500]}"
+                )
                 gui.show_error(pip_fail)
                 return False
         except Exception as e:
@@ -455,37 +757,36 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         finally:
             pip_script.unlink(missing_ok=True)
 
-        pip_ready = "pip başarıyla kuruldu." if gui.is_tr else "pip installed successfully."
-        gui.set_status(pip_ready)
-        gui.set_progress(30)
-    else:
-        gui.set_progress(30)
+    gui.set_progress(30)
+    gui.set_status(
+        "Paket yöneticisi hazır." if gui.is_tr else "Package manager ready.",
+        "pip verified"
+    )
+    time.sleep(0.3)
 
-    # ── 3. Gerekli Paketlerin Kurulumu (Lightweight-C++, ~350 MB) ───
+    # ── Aşama 3: %40 - %85 Yapay Zeka Motorları ────────────────
     if gui.cancel_event.is_set():
         return False
-    gui.set_progress(40)
+
     if REQUIREMENTS.exists():
-        req_desc = "Temel yapay zeka paketleri kuruluyor (~350 MB)" if gui.is_tr else "Installing lightweight runtime packages (~350 MB)"
-        if not run_pip(
+        if not run_pip_clean(
             ["install", "-r", str(REQUIREMENTS)],
-            gui, req_desc
+            gui, progress_start=40, progress_end=85
         ):
             return False
-    gui.set_progress(95)
+    else:
+        gui.set_progress(85)
 
     if gui.cancel_event.is_set():
         return False
 
-    # ── 5. Hazır İşaretçisi ───────────────────────────────────
+    # ── Aşama 4: %100 Kurulum Tamamlandı ───────────────────────
     READY_MARKER.write_text("ok", encoding="utf-8")
-    done_title = "Kurulum başarıyla tamamlandı!" if gui.is_tr else "Setup completed successfully!"
-    done_sub = "GroundEar Kontrol Masası başlatılıyor..." if gui.is_tr else "Launching GroundEar Control Panel..."
-    gui.set_status(done_title, done_sub)
     gui.set_progress(100)
-    time.sleep(1.2)  # Kullanıcı tamamlandı mesajını görsün
+    done_title = "Kurulum tamamlandı! GroundEar başlatılıyor..." if gui.is_tr else "Setup completed! Launching GroundEar..."
+    gui.set_status(done_title, "v1.0.0 · 100% Offline")
+    time.sleep(1.0)
     return True
-
 
 
 # ══════════════════════════════════════════════════════════════
@@ -528,27 +829,7 @@ def main():
         launch_app()
         return
 
-    # ── İlk Kurulum Öncesi Şeffaf Bilgilendirme ve Onay ───────────
-    is_tr = is_turkish_system()
-    prompt_title = "GroundEar :: Kurulum Onayı" if is_tr else "GroundEar :: Setup Confirmation"
-    prompt_msg = (
-        "GroundEar'ın çalışabilmesi için izole hafif çalışma ortamı (~350 MB) kurulacaktır.\n\n"
-        "Kurulumu başlatmak istiyor musunuz?"
-        if is_tr else
-        "GroundEar requires an isolated lightweight runtime (~350 MB) to execute.\n\n"
-        "Would you like to proceed with the setup?"
-    )
-    prompt_root = tk.Tk()
-    prompt_root.withdraw()
-    try:
-        confirmed = messagebox.askyesno(prompt_title, prompt_msg)
-    finally:
-        prompt_root.destroy()
-
-    if not confirmed:
-        sys.exit(0)
-
-    # ── İlk Kurulum: GUI Aç ──────────────────────────────────
+    # ── İlk Kurulum: Modern Koyu Pencere Aç (Pop-up yok) ─────────
     gui = BootstrapperGUI()
 
     def run_setup():
@@ -563,11 +844,11 @@ def main():
                 f"Lütfen _runtime klasörünü silip tekrar deneyin."
             )
 
-    # Kurulumu arka plan iş parçacığında çalıştır (GUI donmasın)
-    thread = threading.Thread(target=run_setup, daemon=True)
-    thread.start()
+    # Kullanıcı "Kuruluma Başla" butonuna bastığında iş parçacığını tetikle
+    gui.on_start_setup = lambda: threading.Thread(target=run_setup, daemon=True).start()
     gui.root.mainloop()
 
 
 if __name__ == "__main__":
     main()
+

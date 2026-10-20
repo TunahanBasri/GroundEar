@@ -144,14 +144,14 @@ def test_zero_torch_requirements():
     print("[OK] requirements.txt Hafif-C++ (<400 MB) mimarisiyle doğrulandı.")
 
 def test_bootstrapper_ethical_dialog():
-    print("[TEST 12] bootstrapper.py kullanıcı bilgilendirme ve etik onay kontrolü...")
+    print("[TEST 12] bootstrapper.py koyu karşılama kartı ve etik kurulum kontrolü...")
     bootstrapper_path = os.path.join(root_dir, "scripts", "bootstrapper.py")
     with open(bootstrapper_path, "r", encoding="utf-8") as f:
         content = f.read()
-    assert "askyesno" in content, "bootstrapper.py içinde kullanıcı onay kutusu (askyesno) bulunamadı!"
+    assert "Kuruluma Başla" in content or "Start Setup" in content, "bootstrapper.py içinde karşılama butonu (Kuruluma Başla) bulunamadı!"
     assert "install torch" not in content, "bootstrapper.py içinde eski PyTorch pip kurulumu kalmış!"
     assert "350 MB" in content or "400 MB" in content or "MB" in content, "bootstrapper.py içinde indirme boyutu uyarısı bulunamadı!"
-    print("[OK] bootstrapper.py kullanıcı onaylı etik başlatıcıya sahip.")
+    print("[OK] bootstrapper.py modern koyu karşılama kartına ve etik başlatıcıya sahip.")
 
 def test_pipeline_cleaner_wiring():
     print("[TEST 13] run.py ve pipeline.py cleaner/deduplication entegrasyon kontrolü...")
@@ -180,6 +180,35 @@ def test_central_universal_ct2_architecture():
     assert "deduplicate_repetitions" in post_src, "UniversalCT2Translator._postprocess içinde deduplicate_repetitions bulunamadı!"
     print("[OK] CTranslate2 çeviri mimarisi başarıyla tek merkezde birleştirildi.")
 
+def test_onboarding_and_ux_stability():
+    print("[TEST 15] SpotlightTourWidget, Greedy Search koruması ve Smart Roll kontrolü...")
+    # 1. SpotlightTourWidget kontrolü
+    from groundear.ui.spotlight_tour import SpotlightTourWidget
+    assert hasattr(SpotlightTourWidget, "start_tour"), "SpotlightTourWidget.start_tour bulunamadı!"
+    assert hasattr(SpotlightTourWidget, "skip_tour"), "SpotlightTourWidget.skip_tour bulunamadı!"
+
+    # 2. UniversalCT2Translator Greedy Search koruma parametreleri
+    from groundear.drivers.mt.universal_ct2 import UniversalCT2Translator
+    translator = UniversalCT2Translator.__new__(UniversalCT2Translator)
+    sig = inspect.signature(UniversalCT2Translator.__init__)
+    beam_default = sig.parameters["beam_size"].default
+    rep_default = sig.parameters["repetition_penalty"].default
+    assert beam_default >= 2, f"beam_size varsayılanı en az 2 olmalıdır (Bulunan: {beam_default})"
+    assert rep_default >= 1.2, f"repetition_penalty varsayılanı en az 1.2 olmalıdır (Bulunan: {rep_default})"
+
+    # 3. ModernSubtitleWidget Smart Roll tamponu
+    from groundear.ui.overlay import ModernSubtitleWidget
+    src_msw = inspect.getsource(ModernSubtitleWidget.__init__)
+    assert "lbl_tr_prev" in src_msw, "ModernSubtitleWidget.__init__ içinde lbl_tr_prev taşma etiketi bulunamadı!"
+
+    # 4. config.yaml onboarding_completed varlığı
+    import yaml
+    with open(os.path.join(root_dir, "config.yaml"), "r", encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    assert "onboarding_completed" in cfg.get("ui", {}), "config.yaml ui altında onboarding_completed bulunamadı!"
+
+    print("[OK] Spotlight Tour, Greedy Search koruması ve Smart Roll altyazı tamponu doğrulandı.")
+
 if __name__ == "__main__":
     test_vad_defaults()
     test_atomic_queue_and_deadlock()
@@ -195,8 +224,9 @@ if __name__ == "__main__":
     test_bootstrapper_ethical_dialog()
     test_pipeline_cleaner_wiring()
     test_central_universal_ct2_architecture()
+    test_onboarding_and_ux_stability()
     print("\n==========================================")
-    print("TÜM P0 KARARLILIK VE STABİLİTE TESTLERİ BAŞARIYLA GEÇTİ!")
+    print("TÜM P0 VE UX/ONBOARDING TESTLERİ (15/15) BAŞARIYLA GEÇTİ!")
     print("==========================================")
 
 

@@ -652,13 +652,16 @@ def main():
     panel = ControlPanel(overlay=overlay, config=config)
 
     # 2. Arayüzü ANINDA 1. saniyede ekranda göster (Kullanıcı hiç beklemez)
+    # Şeffaf altyazı başlangıçta gizli tutulur; kullanıcı [Altyazı Penceresi] veya [Başlat] ile açar
     try:
         from PySide6.QtCore import QSettings
         ov_settings = QSettings("GroundEar", "Overlay")
-        if ov_settings.value("show_on_startup", True, type=bool):
+        if ov_settings.value("show_on_startup", False, type=bool):
             overlay.show()
+        else:
+            overlay.hide()
     except Exception:
-        overlay.show()
+        overlay.hide()
 
     panel.show()
     panel.activateWindow()

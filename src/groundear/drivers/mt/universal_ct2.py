@@ -58,8 +58,8 @@ class UniversalCT2Translator(BaseTranslator):
         device: str = "auto",
         config: Dict[str, Any] = None,
         model_dir: Optional[Any] = None,
-        beam_size: int = 1,
-        repetition_penalty: float = 1.0,
+        beam_size: int = 2,
+        repetition_penalty: float = 1.25,
         model_family: Optional[str] = None
     ):
         super().__init__(source_lang, target_lang, config)
@@ -69,8 +69,9 @@ class UniversalCT2Translator(BaseTranslator):
         else:
             self.model_dir = get_model_path("mt", model_name)
         self.compute_type = compute_type
-        self.beam_size = beam_size
-        self.repetition_penalty = repetition_penalty
+        # Greedy search uydurmalarını ve döngülerini (Ah Nadine vb.) önleme
+        self.beam_size = max(2, int(beam_size))
+        self.repetition_penalty = max(1.20, float(repetition_penalty))
         self.model_family = model_family or self._detect_model_family()
         self.translator = None
         self.sp = None

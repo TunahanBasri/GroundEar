@@ -86,6 +86,7 @@ ui:
   opacity: 0.92
   position: bottom       # top | bottom | center
   dual_language: true    # Hem kaynak hem Türkçe göster
+  onboarding_completed: false # İlk açılışta interaktif Spotlight Tour başlatır
 
 # ── Loglama ──────────────────────────────────────────────────────────────────
 logging:

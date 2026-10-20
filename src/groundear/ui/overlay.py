@@ -123,7 +123,8 @@ class ModernSubtitleWidget(QWidget):
     """
     Sinematik Çift Dilli Altyazı Gösterim Bileşeni.
     - 1. Satır: Orijinal Çince (13pt, Altın Sarısı #ffda79, Microsoft YaHei, Segoe UI)
-    - 2. Satır: Akıcı Türkçe (18pt, Kalın Kar Beyazı #ffffff, Segoe UI, Roboto)
+    - 2. Satır: Önceki Türkçe Cümle (14pt, %60 Opaklık, Smart Roll Overflow)
+    - 3. Satır: Akıcı Güncel Türkçe (18pt, Kalın Kar Beyazı #ffffff, Segoe UI, Roboto)
     Sıfır metin kırpılması (no-clipping), donanım gölgeli, otomatik sarmalı (WordWrap).
     """
 
@@ -147,6 +148,21 @@ class ModernSubtitleWidget(QWidget):
             }
         """)
 
+        # Hızlı konuşmalarda eski cümlenin erken silinmesini engelleyen taşma satırı (Smart Roll)
+        self.lbl_tr_prev = QLabel("")
+        self.lbl_tr_prev.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_tr_prev.setWordWrap(True)
+        self.lbl_tr_prev.setStyleSheet("""
+            QLabel {
+                color: rgba(255, 255, 255, 0.60);
+                font-family: 'Segoe UI', 'Roboto', 'Arial', sans-serif;
+                font-size: 14px;
+                font-weight: 500;
+                background: transparent;
+            }
+        """)
+        self.lbl_tr_prev.hide()
+
         self.lbl_tr = QLabel("")
         self.lbl_tr.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_tr.setWordWrap(True)
@@ -161,6 +177,7 @@ class ModernSubtitleWidget(QWidget):
         """)
 
         layout.addWidget(self.lbl_zh)
+        layout.addWidget(self.lbl_tr_prev)
         layout.addWidget(self.lbl_tr)
         self.setLayout(layout)
 
@@ -170,6 +187,12 @@ class ModernSubtitleWidget(QWidget):
             shadow_tr.setColor(QColor(0, 0, 0, 245))
             shadow_tr.setOffset(0, 2)
             self.lbl_tr.setGraphicsEffect(shadow_tr)
+
+            shadow_prev = QGraphicsDropShadowEffect(self)
+            shadow_prev.setBlurRadius(6)
+            shadow_prev.setColor(QColor(0, 0, 0, 220))
+            shadow_prev.setOffset(0, 1)
+            self.lbl_tr_prev.setGraphicsEffect(shadow_prev)
 
             shadow_zh = QGraphicsDropShadowEffect(self)
             shadow_zh.setBlurRadius(6)
@@ -190,6 +213,8 @@ class ModernSubtitleWidget(QWidget):
         if is_idle:
             self.lbl_zh.setText("")
             self.lbl_tr.setText("")
+            self.lbl_tr_prev.setText("")
+            self.lbl_tr_prev.hide()
             return
 
         # Kaynak metin geldiyse anında güncelle (Canlı STT akışı)
@@ -201,6 +226,12 @@ class ModernSubtitleWidget(QWidget):
         # Türkçe çeviri geldiyse güncelle (gelmediyse eski çeviriyi ekranda tut, titreme yapma)
         if tr_text and tr_text.strip():
             clean_tr = tr_text.strip()
+            curr_old = self.lbl_tr.text().strip()
+            # Eğer halihazırda ekranda bir çeviri varsa ve yeni gelen farklı bir cümle ise
+            # önceki cümleyi akıllı tampon (Smart Roll) olarak bir üst satıra kaydır
+            if curr_old and curr_old != clean_tr:
+                self.lbl_tr_prev.setText(curr_old)
+                self.lbl_tr_prev.show()
             self.lbl_tr.setText(clean_tr)
             self.lbl_tr.show()
 
@@ -209,12 +240,22 @@ class ModernSubtitleWidget(QWidget):
 
     def apply_custom_style(self, font_size_pt: int = 18, font_family: str = "Segoe UI"):
         zh_size = max(11, font_size_pt - 5)
+        prev_size = max(12, font_size_pt - 4)
         self.lbl_zh.setStyleSheet(f"""
             QLabel {{
                 color: #ffda79;
                 font-family: 'Microsoft YaHei', '{font_family}', sans-serif;
                 font-size: {zh_size}px;
                 font-weight: 600;
+                background: transparent;
+            }}
+        """)
+        self.lbl_tr_prev.setStyleSheet(f"""
+            QLabel {{
+                color: rgba(255, 255, 255, 0.60);
+                font-family: '{font_family}', sans-serif;
+                font-size: {prev_size}px;
+                font-weight: 500;
                 background: transparent;
             }}
         """)
@@ -227,6 +268,7 @@ class ModernSubtitleWidget(QWidget):
                 background: transparent;
             }}
         """)
+
 
 
 
@@ -358,7 +400,7 @@ class SubtitleOverlay(QWidget):
 
         # Boyut ve konumlandırma (U1 & U4: QSettings ve Çoklu Monitör Desteği)
         width = 980
-        height = 145  # Çift satırlı sinematik genişlik (kırpılma / clipping sıfırlandı)
+        height = 155  # Çift satırlı ve akıllı taşma satırlı sinematik genişlik
         saved_x = self.settings.value("pos_x", None, type=int)
         saved_y = self.settings.value("pos_y", None, type=int)
         restored = False
@@ -384,6 +426,7 @@ class SubtitleOverlay(QWidget):
         drag_widgets = [
             self, self.main_frame, self.label,
             getattr(self.label, 'lbl_zh', None),
+            getattr(self.label, 'lbl_tr_prev', None),
             getattr(self.label, 'lbl_tr', None),
             self.lbl_drag_hint, self.lbl_live, self.lbl_lang
         ]
@@ -567,21 +610,26 @@ class SubtitleOverlay(QWidget):
         if hasattr(self, "lbl_drag_hint"):
             self.lbl_drag_hint.setText(t("overlay_locked_hint") if self._is_locked else t("overlay_drag_hint"))
 
-    def _get_clear_timeout_ms(self) -> int:
-        sec = float(self.config.get("ui", {}).get("auto_clear_sec", 25.0))
-        return int(max(2.0, sec) * 1000)
+    def _get_clear_timeout_ms(self, text: str = "") -> int:
+        char_count = len(text) if text else 0
+        # Dinamik okuma süresi: en az 3.0 sn, harf başına +0.065 sn ek süre
+        dynamic_sec = max(3.0, 1.5 + (char_count * 0.065))
+        sec = float(self.config.get("ui", {}).get("auto_clear_sec", dynamic_sec))
+        return int(max(3.0, max(sec, dynamic_sec)) * 1000)
 
     def _set_bilingual_text(self, zh_text: str, tr_text: str):
         if (zh_text and zh_text.strip()) or (tr_text and tr_text.strip()):
             self.label.set_bilingual(zh_text, tr_text, is_idle=False)
-            self.clear_timer.start(self._get_clear_timeout_ms())
+            ttl_ms = self._get_clear_timeout_ms(tr_text or zh_text)
+            self.clear_timer.start(ttl_ms)
             if hasattr(self, "history_manager") and tr_text and tr_text.strip():
                 self.history_manager.add_entry(zh_text, tr_text)
 
     def _set_text(self, text: str):
         if text and text.strip():
             self.label.set_subtitle(text.strip(), is_idle=False)
-            self.clear_timer.start(self._get_clear_timeout_ms())
+            ttl_ms = self._get_clear_timeout_ms(text)
+            self.clear_timer.start(ttl_ms)
 
     def _clear_subtitle(self):
         # Sessizlik sonrası altyazıyı nazikçe temizle
@@ -888,6 +936,74 @@ class ControlPanel(QWidget):
         set_ui_language(saved_ui_lang)
         self._init_ui()
         QTimer.singleShot(200, self._init_hotkeys)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Onboarding Tour kontrolü: İlk açılışta interaktif spotlight turunu başlat
+        if not getattr(self, "_onboarding_checked", False):
+            self._onboarding_checked = True
+            QTimer.singleShot(400, self._check_and_start_onboarding)
+
+    def _check_and_start_onboarding(self):
+        try:
+            completed_cfg = self.config.get("ui", {}).get("onboarding_completed", False)
+            completed_set = self.settings.value("onboarding_completed", completed_cfg, type=bool)
+            if not completed_set:
+                from groundear.ui.spotlight_tour import SpotlightTourWidget
+                steps = [
+                    {
+                        "widget": self.combo_devices,
+                        "title": "1/5: Ses Kaynağı",
+                        "desc": "Oyun veya video sesini yakalamak için sistem hoparlörünü (Loopback) buradan seçin."
+                    },
+                    {
+                        "widget": self.audio_bar,
+                        "title": "2/5: Ses Düzeyi",
+                        "desc": "Oyun veya video başladığında bu çubuğun hareket ettiğini doğrulayarak ses sinyalini kontrol edin."
+                    },
+                    {
+                        "widget": self.combo_vad_profile,
+                        "title": "3/5: VAD Profili",
+                        "desc": "Hızlı oyun diyalogları için 'Oyun (400ms)', anime veya şarkılar için 'Müzik (750ms)' seçin."
+                    },
+                    {
+                        "widget": self.combo_tgt_lang,
+                        "title": "4/5: Dil Ayarı",
+                        "desc": "Orijinal ses dilini ve altyazının anlık çevrileceği hedef dili buradan belirleyin."
+                    },
+                    {
+                        "widget": self.btn_toggle,
+                        "title": "5/5: Canlı Çeviriyi Başlat",
+                        "desc": "Hazırsınız! Bu butona tıklayarak şeffaf altyazıyı açın ve çeviriyi başlatın."
+                    }
+                ]
+                self.tour_widget = SpotlightTourWidget(self, steps=steps)
+                self.tour_widget.tour_completed.connect(self._on_tour_finished)
+                self.tour_widget.start_tour()
+        except Exception as e:
+            logger.warning(f"Spotlight Tour başlatılamadı: {e}")
+
+    def _on_tour_finished(self):
+        try:
+            self.settings.setValue("onboarding_completed", True)
+            if "ui" in self.config:
+                self.config["ui"]["onboarding_completed"] = True
+            from pathlib import Path
+            import yaml
+            cfg_path = Path("config.yaml")
+            if cfg_path.exists():
+                try:
+                    with open(cfg_path, "r", encoding="utf-8") as f:
+                        cfg_data = yaml.safe_load(f) or {}
+                    if "ui" not in cfg_data:
+                        cfg_data["ui"] = {}
+                    cfg_data["ui"]["onboarding_completed"] = True
+                    with open(cfg_path, "w", encoding="utf-8") as f:
+                        yaml.safe_dump(cfg_data, f, allow_unicode=True, sort_keys=False)
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
     def show_and_raise(self):
         self.show()
