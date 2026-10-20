@@ -40,6 +40,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "btn_start": "CANLI ÇEVİRİYİ BAŞLAT",
         "btn_stop": "CANLI ÇEVİRİYİ DURDUR",
         "btn_overlay": "Altyazı Penceresi",
+        "btn_tour_guide": "💡 Rehber",
         "btn_save_subs": "💾 Altyazıları Kaydet",
         "no_models_warning": "Çeviriye başlamak için en az bir STT ve MT modeli kurulu olmalıdır. 'Modeller' sekmesinden tek tıkla model ekleyebilirsiniz.",
 
@@ -253,6 +254,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "btn_start": "START LIVE TRANSLATION",
         "btn_stop": "STOP LIVE TRANSLATION",
         "btn_overlay": "Subtitle Overlay",
+        "btn_tour_guide": "💡 Tour Guide",
         "btn_save_subs": "💾 Save Subtitles",
         "no_models_warning": "At least one STT and MT model must be installed to start translating. You can add models anytime from the 'Models' tab.",
 

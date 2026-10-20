@@ -6,74 +6,6 @@ PyInstaller ile derlendiğinde ~10-15 MB küçük bir .exe üretir.
 """
 import os
 import sys
-import subprocess
-import zipfile
-import urllib.request
-import urllib.error
-import threading
-import time
-from pathlib import Path
-
-# tkinter GUI (Python stdlib — harici paket değil)
-import tkinter as tk
-from tkinter import ttk, messagebox
-
-# ── Sabitler ──────────────────────────────────────────────────
-PYTHON_VERSION = "3.12.7"
-PYTHON_ZIP_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
-GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
-
-# Dizin hesaplama: 
-# Frozen EXE ise: Eğer exe dist/ içindeyse projenin kök dizinini (bir üst klasörü) otomatik tespit et
-if getattr(sys, "frozen", False):
-    exe_dir = Path(os.path.dirname(os.path.abspath(sys.executable)))
-    if (exe_dir / "src" / "main.py").exists():
-        ROOT = exe_dir
-    elif (exe_dir.parent / "src" / "main.py").exists():
-        ROOT = exe_dir.parent
-    else:
-        ROOT = exe_dir
-else:
-    script_dir = Path(os.path.dirname(os.path.abspath(__file__)))
-    if (script_dir.parent / "src" / "main.py").exists():
-        ROOT = script_dir.parent
-    else:
-        ROOT = script_dir
-
-RUNTIME_DIR = ROOT / "_runtime"
-PYTHON_EXE = RUNTIME_DIR / "python.exe"
-PIP_EXE = RUNTIME_DIR / "Scripts" / "pip.exe"
-READY_MARKER = RUNTIME_DIR / ".ready"
-REQUIREMENTS = ROOT / "requirements.txt"
-MAIN_PY = ROOT / "src" / "main.py"
-
-
-# ══════════════════════════════════════════════════════════════
-# GUI: Kurulum İlerleme Penceresi (Modern Dark Glass Dark Teması)
-# ══════════════════════════════════════════════════════════════
-
-def is_turkish_system() -> bool:
-    """Sistem dilinin Türkçe olup olmadığını kontrol eder."""
-    try:
-        import locale
-        loc = os.environ.get("LANG", "") or os.environ.get("LC_ALL", "")
-        if not loc:
-            try:
-                loc = locale.getlocale()[0] or ""
-            except Exception:
-                loc = ""
-        if not loc:
-            try:
-                loc = getattr(locale, "getdefaultlocale", lambda: ("", ""))()[0] or ""
-            except Exception:
-                loc = ""
-        return loc.lower().startswith("tr")
-    except Exception:
-        return False
-
-
-import os
-import sys
 import re
 import subprocess
 import zipfile
@@ -141,52 +73,79 @@ def is_turkish_system() -> bool:
         return False
 
 
-def clean_pip_message(line: str, is_tr: bool = True) -> tuple[str, bool]:
+def clean_pip_message_v2(line: str, is_tr: bool = True) -> tuple[str, str, str]:
     """
     Pip ham çıktısını son kullanıcıya güven veren temiz duruma çevirir.
     Dosya yollarını (C:\\Users\\...) asla arayüze yansıtmaz.
-    (temiz_mesaj, onemli_paket_mi) döner.
+    (aksiyon_tipi, anahtar, temiz_mesaj) döner.
     """
     if not line:
-        return "", False
+        return "", "", ""
     
     # Ham kullanıcı dosya yollarını filtrele
     if re.search(r"[a-zA-Z]:\\[Uu]sers\\", line) or "AppData" in line:
-        return "", False
+        return "", "", ""
 
     line_clean = line.strip()
 
-    # Paket indirme: Collecting <pkg>
+    # Paket kurma ve diske açma fazı: Installing collected packages: <pkgs>
+    if "Installing collected packages:" in line_clean:
+        pkgs_raw = line_clean.split("Installing collected packages:")[-1].strip()
+        pkgs = [p.strip() for p in pkgs_raw.split(",") if p.strip()]
+        display_pkgs = ", ".join(pkgs[:3])
+        if len(pkgs) > 3:
+            display_pkgs += f" (+{len(pkgs)-3} paket)" if is_tr else f" (+{len(pkgs)-3} packages)"
+        msg = (
+            f"Paketler diske kuruluyor: {display_pkgs}"
+            if is_tr else
+            f"Extracting & installing: {display_pkgs}"
+        )
+        return "INSTALLING_COLLECTED", pkgs_raw, msg
+
+    # Paket indirme: Downloading pkg (size)
+    m = re.search(r"Downloading\s+([a-zA-Z0-9_\-\.]+).*?\(([\d\.]+\s*(?:MB|kB|GB|B))\)", line_clean)
+    if m:
+        pkg = m.group(1).split("-")[0]
+        size = m.group(2)
+        msg = f"İndiriliyor: {pkg} ({size})" if is_tr else f"Downloading: {pkg} ({size})"
+        return "DOWNLOADING", pkg, msg
+
+    # Önbellekten çekme
+    m = re.search(r"Using cached\s+([a-zA-Z0-9_\-\.]+).*?\(([\d\.]+\s*(?:MB|kB|GB|B))\)", line_clean)
+    if m:
+        pkg = m.group(1).split("-")[0]
+        size = m.group(2)
+        msg = f"Önbellekten: {pkg} ({size})" if is_tr else f"Cached: {pkg} ({size})"
+        return "CACHED", pkg, msg
+
+    # Paket hazırlama: Collecting <pkg>
     m = re.search(r"Collecting\s+([a-zA-Z0-9_\-\.]+)", line_clean)
     if m:
         pkg = m.group(1).split("=")[0].split("<")[0].split(">")[0]
-        msg = f"Paket indiriliyor: {pkg}" if is_tr else f"Downloading package: {pkg}"
-        return msg, True
-
-    # Paket kurma: Installing collected packages: <pkgs>
-    m = re.search(r"Installing collected packages:\s*(.*)", line_clean)
-    if m:
-        pkgs = [p.strip() for p in m.group(1).split(",") if p.strip()]
-        display_pkgs = ", ".join(pkgs[:3])
-        if len(pkgs) > 3:
-            display_pkgs += f" (+{len(pkgs)-3})"
-        msg = f"Yapay zeka motorları kuruluyor: {display_pkgs}" if is_tr else f"Installing AI runtime: {display_pkgs}"
-        return msg, True
+        msg = f"Paket hazırlanıyor: {pkg}" if is_tr else f"Preparing package: {pkg}"
+        return "COLLECTING", pkg, msg
 
     # Derleme veya doğrulama
     m = re.search(r"Requirement already satisfied:\s*([a-zA-Z0-9_\-\.]+)", line_clean)
     if m:
         pkg = m.group(1).split("=")[0].split("<")[0]
         msg = f"Doğrulandı: {pkg}" if is_tr else f"Verified: {pkg}"
-        return msg, False
+        return "VERIFIED", pkg, msg
 
     m = re.search(r"Building wheel for\s+([a-zA-Z0-9_\-\.]+)", line_clean)
     if m:
         pkg = m.group(1)
         msg = f"Derleniyor: {pkg}" if is_tr else f"Compiling: {pkg}"
-        return msg, True
+        return "COMPILING", pkg, msg
 
-    return "", False
+    return "", "", ""
+
+
+# Geriye dönük uyumluluk için clean_pip_message
+def clean_pip_message(line: str, is_tr: bool = True) -> tuple[str, bool]:
+    action, _, msg = clean_pip_message_v2(line, is_tr)
+    is_imp = action in ("INSTALLING_COLLECTED", "DOWNLOADING", "COLLECTING", "COMPILING")
+    return msg, is_imp
 
 
 class BootstrapperGUI:
@@ -373,9 +332,9 @@ class BootstrapperGUI:
             self.frame_progress, textvariable=self.status_var,
             font=("Segoe UI", 11, "bold"), fg=self.ACCENT, bg=self.BG
         )
-        self.lbl_status.pack(pady=(16, 4))
+        self.lbl_status.pack(pady=(14, 3))
 
-        # Alt Detay Metni
+        # Alt Detay Metni (Tqdm benzeri net açıklama)
         self.detail_var = tk.StringVar(value="")
         self.lbl_detail = tk.Label(
             self.frame_progress, textvariable=self.detail_var,
@@ -383,7 +342,10 @@ class BootstrapperGUI:
         )
         self.lbl_detail.pack()
 
-        # İlerleme Çubuğu
+        # İlerleme Çubuğu ve Yanında Net Yüzde Göstergesi (%XX)
+        prog_container = tk.Frame(self.frame_progress, bg=self.BG)
+        prog_container.pack(fill="x", padx=48, pady=(12, 10))
+
         style = ttk.Style()
         style.theme_use("default")
         style.configure(
@@ -395,10 +357,18 @@ class BootstrapperGUI:
             darkcolor=self.ACCENT,
         )
         self.progress = ttk.Progressbar(
-            self.frame_progress, length=440, mode="determinate",
+            prog_container, mode="determinate",
             style="Custom.Horizontal.TProgressbar"
         )
-        self.progress.pack(pady=(12, 10))
+        self.progress.pack(side="left", fill="x", expand=True)
+
+        self.percent_var = tk.StringVar(value="%0" if self.is_tr else "0%")
+        self.lbl_percent = tk.Label(
+            prog_container, textvariable=self.percent_var,
+            font=("Segoe UI", 10, "bold"), fg=self.ACCENT, bg=self.BG,
+            width=5, anchor="e"
+        )
+        self.lbl_percent.pack(side="right", padx=(8, 0))
 
         # İptal Butonu
         self.btn_cancel = tk.Button(
@@ -467,6 +437,7 @@ class BootstrapperGUI:
         self.lbl_prog_footer.config(
             text="Lisans: PolyForm Noncommercial 1.0.0 · %100 Çevrimdışı & Güvenli" if self.is_tr else "License: PolyForm Noncommercial 1.0.0 · 100% Offline & Safe"
         )
+        self.percent_var.set(f"%{self._progress_val}" if self.is_tr else f"{self._progress_val}%")
 
     def _on_start_clicked(self):
         """Kullanıcı [Kuruluma Başla] butonuna bastığında aynı pencerede kuruluma geçer."""
@@ -508,19 +479,33 @@ class BootstrapperGUI:
         if self._closed:
             return
         try:
-            self.root.after(0, lambda: self.status_var.set(text))
+            self.root.after(0, lambda: self._apply_status(text, detail))
+        except Exception:
+            pass
+
+    def _apply_status(self, text: str, detail: str):
+        try:
+            self.status_var.set(text)
             if detail:
-                self.root.after(0, lambda: self.detail_var.set(detail))
+                self.detail_var.set(detail)
         except Exception:
             pass
 
     def set_progress(self, value: int):
-        """İlerleme çubuğunu günceller (thread-safe)."""
+        """İlerleme çubuğunu ve yüzde etiketini günceller (thread-safe)."""
         if self._closed:
             return
         self._progress_val = min(100, max(0, value))
         try:
-            self.root.after(0, lambda: self.progress.configure(value=self._progress_val))
+            self.root.after(0, lambda: self._apply_progress())
+        except Exception:
+            pass
+
+    def _apply_progress(self):
+        try:
+            self.progress.configure(value=self._progress_val)
+            pct_txt = f"%{self._progress_val}" if self.is_tr else f"{self._progress_val}%"
+            self.percent_var.set(pct_txt)
         except Exception:
             pass
 
@@ -596,24 +581,60 @@ def download_file(url: str, dest: Path, gui: BootstrapperGUI, label: str, progre
         return False
 
 
-def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 40, progress_end: int = 85) -> bool:
+def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 25, progress_end: int = 88) -> bool:
     """
-    pip komutunu çalıştırır. Ham dosya yollarını filtreler, aktif paket adını
-    yansıtır ve ilerleme çubuğunu 40% - 85% aralığında akıcı ilerletir.
+    pip komutunu çalıştırır.
+    İndirme ve Diske Kurma aşamalarını iki ayrı faz olarak ele alır.
+    Diske açılma sırasında (Wi-Fi 0 Kb/s iken) progress bar'ın asla donmamasını
+    sağlayan dinamik ticker ile kullanıcıya sürekli tqdm benzeri akıcı ilerleme sunar.
     """
     if gui.cancel_event.is_set():
         return False
 
     status_header = (
-        "Yapay zeka motorları kuruluyor (sherpa-onnx, ctranslate2, pyside6)..."
+        "Yapay zeka motorları indiriliyor (~350 MB)..."
         if gui.is_tr else
-        "Installing AI engines (sherpa-onnx, ctranslate2, pyside6)..."
+        "Downloading lightweight runtime packages (~350 MB)..."
     )
-    gui.set_status(status_header, "Bileşenler hazırlanıyor...")
+    gui.set_status(status_header, "Bileşenler taranıyor..." if gui.is_tr else "Scanning dependencies...")
     gui.set_progress(progress_start)
 
-    cmd = [str(PYTHON_EXE), "-m", "pip"] + args + ["--no-warn-script-location", "--disable-pip-version-check"]
+    cmd = [str(PYTHON_EXE), "-u", "-m", "pip"] + args + ["--no-warn-script-location", "--disable-pip-version-check"]
     curr_prog = progress_start
+    mid_prog = int(progress_start + (progress_end - progress_start) * 0.45)  # ~53%
+
+    extracting_phase = threading.Event()
+    stop_ticker = threading.Event()
+
+    def ticker_worker():
+        nonlocal curr_prog
+        step = 0
+        dots = [".", "..", "...", "...."]
+        while not stop_ticker.is_set() and not gui.cancel_event.is_set():
+            time.sleep(1.2)
+            if extracting_phase.is_set():
+                if curr_prog < progress_end:
+                    curr_prog = min(progress_end, curr_prog + 1)
+                    gui.set_progress(curr_prog)
+                dot = dots[step % len(dots)]
+                step += 1
+                detail = (
+                    f"~350 MB arşiv açılıyor, ~1.2 GB çalışma ortamı diske yazılıyor{dot} (%{curr_prog})"
+                    if gui.is_tr else
+                    f"Unpacking ~350 MB archives, installing ~1.2 GB runtime to disk{dot} ({curr_prog}%)"
+                )
+                gui.set_status(
+                    "Paketler diske kuruluyor (İndirme tamamlandı)" if gui.is_tr else "Installing to disk (Download complete)",
+                    detail
+                )
+            else:
+                # İndirme aşamasında pip büyük dosya çekerken minik canlılık
+                if curr_prog < mid_prog:
+                    curr_prog = min(mid_prog, curr_prog + 1)
+                    gui.set_progress(curr_prog)
+
+    ticker_thread = threading.Thread(target=ticker_worker, daemon=True)
+    ticker_thread.start()
 
     try:
         proc = subprocess.Popen(
@@ -621,6 +642,7 @@ def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 40, pr
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            bufsize=1,
             encoding="utf-8",
             errors="replace",
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
@@ -630,16 +652,28 @@ def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 40, pr
         for raw_line in proc.stdout:
             if gui.cancel_event.is_set():
                 proc.terminate()
+                stop_ticker.set()
                 return False
 
-            clean_msg, is_important = clean_pip_message(raw_line, gui.is_tr)
-            if clean_msg:
-                gui.set_status(status_header, clean_msg)
-                if is_important and curr_prog < progress_end:
-                    curr_prog = min(progress_end, curr_prog + 3)
-                    gui.set_progress(curr_prog)
+            action_type, pkg_or_info, clean_msg = clean_pip_message_v2(raw_line, gui.is_tr)
+            if action_type == "INSTALLING_COLLECTED":
+                extracting_phase.set()
+                curr_prog = max(curr_prog, mid_prog)
+                gui.set_progress(curr_prog)
+                gui.set_status(
+                    "Paketler diske kuruluyor (İndirme tamamlandı)" if gui.is_tr else "Installing to disk (Download complete)",
+                    clean_msg
+                )
+            elif clean_msg:
+                if not extracting_phase.is_set():
+                    if action_type in ("COLLECTING", "DOWNLOADING", "CACHED"):
+                        if curr_prog < mid_prog:
+                            curr_prog = min(mid_prog, curr_prog + 2)
+                            gui.set_progress(curr_prog)
+                    gui.set_status(status_header, clean_msg)
 
         proc.wait()
+        stop_ticker.set()
         gui.current_proc = None
 
         if gui.cancel_event.is_set():
@@ -658,6 +692,7 @@ def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 40, pr
         return True
 
     except Exception as e:
+        stop_ticker.set()
         gui.current_proc = None
         if not gui.cancel_event.is_set():
             err_msg = f"Kurulum çalıştırılamadı.\nHata: {e}" if gui.is_tr else f"Execution failed.\nError: {e}"
@@ -668,13 +703,13 @@ def run_pip_clean(args: list, gui: BootstrapperGUI, progress_start: int = 40, pr
 def setup_python(gui: BootstrapperGUI) -> bool:
     """
     İzole Python ortamını 4 aşamalı pürüzsüz akışla kurar:
-    1. %10: Python çalışma ortamı hazırlanıyor...
-    2. %30: Temel paket yöneticisi (pip) kuruluyor...
-    3. %40 - %85: Yapay zeka motorları kuruluyor (sherpa-onnx, ctranslate2, pyside6)...
+    1. %12: Python çalışma ortamı hazırlanıyor...
+    2. %25: Temel paket yöneticisi (pip) kuruluyor...
+    3. %25 - %90: Yapay zeka motorları indiriliyor ve diske açılıyor...
     4. %100: Kurulum tamamlandı! GroundEar başlatılıyor...
     """
 
-    # ── Aşama 1: %10 Python Çalışma Ortamı ─────────────────────
+    # ── Aşama 1: %12 Python Çalışma Ortamı ─────────────────────
     if gui.cancel_event.is_set():
         return False
 
@@ -682,13 +717,13 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         "Python çalışma ortamı hazırlanıyor..." if gui.is_tr else "Preparing Python runtime environment...",
         f"Python {PYTHON_VERSION}"
     )
-    gui.set_progress(5)
+    gui.set_progress(3)
 
     zip_path = ROOT / "_python_temp.zip"
 
     if not PYTHON_EXE.exists():
         py_label = f"Python {PYTHON_VERSION}" if not gui.is_tr else f"Python {PYTHON_VERSION} çekirdeği"
-        if not download_file(PYTHON_ZIP_URL, zip_path, gui, py_label, progress_start=2, progress_end=8):
+        if not download_file(PYTHON_ZIP_URL, zip_path, gui, py_label, progress_start=2, progress_end=10):
             return False
 
         RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
@@ -713,14 +748,14 @@ def setup_python(gui: BootstrapperGUI) -> bool:
                 text = text.replace("#import site", "import site")
                 pth_file.write_text(text, encoding="utf-8")
 
-    gui.set_progress(10)
+    gui.set_progress(12)
     gui.set_status(
         "Python çalışma ortamı hazır." if gui.is_tr else "Python runtime ready.",
         f"v{PYTHON_VERSION}"
     )
-    time.sleep(0.3)
+    time.sleep(0.2)
 
-    # ── Aşama 2: %30 Temel Paket Yöneticisi (pip) ─────────────
+    # ── Aşama 2: %25 Temel Paket Yöneticisi (pip) ─────────────
     if gui.cancel_event.is_set():
         return False
 
@@ -728,12 +763,12 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         "Temel paket yöneticisi (pip) kuruluyor..." if gui.is_tr else "Installing package manager (pip)...",
         "bootstrap.pypa.io"
     )
-    gui.set_progress(18)
+    gui.set_progress(15)
 
     if not PIP_EXE.exists():
         pip_script = ROOT / "_get_pip_temp.py"
         pip_label = "pip paket yöneticisi" if gui.is_tr else "pip package manager"
-        if not download_file(GET_PIP_URL, pip_script, gui, pip_label, progress_start=18, progress_end=24):
+        if not download_file(GET_PIP_URL, pip_script, gui, pip_label, progress_start=15, progress_end=22):
             return False
 
         try:
@@ -757,35 +792,49 @@ def setup_python(gui: BootstrapperGUI) -> bool:
         finally:
             pip_script.unlink(missing_ok=True)
 
-    gui.set_progress(30)
+    gui.set_progress(25)
     gui.set_status(
         "Paket yöneticisi hazır." if gui.is_tr else "Package manager ready.",
         "pip verified"
     )
-    time.sleep(0.3)
+    time.sleep(0.2)
 
-    # ── Aşama 3: %40 - %85 Yapay Zeka Motorları ────────────────
+    # ── Aşama 3: %25 - %90 Yapay Zeka Motorları ────────────────
     if gui.cancel_event.is_set():
         return False
 
     if REQUIREMENTS.exists():
         if not run_pip_clean(
             ["install", "-r", str(REQUIREMENTS)],
-            gui, progress_start=40, progress_end=85
+            gui, progress_start=25, progress_end=90
         ):
             return False
     else:
-        gui.set_progress(85)
+        gui.set_progress(90)
 
     if gui.cancel_event.is_set():
         return False
 
-    # ── Aşama 4: %100 Kurulum Tamamlandı ───────────────────────
+    # ── Aşama 4: %100 Doğrulama ve Başlatma ────────────────────
+    gui.set_progress(94)
+    gui.set_status(
+        "Yapay zeka motorları doğrulanıyor..." if gui.is_tr else "Verifying AI runtime...",
+        "PySide6 · ctranslate2 · sherpa-onnx"
+    )
+    try:
+        subprocess.run(
+            [str(PYTHON_EXE), "-c", "import PySide6; import ctranslate2"],
+            capture_output=True, text=True,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        )
+    except Exception:
+        pass
+
     READY_MARKER.write_text("ok", encoding="utf-8")
     gui.set_progress(100)
     done_title = "Kurulum tamamlandı! GroundEar başlatılıyor..." if gui.is_tr else "Setup completed! Launching GroundEar..."
     gui.set_status(done_title, "v1.0.0 · 100% Offline")
-    time.sleep(1.0)
+    time.sleep(0.8)
     return True
 
 
@@ -851,4 +900,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -946,47 +946,65 @@ class ControlPanel(QWidget):
 
     def _check_and_start_onboarding(self):
         try:
-            completed_cfg = self.config.get("ui", {}).get("onboarding_completed", False)
-            completed_set = self.settings.value("onboarding_completed", completed_cfg, type=bool)
-            if not completed_set:
-                from groundear.ui.spotlight_tour import SpotlightTourWidget
-                steps = [
-                    {
-                        "widget": self.combo_devices,
-                        "title": "1/6: Ses Kaynağı",
-                        "desc": "Oyun veya video sesini yakalamak için sistem hoparlörünü (Loopback) buradan seçin."
-                    },
-                    {
-                        "widget": self.audio_bar,
-                        "title": "2/6: Ses Düzeyi",
-                        "desc": "Oyun veya video başladığında bu çubuğun hareket ettiğini doğrulayarak ses sinyalini kontrol edin."
-                    },
-                    {
-                        "widget": self.combo_vad_profile,
-                        "title": "3/6: VAD Profili",
-                        "desc": "Hızlı oyun diyalogları için 'Oyun (400ms)', anime veya şarkılar için 'Müzik (750ms)' seçin."
-                    },
-                    {
-                        "widget": self.combo_tgt_lang,
-                        "title": "4/6: Dil Ayarı",
-                        "desc": "Orijinal ses dilini ve altyazının anlık çevrileceği hedef dili buradan belirleyin."
-                    },
-                    {
-                        "widget": self.btn_overlay,
-                        "title": "5/6: Altyazı Penceresi",
-                        "desc": "Masaüstündeki şeffaf altyazı çubuğunun görünürlüğünü buradan dilediğiniz zaman açıp kapatabilirsiniz."
-                    },
-                    {
-                        "widget": self.btn_download_model,
-                        "title": "6/6: Model Yöneticisi",
-                        "desc": "Çeviriye başlamadan önce buradan gerekli konuşma tanıma ve çeviri modellerinizi tek tıkla indirin. Modeller indikten sonra ana ekrandaki 'Canlı Çeviriyi Başlat' butonuyla çeviriyi başlatabilirsiniz.",
-                        "btn_text": "Anladım, Modelleri Göster",
-                        "on_enter": lambda: (self.tabs.setCurrentIndex(1), QApplication.processEvents())
-                    }
-                ]
-                self.tour_widget = SpotlightTourWidget(self, steps=steps)
-                self.tour_widget.tour_completed.connect(self._on_tour_finished)
-                self.tour_widget.start_tour()
+            # config.yaml önceliği: Eğer config içinde onboarding_completed: false ise
+            # QSettings'deki eski True değerini sıfırla ve turu ZORUNLU olarak başlat!
+            completed_cfg = self.config.get("ui", {}).get("onboarding_completed", None)
+            if completed_cfg is False:
+                self.settings.setValue("onboarding_completed", False)
+                should_run = True
+            else:
+                should_run = not self.settings.value("onboarding_completed", False, type=bool)
+
+            if should_run:
+                self.start_spotlight_tour()
+        except Exception as e:
+            logger.warning(f"Spotlight Tour başlatılamadı: {e}")
+
+    def start_spotlight_tour(self):
+        """Kullanıcıya interaktif rehber turunu başlatır."""
+        try:
+            from groundear.ui.spotlight_tour import SpotlightTourWidget
+            if hasattr(self, "tabs"):
+                self.tabs.setCurrentIndex(0)
+                QApplication.processEvents()
+
+            steps = [
+                {
+                    "widget": self.combo_devices,
+                    "title": "1/6: Ses Kaynağı",
+                    "desc": "Oyun veya video sesini yakalamak için sistem hoparlörünü (Loopback) buradan seçin."
+                },
+                {
+                    "widget": self.audio_bar,
+                    "title": "2/6: Ses Düzeyi",
+                    "desc": "Oyun veya video başladığında bu çubuğun hareket ettiğini doğrulayarak ses sinyalini kontrol edin."
+                },
+                {
+                    "widget": self.combo_vad_profile,
+                    "title": "3/6: VAD Profili",
+                    "desc": "Hızlı oyun diyalogları için 'Oyun (400ms)', anime veya şarkılar için 'Müzik (750ms)' seçin."
+                },
+                {
+                    "widget": self.combo_tgt_lang,
+                    "title": "4/6: Dil Ayarı",
+                    "desc": "Orijinal ses dilini ve altyazının anlık çevrileceği hedef dili buradan belirleyin."
+                },
+                {
+                    "widget": self.btn_overlay,
+                    "title": "5/6: Altyazı Penceresi",
+                    "desc": "Masaüstündeki şeffaf altyazı çubuğunun görünürlüğünü buradan dilediğiniz zaman açıp kapatabilirsiniz."
+                },
+                {
+                    "widget": self.btn_download_model,
+                    "title": "6/6: Model Yöneticisi",
+                    "desc": "Çeviriye başlamadan önce buradan gerekli konuşma tanıma ve çeviri modellerinizi tek tıkla indirin. Modeller indikten sonra ana ekrandaki 'Canlı Çeviriyi Başlat' butonuyla çeviriyi başlatabilirsiniz.",
+                    "btn_text": "Anladım, Modelleri Göster",
+                    "on_enter": lambda: (self.tabs.setCurrentIndex(1), QApplication.processEvents())
+                }
+            ]
+            self.tour_widget = SpotlightTourWidget(self, steps=steps)
+            self.tour_widget.tour_completed.connect(self._on_tour_finished)
+            self.tour_widget.start_tour()
         except Exception as e:
             logger.warning(f"Spotlight Tour başlatılamadı: {e}")
 
@@ -1086,6 +1104,14 @@ class ControlPanel(QWidget):
         h_box.addLayout(left_box)
 
         h_box.addStretch()
+
+        # Rehber / Tanıtım Butonu
+        self.btn_tour_guide = QPushButton(t("btn_tour_guide", "💡 Rehber"))
+        self.btn_tour_guide.setObjectName("secondaryBtn")
+        self.btn_tour_guide.setToolTip("GroundEar özelliklerini tanıtan interaktif turu başlat")
+        self.btn_tour_guide.setStyleSheet("font-size: 11px; padding: 2px 8px; border-radius: 5px; background-color: #242429; color: #D4D4D8; border: 1px solid rgba(255, 255, 255, 0.12);")
+        self.btn_tour_guide.clicked.connect(self.start_spotlight_tour)
+        h_box.addWidget(self.btn_tour_guide)
 
         # Sağ: Canlı Durum Rozeti (Fosforsuz, şeffaf arka plan)
         self.lbl_header_status = QLabel(t("status_ready"))
@@ -1579,6 +1605,8 @@ class ControlPanel(QWidget):
 
     def _apply_ui_language(self):
         self.setWindowTitle(t("control_panel_title"))
+        if hasattr(self, "btn_tour_guide"):
+            self.btn_tour_guide.setText(t("btn_tour_guide", "💡 Rehber"))
         if hasattr(self, "tabs"):
             self.tabs.setTabText(0, t("tab_basic"))
             self.tabs.setTabText(1, t("tab_models"))
