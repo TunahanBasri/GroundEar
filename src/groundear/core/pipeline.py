@@ -153,6 +153,16 @@ class PipelineManager:
                 text = engine.transcribe(chunk)
                 if text and text.strip():
                     try:
+                        from groundear.plugins.cleaner import deduplicate_repetitions
+                        text = deduplicate_repetitions(text)
+                    except Exception:
+                        pass
+                    if not text or not text.strip():
+                        continue
+                    clean_filler = text.strip("。，、！？.!? ")
+                    if not clean_filler or clean_filler in {"嗯", "哦", "啊", "呃", "噢", "唔", "嗯嗯", "嗯嗯嗯", "哦哦", "哦哦哦", "啊啊", "哼", "哎"}:
+                        continue
+                    try:
                         self._mt_queue.put_nowait(text)
                     except queue.Full:
                         logger.warning("MT kuyruğu dolu, metin düşürüldü: %s…", text[:30])
@@ -180,6 +190,14 @@ class PipelineManager:
                 # BaseMTEngine.translate() → str
                 translated = engine.translate(src_text)
                 if translated and translated.strip():
+                    try:
+                        from groundear.plugins.cleaner import clean_llm_translation, deduplicate_repetitions
+                        translated = clean_llm_translation(translated)
+                        translated = deduplicate_repetitions(translated)
+                    except Exception:
+                        pass
+                    if not translated or not translated.strip():
+                        continue
                     # UI Thread'e ilet — non-blocking callback
                     try:
                         self._output_cb(src_text, translated)

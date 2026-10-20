@@ -17,11 +17,9 @@ sounddevice>=0.4.6; sys_platform == 'linux'
 soundcard>=0.4.3; sys_platform == 'linux'
 
 # Voice Activity Detection (VAD)
-silero-vad>=5.0
 onnxruntime>=1.16.0
 
 # Speech-to-Text (STT) Engines
-torch>=2.0.0
 faster-whisper>=1.0.0
 sherpa-onnx>=1.10.0
 

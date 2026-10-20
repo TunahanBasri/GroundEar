@@ -4,6 +4,7 @@ Akustik Enerji (RMS / BGM Dayanıklı) ve Silero-VAD v5 ONNX modlarını destekl
 Anime, Donghua ve filmlerdeki yüksek arka plan müziklerinde (BGM) kilitlenmeyi önler.
 """
 import os
+import threading
 import numpy as np
 from typing import Optional
 from groundear.drivers.audio.ring_buffer import AudioRingBuffer
@@ -73,11 +74,14 @@ class VoiceActivityDetector:
         self.silence_threshold_samples = int(sample_rate * silence_threshold_sec)
         self.preroll_samples = int(sample_rate * 0.30)  # 300 ms geçmiş hafıza
 
+        # Thread senkronizasyon kilidi
+        self._lock = threading.Lock()
+
         # 300 ms Pre-roll Ring Buffer (Sıfır tahsisli)
         self._preroll_ring = AudioRingBuffer(capacity_samples=self.preroll_samples * 2)
 
-        # Konuşma biriktirme tamponu (Maksimum chunk + preroll kapasiteli)
-        self._speech_buffer_capacity = self.max_chunk_samples + self.preroll_samples
+        # Konuşma biriktirme tamponu (En az 10 saniye tavan + preroll kapasiteli, donma önleyici)
+        self._speech_buffer_capacity = max(int(sample_rate * 10.0), self.max_chunk_samples) + self.preroll_samples
         self._speech_buffer = np.zeros(self._speech_buffer_capacity, dtype=np.float32)
         self._speech_len = 0
 
@@ -138,117 +142,119 @@ class VoiceActivityDetector:
         if n == 0:
             return None
 
-        start_speech = False
-        end_speech = False
+        with self._lock:
+            start_speech = False
+            end_speech = False
 
-        # Enerji / RMS hesaplama (Uyarlamalı gürültü tabanı ile)
-        try:
-            rms = float(np.sqrt(np.mean(np.square(audio_chunk)))) if n > 0 else 0.0
-            if not np.isfinite(rms):
+            # Enerji / RMS hesaplama (Uyarlamalı gürültü tabanı ile)
+            try:
+                rms = float(np.sqrt(np.mean(np.square(audio_chunk)))) if n > 0 else 0.0
+                if not np.isfinite(rms):
+                    rms = 0.0
+            except Exception:
                 rms = 0.0
-        except Exception:
-            rms = 0.0
 
-        if not self._is_speaking and not start_speech:
-            # Sessizlikte arka plan gürültü tabanını yavaşça takip et (EMA)
-            self._bg_noise_rms = 0.96 * self._bg_noise_rms + 0.04 * rms
+            if not self._is_speaking and not start_speech:
+                # Sessizlikte arka plan gürültü tabanını yavaşça takip et (EMA, tavan 0.025 ile sınırlandırılmış)
+                self._bg_noise_rms = min(0.96 * self._bg_noise_rms + 0.04 * rms, 0.025)
 
-        dynamic_thresh = max(self.energy_threshold, self._bg_noise_rms * 2.2)
-        is_loud = rms > dynamic_thresh
+            dynamic_thresh = max(self.energy_threshold, self._bg_noise_rms * 2.2)
+            is_loud = rms > dynamic_thresh
 
-        if self.mode == "energy" or self._vad_iter is None:
-            if is_loud:
-                self._silent_samples_count = 0
-                if not self._is_speaking:
-                    start_speech = True
-            else:
-                if self._is_speaking:
-                    self._silent_samples_count += n
-                    if self._silent_samples_count >= self.silence_threshold_samples:
-                        end_speech = True
-        else:
-            # Silero VAD Akışı
-            rem_len = self._vad_buf_len
-            total_len = rem_len + n
-            if total_len > len(self._vad_stream_buf):
-                new_buf = np.zeros(max(total_len * 2, 8192), dtype=np.float32)
-                if rem_len > 0:
-                    new_buf[:rem_len] = self._vad_stream_buf[:rem_len]
-                self._vad_stream_buf = new_buf
-
-            self._vad_stream_buf[rem_len:total_len] = audio_chunk
-
-            idx = 0
-            while idx + 512 <= total_len:
-                sub = self._vad_stream_buf[idx : idx + 512]
-                idx += 512
-                ev = self._vad_iter(sub)
-                if ev is not None:
-                    if "start" in ev:
-                        start_speech = True
-                    if "end" in ev:
-                        end_speech = True
-
-            remaining = total_len - idx
-            if remaining > 0 and idx > 0:
-                self._vad_stream_buf[:remaining] = self._vad_stream_buf[idx:total_len]
-            self._vad_buf_len = remaining
-
-            # Güvenlik ağı: Eğer ses bariz şekilde yüksekse ama Silero takıldıysa zorla başlat
-            if is_loud and not self._is_speaking and rms > 0.012:
-                start_speech = True
-
-        # Konuşma Başlangıcı
-        if start_speech and not self._is_speaking:
-            preroll_data = self._preroll_ring.get_last(self.preroll_samples)
-            p_len = len(preroll_data)
-            if p_len > 0:
-                self._speech_buffer[:p_len] = preroll_data
-                self._speech_len = p_len
-            else:
-                self._speech_len = 0
-            self._is_speaking = True
-            self._silent_samples_count = 0
-
-        # Konuşma Sürerken
-        if self._is_speaking:
-            available = self._speech_buffer_capacity - self._speech_len
-            to_copy = min(n, available)
-            if to_copy > 0:
-                self._speech_buffer[self._speech_len : self._speech_len + to_copy] = audio_chunk[:to_copy]
-                self._speech_len += to_copy
-
-            # Segment bitişi (sessizlik veya tavan süre)
-            if end_speech or self._speech_len >= self.max_chunk_samples:
-                if self._speech_len >= int(self.sample_rate * 0.45): # Minimum 450ms gerçek konuşma
-                    segment = self._speech_buffer[:self._speech_len].copy()
-                    self._speech_len = 0
-                    self._is_speaking = False
+            if self.mode == "energy" or self._vad_iter is None:
+                if is_loud:
                     self._silent_samples_count = 0
-                    self._preroll_ring.clear()
-                    if self._vad_iter is not None:
-                        self._vad_iter.reset_states()
-                    return segment
+                    if not self._is_speaking:
+                        start_speech = True
+                else:
+                    if self._is_speaking:
+                        self._silent_samples_count += n
+                        if self._silent_samples_count >= self.silence_threshold_samples:
+                            end_speech = True
+            else:
+                # Silero VAD Akışı
+                rem_len = self._vad_buf_len
+                total_len = rem_len + n
+                if total_len > len(self._vad_stream_buf):
+                    new_buf = np.zeros(max(total_len * 2, 8192), dtype=np.float32)
+                    if rem_len > 0:
+                        new_buf[:rem_len] = self._vad_stream_buf[:rem_len]
+                    self._vad_stream_buf = new_buf
+
+                self._vad_stream_buf[rem_len:total_len] = audio_chunk
+
+                idx = 0
+                while idx + 512 <= total_len:
+                    sub = self._vad_stream_buf[idx : idx + 512]
+                    idx += 512
+                    ev = self._vad_iter(sub)
+                    if ev is not None:
+                        if "start" in ev:
+                            start_speech = True
+                        if "end" in ev:
+                            end_speech = True
+
+                remaining = total_len - idx
+                if remaining > 0 and idx > 0:
+                    self._vad_stream_buf[:remaining] = self._vad_stream_buf[idx:total_len]
+                self._vad_buf_len = remaining
+
+                # Güvenlik ağı: Eğer ses bariz şekilde yüksekse ama Silero takıldıysa zorla başlat
+                if is_loud and not self._is_speaking and (rms > max(0.018, self._bg_noise_rms * 3.2)):
+                    start_speech = True
+
+            # Konuşma Başlangıcı
+            if start_speech and not self._is_speaking:
+                preroll_data = self._preroll_ring.get_last(self.preroll_samples)
+                p_len = len(preroll_data)
+                if p_len > 0:
+                    self._speech_buffer[:p_len] = preroll_data
+                    self._speech_len = p_len
                 else:
                     self._speech_len = 0
-                    self._is_speaking = False
-                    self._silent_samples_count = 0
-                    if self._vad_iter is not None:
-                        self._vad_iter.reset_states()
-        else:
-            self._preroll_ring.write(audio_chunk)
+                self._is_speaking = True
+                self._silent_samples_count = 0
 
-        return None
+            # Konuşma Sürerken
+            if self._is_speaking:
+                available = self._speech_buffer_capacity - self._speech_len
+                to_copy = min(n, available)
+                if to_copy > 0:
+                    self._speech_buffer[self._speech_len : self._speech_len + to_copy] = audio_chunk[:to_copy]
+                    self._speech_len += to_copy
+
+                # Segment bitişi (sessizlik veya tavan süre)
+                if end_speech or self._speech_len >= self.max_chunk_samples:
+                    if self._speech_len >= int(self.sample_rate * 0.20):  # Minimum 200ms gerçek konuşma
+                        segment = self._speech_buffer[:self._speech_len].copy()
+                        self._speech_len = 0
+                        self._is_speaking = False
+                        self._silent_samples_count = 0
+                        self._preroll_ring.clear()
+                        if self._vad_iter is not None:
+                            self._vad_iter.reset_states()
+                        return segment
+                    else:
+                        self._speech_len = 0
+                        self._is_speaking = False
+                        self._silent_samples_count = 0
+                        if self._vad_iter is not None:
+                            self._vad_iter.reset_states()
+            else:
+                self._preroll_ring.write(audio_chunk)
+
+            return None
 
     def reset(self):
         """VAD durumunu ve tamponlarını temizler."""
-        self._speech_len = 0
-        self._is_speaking = False
-        self._silent_samples_count = 0
-        self._vad_buf_len = 0
-        self._preroll_ring.clear()
-        if self._vad_iter is not None:
-            self._vad_iter.reset_states()
+        with self._lock:
+            self._speech_len = 0
+            self._is_speaking = False
+            self._silent_samples_count = 0
+            self._vad_buf_len = 0
+            self._preroll_ring.clear()
+            if self._vad_iter is not None:
+                self._vad_iter.reset_states()
 
     def set_profile(self, profile_name: str):
         """
@@ -257,13 +263,14 @@ class VoiceActivityDetector:
         """
         key = profile_name.lower().strip()
         if key in VAD_PROFILES:
-            self.profile = key
-            prof = VAD_PROFILES[key]
-            self.silence_threshold_sec = prof["silence_threshold_sec"]
-            self.chunk_duration_sec = prof["chunk_duration_sec"]
-            self.silence_threshold_samples = int(self.sample_rate * self.silence_threshold_sec)
-            self.max_chunk_samples = int(self.sample_rate * self.chunk_duration_sec)
-            if self._vad_iter is not None:
-                self._vad_iter.min_silence_duration_ms = int(self.silence_threshold_sec * 1000)
-            print(f"[VAD] Dinamik Profil Değiştirildi: {prof['name']} (Sessizlik: {self.silence_threshold_sec}s, Tavan: {self.chunk_duration_sec}s)")
+            with self._lock:
+                self.profile = key
+                prof = VAD_PROFILES[key]
+                self.silence_threshold_sec = prof["silence_threshold_sec"]
+                self.chunk_duration_sec = prof["chunk_duration_sec"]
+                self.silence_threshold_samples = int(self.sample_rate * self.silence_threshold_sec)
+                self.max_chunk_samples = int(self.sample_rate * self.chunk_duration_sec)
+                if self._vad_iter is not None:
+                    self._vad_iter.min_silence_duration_ms = int(self.silence_threshold_sec * 1000)
+                print(f"[VAD] Dinamik Profil Değiştirildi: {prof['name']} (Sessizlik: {self.silence_threshold_sec}s, Tavan: {self.chunk_duration_sec}s)")
 

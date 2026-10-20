@@ -23,12 +23,6 @@ except ImportError:
     except ImportError:
         HAS_PYAUDIO = False
 
-class WindowsAudioCapture(BaseAudioCapture):
-    """
-    Windows 11 WASAPI Loopback ses yakalayıcı.
-    Kulaklık tak-çıkar direnci (AUDCLNT_E_DEVICE_INVALIDATED kurtarıcısı) ve aygıt seçici barındırır.
-    """
-
 import queue
 
 _shared_pa: Optional[Any] = None

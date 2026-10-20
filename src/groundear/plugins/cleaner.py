@@ -82,21 +82,36 @@ def clean_llm_translation(raw_text: str, source_text: str = "") -> str:
 
 
 def deduplicate_repetitions(text: str) -> str:
-    """Müzik veya sessizlikte modellerin ürettiği sonsuz tekrarları (Prens, Prens...) eler."""
+    """
+    Müzik veya sessizlikte modellerin ürettiği sonsuz tekrarları ve halüsinasyon döngülerini eler.
+    Anlamsız hece/harf döngülerini ('WHAWHAWHA', 'S.T.A.P.R.I.S.H.O.K...', 'aaaaaa') doğrudan temizler.
+    Ardışık kelime ve cümle tekrarlarını ('Merhaba! Merhaba!', 'Ben gidiyorum. Ben gidiyorum...') tek kopyaya indirir.
+    """
     if not text:
         return ""
-    # 1. Virgülle ayrılmış tekrarlar: 'Prens, Prens, Prens' -> 'Prens'
-    pattern_comma = r'\b(\w+)(?:,\s*\1\b){2,}'
-    text = re.sub(pattern_comma, r'\1', text, flags=re.IGNORECASE)
-    
-    # 2. Boşlukla ayrılmış kelime tekrarları: 'sabahın sabahın sabahın' -> 'sabahın'
-    pattern_space = r'\b(\w+)(?:\s+\1\b){2,}'
-    text = re.sub(pattern_space, r'\1', text, flags=re.IGNORECASE)
+    text = text.strip()
 
-    # 3. İki veya üç kelimelik öbek tekrarları: 'sabahın öncesinde sabahın öncesinde...'
-    pattern_phrase = r'(\b[\w\s]{4,20}\b)(?:\s*,?\s*\1){2,}'
-    text = re.sub(pattern_phrase, r'\1', text, flags=re.IGNORECASE)
+    # 1. Anlamsız karakter/hece döngüleri ve gürültü kalıpları -> doğrudan boş string
+    # a) 5 veya daha fazla aynı karakter: 'aaaaaa'
+    if re.search(r'(.)\1{4,}', text):
+        return ""
+    # b) Noktalı tekil harf dizileri (örn: 'S.T.A.P.R.I.S.H.O.K')
+    if re.search(r'(?:[A-Za-z]\.){3,}', text):
+        return ""
+    # c) Anlamsız hece döngüleri (örn: 'WHAWHAWHA')
+    if re.search(r'\b([A-Za-z]{2,4})\1{2,}\b', text, flags=re.IGNORECASE):
+        return ""
+
+    # 2. Cümle, ibare ve kelime tekrarlarını tekilleştirme
+    text = re.sub(r'\.{2,}', '.', text)
+    for _ in range(3):
+        # virgüllü veya noktalı çok kelimeli tekrarlar
+        text = re.sub(r'(\b[^\n,!?.]+(?:[!?.]+|\b))(?:\s*,?\s*\1)+', r'\1', text, flags=re.IGNORECASE)
+        # tek kelimelik tekrarlar (virgüllü veya boşluklu)
+        text = re.sub(r'\b(\w+[!?.,;]?)(?:[,\s]+\1)+', r'\1', text, flags=re.IGNORECASE)
+
     return text.strip()
+
 
 
 # %100 Çevrimdışı / Yerel Anime Terim Sözlüğü

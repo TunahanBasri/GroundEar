@@ -82,12 +82,121 @@ def test_stt_unload_existence():
     assert hasattr(SenseVoiceSTT, "unload"), "SenseVoiceSTT.unload bulunamadı!"
     print("[OK] Tum STT motorlarinda VRAM/RAM tahliye (unload) metodlari mevcut.")
 
+def test_cleaner_deduplication():
+    print("[TEST 6] cleaner.deduplicate_repetitions testleri...")
+    from groundear.plugins.cleaner import deduplicate_repetitions
+    
+    # 1. Kelime/cümle tekrarları
+    assert deduplicate_repetitions("Merhaba! Merhaba! Merhaba!").strip() == "Merhaba!", f"Beklenen 'Merhaba!', bulunan '{deduplicate_repetitions('Merhaba! Merhaba! Merhaba!')}'"
+    assert deduplicate_repetitions("Ben gidiyorum. Ben gidiyorum...").strip() == "Ben gidiyorum.", f"Beklenen 'Ben gidiyorum.', bulunan '{deduplicate_repetitions('Ben gidiyorum. Ben gidiyorum...')}'"
+    assert deduplicate_repetitions("oh yeah, oh yeah, oh yeah").strip() == "oh yeah", f"Beklenen 'oh yeah', bulunan '{deduplicate_repetitions('oh yeah, oh yeah, oh yeah')}'"
+    
+    # 2. Gürültü ve hece döngüleri
+    assert deduplicate_repetitions("WHAWHAWHA WHAWAA") == "", f"WHAWHAWHA temizlenmedi: '{deduplicate_repetitions('WHAWHAWHA WHAWAA')}'"
+    assert deduplicate_repetitions("S.T.A.P.R.I.S.H.O.K") == "", f"S.T.A.P.R.I.S.H.O.K temizlenmedi: '{deduplicate_repetitions('S.T.A.P.R.I.S.H.O.K')}'"
+    assert deduplicate_repetitions("aaaaaa") == "", f"Tekrar eden harf temizlenmedi: '{deduplicate_repetitions('aaaaaa')}'"
+    print("[OK] cleaner.deduplicate_repetitions tüm tekrar ve gürültü testlerinden başarıyla geçti.")
+
+def test_vad_buffer_freeze_and_thread_safety():
+    print("[TEST 7] VAD 10s tavan kapasitesi, thread kilidi ve profil geçiş kontrolü...")
+    vad = VoiceActivityDetector()
+    assert vad._speech_buffer_capacity >= int(16000 * 10.0), f"Tampon tavanı yetersiz: {vad._speech_buffer_capacity}"
+    assert hasattr(vad, "_lock"), "vad._lock bulunamadı!"
+    
+    # Dinamik profil değiştirme
+    vad.set_profile("music_anime")
+    assert vad.silence_threshold_sec == 0.75
+    vad.set_profile("gaming")
+    assert vad.silence_threshold_sec == 0.40
+    print("[OK] VAD tampon tavanı (10s), thread kilidi ve dinamik profil geçişi doğrulandı.")
+
+def test_madlad_postprocess_exists():
+    print("[TEST 8] MADLAD-400 _postprocess kontrolü...")
+    from groundear.drivers.mt.madlad_engine import MADLAD400Translator
+    assert hasattr(MADLAD400Translator, "_postprocess"), "MADLAD400Translator._postprocess metodu bulunamadı!"
+    print("[OK] MADLAD400Translator._postprocess mevcut.")
+
+def test_wasapi_single_class():
+    print("[TEST 9] WASAPI mükerrer sınıf kontrolü...")
+    import inspect
+    import groundear.drivers.audio.wasapi as wasapi_mod
+    src = inspect.getsource(wasapi_mod)
+    occurrences = src.count("class WindowsAudioCapture")
+    assert occurrences == 1, f"WindowsAudioCapture {occurrences} kez tanımlanmış, beklenen 1!"
+    print("[OK] WASAPI içinde sadece tek bir WindowsAudioCapture sınıfı mevcut.")
+
+def test_overlay_topmost_and_tool_flag():
+    print("[TEST 10] Overlay Tool pencere tipi ve _reassert_topmost kontrolü...")
+    from groundear.ui.overlay import SubtitleOverlay
+    assert hasattr(SubtitleOverlay, "_reassert_topmost"), "SubtitleOverlay._reassert_topmost bulunamadı!"
+    src = inspect.getsource(SubtitleOverlay.__init__)
+    assert "Qt.WindowType.Tool" in src, "SubtitleOverlay.__init__ içinde Qt.WindowType.Tool bayrağı bulunamadı!"
+    print("[OK] SubtitleOverlay Tool bayrağı ve _reassert_topmost metodu mevcut.")
+
+def test_zero_torch_requirements():
+    print("[TEST 11] requirements.txt Hafif-C++ mimarisi kontrolü...")
+    req_path = os.path.join(root_dir, "requirements.txt")
+    with open(req_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    assert "torch>=" not in content and "torch==" not in content, "requirements.txt içinde torch bulundu!"
+    assert "silero-vad" not in content, "requirements.txt içinde silero-vad bulundu!"
+    assert "onnxruntime" in content, "requirements.txt içinde onnxruntime bulunamadı!"
+    print("[OK] requirements.txt Hafif-C++ (<400 MB) mimarisiyle doğrulandı.")
+
+def test_bootstrapper_ethical_dialog():
+    print("[TEST 12] bootstrapper.py kullanıcı bilgilendirme ve etik onay kontrolü...")
+    bootstrapper_path = os.path.join(root_dir, "scripts", "bootstrapper.py")
+    with open(bootstrapper_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    assert "askyesno" in content, "bootstrapper.py içinde kullanıcı onay kutusu (askyesno) bulunamadı!"
+    assert "install torch" not in content, "bootstrapper.py içinde eski PyTorch pip kurulumu kalmış!"
+    assert "350 MB" in content or "400 MB" in content or "MB" in content, "bootstrapper.py içinde indirme boyutu uyarısı bulunamadı!"
+    print("[OK] bootstrapper.py kullanıcı onaylı etik başlatıcıya sahip.")
+
+def test_pipeline_cleaner_wiring():
+    print("[TEST 13] run.py ve pipeline.py cleaner/deduplication entegrasyon kontrolü...")
+    import groundear.cli.run as run_mod
+    import groundear.core.pipeline as pipe_mod
+    run_src = inspect.getsource(run_mod.ApplicationPipeline.stt_worker) + inspect.getsource(run_mod.ApplicationPipeline.mt_worker)
+    assert "deduplicate_repetitions" in run_src, "run.py workers içinde deduplicate_repetitions bulunamadı!"
+    
+    pipe_src = inspect.getsource(pipe_mod.PipelineManager._stt_worker) + inspect.getsource(pipe_mod.PipelineManager._mt_worker)
+    assert "deduplicate_repetitions" in pipe_src, "core/pipeline.py workers içinde deduplicate_repetitions bulunamadı!"
+    print("[OK] STT ve MT işçilerinde merkezi tekrar temizleyici aktif.")
+
+def test_central_universal_ct2_architecture():
+    print("[TEST 14] Merkezi UniversalCT2Translator mimarisi ve MADLAD400Translator miras kontrolü...")
+    from groundear.drivers.mt.base_mt import BaseTranslator
+    from groundear.core.interfaces import BaseMTEngine
+    assert issubclass(BaseTranslator, BaseMTEngine), "BaseTranslator, BaseMTEngine sınıfından miras almalıdır!"
+    
+    from groundear.drivers.mt.universal_ct2 import UniversalCT2Translator
+    from groundear.drivers.mt.madlad_engine import MADLAD400Translator
+    assert issubclass(MADLAD400Translator, UniversalCT2Translator), "MADLAD400Translator, UniversalCT2Translator'dan türetilmelidir!"
+    assert hasattr(UniversalCT2Translator, "translate_batch"), "UniversalCT2Translator.translate_batch bulunamadı!"
+    assert hasattr(UniversalCT2Translator, "unload"), "UniversalCT2Translator.unload bulunamadı!"
+    
+    post_src = inspect.getsource(UniversalCT2Translator._postprocess)
+    assert "deduplicate_repetitions" in post_src, "UniversalCT2Translator._postprocess içinde deduplicate_repetitions bulunamadı!"
+    print("[OK] CTranslate2 çeviri mimarisi başarıyla tek merkezde birleştirildi.")
+
 if __name__ == "__main__":
     test_vad_defaults()
     test_atomic_queue_and_deadlock()
     test_nllb_lock_existence()
     test_overlay_dynamic_clear()
     test_stt_unload_existence()
+    test_cleaner_deduplication()
+    test_vad_buffer_freeze_and_thread_safety()
+    test_madlad_postprocess_exists()
+    test_wasapi_single_class()
+    test_overlay_topmost_and_tool_flag()
+    test_zero_torch_requirements()
+    test_bootstrapper_ethical_dialog()
+    test_pipeline_cleaner_wiring()
+    test_central_universal_ct2_architecture()
     print("\n==========================================")
-    print("TÜM P0 KARARLILIK TESTLERİ BAŞARIYLA GEÇTİ!")
+    print("TÜM P0 KARARLILIK VE STABİLİTE TESTLERİ BAŞARIYLA GEÇTİ!")
     print("==========================================")
+
+

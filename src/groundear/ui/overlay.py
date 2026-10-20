@@ -258,9 +258,17 @@ class SubtitleOverlay(QWidget):
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
-            Qt.WindowType.WindowStaysOnTopHint
+            Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        # Tam ekran oyun ve pencereli modlarda en üstte kalma garantisi (Topmost Z-order Watcher)
+        if sys.platform == "win32":
+            self._topmost_timer = QTimer(self)
+            self._topmost_timer.setInterval(2000)
+            self._topmost_timer.timeout.connect(self._reassert_topmost)
+            self._topmost_timer.start()
 
         # Ana Kapsayıcı Kart (Modern Koyu Yarı-Saydam Kutu)
         self.main_frame = QFrame(self)
@@ -578,6 +586,18 @@ class SubtitleOverlay(QWidget):
     def _clear_subtitle(self):
         # Sessizlik sonrası altyazıyı nazikçe temizle
         self.label.set_bilingual("", "", is_idle=True)
+
+    def _reassert_topmost(self):
+        """Win32 API ile tam ekran oyunlar üzerinde odak çalmadan Z-order tazeler."""
+        if not self.isVisible() or sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            hwnd = int(self.winId())
+            # HWND_TOPMOST = -1, SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040
+            ctypes.windll.user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010 | 0x0040)
+        except Exception:
+            pass
 
     def _set_audio_level(self, level_pct: int):
         val = min(100, max(0, level_pct))

@@ -22,7 +22,6 @@ from tkinter import ttk, messagebox
 PYTHON_VERSION = "3.12.7"
 PYTHON_ZIP_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
 GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
-TORCH_CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 
 # Dizin hesaplama: 
 # Frozen EXE ise: Eğer exe dist/ içindeyse projenin kök dizinini (bir üst klasörü) otomatik tespit et
@@ -462,23 +461,12 @@ def setup_python(gui: BootstrapperGUI) -> bool:
     else:
         gui.set_progress(30)
 
-    # ── 3. PyTorch CPU Kur ────────────────────────────────────
+    # ── 3. Gerekli Paketlerin Kurulumu (Lightweight-C++, ~350 MB) ───
     if gui.cancel_event.is_set():
         return False
-    gui.set_progress(35)
-    torch_desc = "PyTorch CPU çekirdeği kuruluyor" if gui.is_tr else "Installing PyTorch CPU runtime"
-    if not run_pip(
-        ["install", "torch", "torchaudio", "--index-url", TORCH_CPU_INDEX],
-        gui, torch_desc
-    ):
-        return False
-    gui.set_progress(60)
-
-    # ── 4. Geri Kalan Paketler ────────────────────────────────
-    if gui.cancel_event.is_set():
-        return False
+    gui.set_progress(40)
     if REQUIREMENTS.exists():
-        req_desc = "Temel yapay zeka paketleri kuruluyor" if gui.is_tr else "Installing core AI packages"
+        req_desc = "Temel yapay zeka paketleri kuruluyor (~350 MB)" if gui.is_tr else "Installing lightweight runtime packages (~350 MB)"
         if not run_pip(
             ["install", "-r", str(REQUIREMENTS)],
             gui, req_desc
@@ -539,6 +527,26 @@ def main():
     if READY_MARKER.exists() and PYTHON_EXE.exists():
         launch_app()
         return
+
+    # ── İlk Kurulum Öncesi Şeffaf Bilgilendirme ve Onay ───────────
+    is_tr = is_turkish_system()
+    prompt_title = "GroundEar :: Kurulum Onayı" if is_tr else "GroundEar :: Setup Confirmation"
+    prompt_msg = (
+        "GroundEar'ın çalışabilmesi için izole hafif çalışma ortamı (~350 MB) kurulacaktır.\n\n"
+        "Kurulumu başlatmak istiyor musunuz?"
+        if is_tr else
+        "GroundEar requires an isolated lightweight runtime (~350 MB) to execute.\n\n"
+        "Would you like to proceed with the setup?"
+    )
+    prompt_root = tk.Tk()
+    prompt_root.withdraw()
+    try:
+        confirmed = messagebox.askyesno(prompt_title, prompt_msg)
+    finally:
+        prompt_root.destroy()
+
+    if not confirmed:
+        sys.exit(0)
 
     # ── İlk Kurulum: GUI Aç ──────────────────────────────────
     gui = BootstrapperGUI()

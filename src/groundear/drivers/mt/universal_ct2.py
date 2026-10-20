@@ -51,17 +51,27 @@ class UniversalCT2Translator(BaseTranslator):
 
     def __init__(
         self,
-        model_name: str,
+        model_name: str = "universal",
         source_lang: str = "zh",
         target_lang: str = "tr",
         compute_type: str = "auto",
         device: str = "auto",
-        config: Dict[str, Any] = None
+        config: Dict[str, Any] = None,
+        model_dir: Optional[Any] = None,
+        beam_size: int = 1,
+        repetition_penalty: float = 1.0,
+        model_family: Optional[str] = None
     ):
         super().__init__(source_lang, target_lang, config)
         self.model_name = model_name
-        self.model_dir = get_model_path("mt", model_name)
+        if model_dir is not None:
+            self.model_dir = Path(model_dir)
+        else:
+            self.model_dir = get_model_path("mt", model_name)
         self.compute_type = compute_type
+        self.beam_size = beam_size
+        self.repetition_penalty = repetition_penalty
+        self.model_family = model_family or self._detect_model_family()
         self.translator = None
         self.sp = None
         self.hf_tokenizer = None
@@ -78,6 +88,15 @@ class UniversalCT2Translator(BaseTranslator):
             return
 
         self._load_model()
+
+    def _detect_model_family(self) -> str:
+        name_lower = (self.model_name or "").lower()
+        dir_name = self.model_dir.name.lower() if hasattr(self, "model_dir") and self.model_dir else ""
+        if "madlad" in name_lower or "madlad" in dir_name:
+            return "madlad"
+        if "nllb" in name_lower or "nllb" in dir_name:
+            return "nllb"
+        return "generic"
 
     def _load_model(self):
         """Modeli ve tokenizer'ı klasör içeriğine göre otomatik başlatır."""
@@ -185,15 +204,22 @@ class UniversalCT2Translator(BaseTranslator):
             print(f"[UniversalCT2] Çeviri dilleri güncellendi: {source_lang} ➔ {target_lang}")
 
     def _postprocess(self, text: str, source_text: str = "") -> str:
-        """Çıktıyı LLM meta-chatter filtrelerinden ve modüler anime sözlüğünden geçirir."""
+        """Çıktıyı LLM meta-chatter filtrelerinden, tekrar temizleyiciden ve modüler anime sözlüğünden geçirir."""
         if not text:
             return ""
         try:
-            from groundear.plugins.cleaner import clean_llm_translation, apply_anime_glossary
+            from groundear.plugins.cleaner import clean_llm_translation, deduplicate_repetitions, apply_anime_glossary
             cleaned = clean_llm_translation(text, source_text=source_text)
-            return apply_anime_glossary(cleaned)
+            deduped = deduplicate_repetitions(cleaned)
+            return apply_anime_glossary(deduped)
         except Exception:
             return text.strip()
+
+    def translate_batch(self, texts: List[str]) -> List[str]:
+        """Birden fazla metni toplu olarak çevirir."""
+        if not texts:
+            return []
+        return [self.translate(t) for t in texts]
 
     def translate(self, text: str) -> str:
         """Gelen metni kaynak dilden hedef dile çevirir."""
@@ -207,12 +233,18 @@ class UniversalCT2Translator(BaseTranslator):
             name_lower = self.model_name.lower()
 
             # 1. MADLAD Modeli Formatı (<2tr>, <2en>, <2de> vb. - 419 Dil)
-            if "madlad" in name_lower and self.sp is not None:
+            if ("madlad" in name_lower or self.model_family == "madlad") and self.sp is not None:
                 prefix_code = resolve_madlad_prefix(self.target_lang)
                 prefix = f"{prefix_code} "
                 full_input = prefix + clean_text
                 tokens = self.sp.encode(full_input, out_type=str)
-                results = self.translator.translate_batch([tokens], beam_size=1, max_decoding_length=64)
+                results = self.translator.translate_batch(
+                    [tokens],
+                    beam_size=self.beam_size,
+                    repetition_penalty=self.repetition_penalty,
+                    max_decoding_length=64,
+                    replace_unknowns=True
+                )
                 out_tokens = results[0].hypotheses[0]
                 out_text = self.sp.decode(out_tokens).strip()
                 if out_text.startswith(prefix_code):
@@ -220,7 +252,7 @@ class UniversalCT2Translator(BaseTranslator):
                 return self._postprocess(out_text, clean_text)
 
             # 2. NLLB Modeli Formatı (zho_Hans, eng_Latn ➔ tur_Latn vb. - 200 Dil)
-            if "nllb" in name_lower:
+            if "nllb" in name_lower or self.model_family == "nllb":
                 nllb_target = resolve_nllb_code(self.target_lang, "tur_Latn")
                 if self.hf_tokenizer is not None:
                     # HuggingFace Tokenizer ile NLLB
@@ -231,7 +263,8 @@ class UniversalCT2Translator(BaseTranslator):
                     results = self.translator.translate_batch(
                         [source_tokens],
                         target_prefix=[target_prefix],
-                        beam_size=1,
+                        beam_size=self.beam_size,
+                        repetition_penalty=self.repetition_penalty,
                         max_decoding_length=64
                     )
                     out_tokens = results[0].hypotheses[0]
@@ -241,20 +274,35 @@ class UniversalCT2Translator(BaseTranslator):
                     return self._postprocess(raw_out, clean_text)
                 elif self.sp is not None:
                     tokens = self.sp.encode(clean_text, out_type=str)
-                    results = self.translator.translate_batch([tokens], target_prefix=[[nllb_target]], beam_size=1)
+                    results = self.translator.translate_batch(
+                        [tokens],
+                        target_prefix=[[nllb_target]],
+                        beam_size=self.beam_size,
+                        repetition_penalty=self.repetition_penalty
+                    )
                     raw_out = self.sp.decode(results[0].hypotheses[0]).strip()
                     return self._postprocess(raw_out, clean_text)
 
             # 3. Genel CTranslate2 Modeli (Kullanıcının Özel Modeli / cevirenmodel2.7b)
             if self.sp is not None:
                 tokens = self.sp.encode(clean_text, out_type=str)
-                results = self.translator.translate_batch([tokens], beam_size=1, max_decoding_length=64)
+                results = self.translator.translate_batch(
+                    [tokens],
+                    beam_size=self.beam_size,
+                    repetition_penalty=self.repetition_penalty,
+                    max_decoding_length=64
+                )
                 raw_out = self.sp.decode(results[0].hypotheses[0]).strip()
                 return self._postprocess(raw_out, clean_text)
 
             if self.hf_tokenizer is not None:
                 source_tokens = self.hf_tokenizer.convert_ids_to_tokens(self.hf_tokenizer.encode(clean_text))
-                results = self.translator.translate_batch([source_tokens], beam_size=1, max_decoding_length=64)
+                results = self.translator.translate_batch(
+                    [source_tokens],
+                    beam_size=self.beam_size,
+                    repetition_penalty=self.repetition_penalty,
+                    max_decoding_length=64
+                )
                 raw_out = self.hf_tokenizer.decode(self.hf_tokenizer.convert_tokens_to_ids(results[0].hypotheses[0])).strip()
                 return self._postprocess(raw_out, clean_text)
 
@@ -266,6 +314,12 @@ class UniversalCT2Translator(BaseTranslator):
             if self.translator is not None:
                 del self.translator
                 self.translator = None
+            if self.sp is not None:
+                del self.sp
+                self.sp = None
+            if self.hf_tokenizer is not None:
+                del self.hf_tokenizer
+                self.hf_tokenizer = None
             import gc
             gc.collect()
             try:

@@ -469,8 +469,15 @@ class ApplicationPipeline:
 
                 text = stt_engine.transcribe(audio_data)
                 if text and text.strip():
+                    try:
+                        from groundear.plugins.cleaner import deduplicate_repetitions
+                        text = deduplicate_repetitions(text)
+                    except Exception:
+                        pass
+                    if not text or not text.strip():
+                        continue
                     clean_filler = text.strip("。，、！？.!? ")
-                    if clean_filler in {"嗯", "哦", "啊", "呃", "噢", "唔", "嗯嗯", "嗯嗯嗯", "哦哦", "哦哦哦", "啊啊", "哼", "哎"}:
+                    if not clean_filler or clean_filler in {"嗯", "哦", "啊", "呃", "噢", "唔", "嗯嗯", "嗯嗯嗯", "哦哦", "哦哦哦", "啊啊", "哼", "哎"}:
                         continue
                     logger.debug(f"[STT ({self.current_stt_name})]: {text}")
                     self.overlay.update_chinese(text)
@@ -502,6 +509,14 @@ class ApplicationPipeline:
                 tr_text = active_mt.translate(zh_text)
 
                 if tr_text and tr_text.strip():
+                    try:
+                        from groundear.plugins.cleaner import clean_llm_translation, deduplicate_repetitions
+                        tr_text = clean_llm_translation(tr_text)
+                        tr_text = deduplicate_repetitions(tr_text)
+                    except Exception:
+                        pass
+                    if not tr_text or not tr_text.strip():
+                        continue
                     logger.debug(f"[Altyazı (Türkçe)]: {tr_text}")
                     self.overlay.update_bilingual(zh_text, tr_text)
             except Exception as e:
