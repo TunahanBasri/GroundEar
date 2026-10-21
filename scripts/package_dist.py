@@ -20,13 +20,25 @@ SKIP_DIRS = {"models", "logs", "__pycache__", ".cache", ".git", ".venv", "venv"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".log", ".zip", ".tmp", ".lock"}
 LINUX_FILES = (
     "src", "scripts", "config.yaml", "requirements.txt", "pyproject.toml", "README.md",
-    "GroundEar.bat", "LICENSE",
+    "GroundEar.sh", "LICENSE",
 )
 
 
 def should_skip(relative: Path) -> bool:
     """Sadece paket kökündeki model/log dizinlerini dışlar."""
     return relative.parts and relative.parts[0] in SKIP_DIRS or relative.suffix.lower() in SKIP_SUFFIXES
+
+
+def write_file(archive: zipfile.ZipFile, file_path: Path, arcname: str) -> None:
+    """Dosyayı zip'e yazar; .sh ve ikililere Unix 755 çalıştırma yetkisi verir."""
+    is_executable = file_path.suffix.lower() in {".sh", ".exe", ".bat"}
+    zinfo = zipfile.ZipInfo.from_file(file_path, arcname)
+    if is_executable:
+        zinfo.external_attr = (0o755 << 16) | (zinfo.external_attr & 0xFFFF)
+    else:
+        zinfo.external_attr = (0o644 << 16) | (zinfo.external_attr & 0xFFFF)
+    with open(file_path, "rb") as f:
+        archive.writestr(zinfo, f.read(), compress_type=zipfile.ZIP_DEFLATED)
 
 
 def add_tree(archive: zipfile.ZipFile, source: Path, prefix: str) -> None:
@@ -38,7 +50,7 @@ def add_tree(archive: zipfile.ZipFile, source: Path, prefix: str) -> None:
             file_path = current / name
             relative = rel_dir / name
             if not should_skip(relative):
-                archive.write(file_path, f"{prefix}/{relative.as_posix()}")
+                write_file(archive, file_path, f"{prefix}/{relative.as_posix()}")
 
 
 def build_archive(name: str, populate, required: set[str]) -> Path:
@@ -133,12 +145,21 @@ def package_linux() -> Path:
             if path.is_dir():
                 add_tree(archive, path, f"{prefix}/{item}")
             elif path.is_file():
-                archive.write(path, f"{prefix}/{item}")
-    return build_archive(
-        f"GroundEar-v{APP_VERSION}-Linux.zip",
+                write_file(archive, path, f"{prefix}/{item}")
+
+    zip_filename = f"GroundEar-v{APP_VERSION}-Linux.zip"
+    archive_path = build_archive(
+        zip_filename,
         populate,
-        {f"{prefix}/src/main.py", f"{prefix}/config.yaml"},
+        {f"{prefix}/src/main.py", f"{prefix}/config.yaml", f"{prefix}/GroundEar.sh"},
     )
+    releases_dir = ROOT / "releases"
+    releases_dir.mkdir(parents=True, exist_ok=True)
+    release_target = releases_dir / zip_filename
+    import shutil
+    shutil.copy2(archive_path, release_target)
+    print(f"Releases klasörüne kopyalandı: {release_target}")
+    return archive_path
 
 
 def main() -> None:

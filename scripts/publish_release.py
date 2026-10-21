@@ -106,9 +106,11 @@ except urllib.error.HTTPError as e:
     else:
         sys.exit(1)
 
+existing_assets = {a.get("name"): a.get("id") for a in rel_data.get("assets", [])}
+
 assets_to_upload = [
     ROOT / "releases" / "GroundEar-v1.1.0-Windows.zip",
-    ROOT / "dist" / "archives" / "GroundEar-v1.1.0-Linux.zip",
+    ROOT / "releases" / "GroundEar-v1.1.0-Linux.zip",
 ]
 
 for asset_path in assets_to_upload:
@@ -116,6 +118,27 @@ for asset_path in assets_to_upload:
         print(f"Dosya bulunamadı: {asset_path}")
         continue
     filename = asset_path.name
+    
+    # Eğer önceden yüklenmişse önce sil
+    if filename in existing_assets:
+        old_id = existing_assets[filename]
+        print(f"Eski {filename} varlığı siliniyor (ID: {old_id})...")
+        del_req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/releases/assets/{old_id}",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "User-Agent": "GroundEar-Release-Script",
+                "Accept": "application/vnd.github.v3+json",
+            },
+            method="DELETE",
+        )
+        try:
+            with urllib.request.urlopen(del_req):
+                pass
+            print(f"Eski {filename} başarıyla silindi.")
+        except Exception as e:
+            print(f"Eski dosya silinemedi: {e}")
+
     size = asset_path.stat().st_size
     print(f"Yükleniyor: {filename} ({size / (1024*1024):.2f} MB)...")
     with open(asset_path, "rb") as f:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "groundear"
-version = "1.0.0"
+version = "1.1.0"
 description = "Real-Time Edge-Native Live Subtitle & Game Translator. The ground has ears. Now your screen does too."
 readme = "README.md"
 license = { text = "PolyForm-Noncommercial-1.0.0" }
