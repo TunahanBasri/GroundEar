@@ -53,10 +53,21 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
         # Görünüm Sekmesi
         "section_view": "ALTYAZI TİPOGRAFİSİ VE OPAKLIĞI",
+        "section_sub_active": "1. ALTYAZI (AKTİF ÇEVİRİ)",
+        "section_sub_prev": "2. ALTYAZI (ÜSTE KAYAN / SMART ROLL)",
+        "lbl_sub_color": "Yazı Rengi",
+        "lbl_sub_opacity": "Yazı Opaklığı",
+        "btn_custom_color": "Özel...",
+        "chk_compact_overlay": "Sinematik Oyun Modu (Üst Durum Çubuğunu Gizle)",
         "font_size": "Yazı Boyutu",
-        "bg_opacity": "Arka Plan Opaklığı",
+        "bg_opacity": "Pencere Arka Plan Opaklığı",
         "font_family": "Yazı Tipi Ailesi",
         "chk_overlay_startup": "Açılışta Altyazı Penceresini Göster",
+        "menu_open_panel": "⚙️ Kontrol Masasını Aç",
+        "menu_toggle_compact": "🎮 Sinematik Oyun Modu",
+        "menu_toggle_lock": "🔒 Tıklama Geçirgenliği (Oyun Kilidi)",
+        "menu_clear_sub": "🧹 Altyazıyı Temizle",
+        "menu_hide_overlay": "✕ Altyazıyı Gizle",
 
         # Gelişmiş Sekmesi
         "section_ui_lang": "ARAYÜZ DİLİ (UI LANGUAGE)",
@@ -267,10 +278,21 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
         # Appearance Tab
         "section_view": "SUBTITLE TYPOGRAPHY & OPACITY",
+        "section_sub_active": "1. SUBTITLE (ACTIVE TRANSLATION)",
+        "section_sub_prev": "2. SUBTITLE (PREVIOUS / SMART ROLL)",
+        "lbl_sub_color": "Text Color",
+        "lbl_sub_opacity": "Text Opacity",
+        "btn_custom_color": "Custom...",
+        "chk_compact_overlay": "Cinematic Game Mode (Hide Top Status Bar)",
         "font_size": "Font Size",
-        "bg_opacity": "Background Opacity",
+        "bg_opacity": "Window Background Opacity",
         "font_family": "Font Family",
         "chk_overlay_startup": "Show Subtitle Overlay on Startup",
+        "menu_open_panel": "⚙️ Open Control Panel",
+        "menu_toggle_compact": "🎮 Cinematic Game Mode",
+        "menu_toggle_lock": "🔒 Click-Through Lock (Game Mode)",
+        "menu_clear_sub": "🧹 Clear Subtitles",
+        "menu_hide_overlay": "✕ Hide Subtitle Overlay",
 
         # Advanced Tab
         "section_ui_lang": "INTERFACE LANGUAGE (UI LANGUAGE)",

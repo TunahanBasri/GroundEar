@@ -833,7 +833,7 @@ def setup_python(gui: BootstrapperGUI) -> bool:
     READY_MARKER.write_text("ok", encoding="utf-8")
     gui.set_progress(100)
     done_title = "Kurulum tamamlandı! GroundEar başlatılıyor..." if gui.is_tr else "Setup completed! Launching GroundEar..."
-    gui.set_status(done_title, "v1.0.0 · 100% Offline")
+    gui.set_status(done_title, "v1.1.0 · 100% Offline")
     time.sleep(0.8)
     return True
 

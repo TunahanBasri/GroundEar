@@ -12,7 +12,8 @@ try:
     from PySide6.QtWidgets import (
         QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout,
         QComboBox, QPushButton, QProgressBar, QFrame, QSizePolicy,
-        QSlider, QCheckBox, QTabWidget, QMessageBox, QGraphicsDropShadowEffect
+        QSlider, QCheckBox, QTabWidget, QMessageBox, QGraphicsDropShadowEffect,
+        QSizeGrip, QMenu, QColorDialog, QScrollArea
     )
     from PySide6.QtGui import QFont, QColor, QPainter, QPen, QBrush, QMouseEvent, QIcon
     HAS_GUI = True
@@ -68,6 +69,7 @@ except ImportError:
     QColor = lambda *args: None
     QPainter = QPen = QBrush = QMouseEvent = QPoint = QRect = QGraphicsDropShadowEffect = None
     QVBoxLayout = QHBoxLayout = QComboBox = QPushButton = QProgressBar = QFrame = QSizePolicy = QTabWidget = QWidget
+    QScrollArea = QColorDialog = QSizeGrip = QMenu = QSlider = QCheckBox = QWidget
     class QTimer:
         def __init__(self, *args): pass
         def setSingleShot(self, *args): pass
@@ -92,6 +94,14 @@ THEME_ACCENT_HOVER = "#409CFF"
 THEME_TEXT = "#FFFFFF"         # Pure White
 THEME_TEXT_MUTED = "#8E8E93"   # iOS Secondary Gray
 THEME_ACCENT_GREEN = "#30D158" # iOS Green
+
+NEON_COLORS = [
+    ("#FFFFFF", "Beyaz", "White"),
+    ("#00F5FF", "Turkuaz", "Cyan"),
+    ("#FFE600", "Sarı", "Yellow"),
+    ("#39FF14", "Yeşil", "Lime"),
+    ("#FF2A85", "Pembe", "Pink"),
+]
 
 from groundear.ui.i18n import t, set_ui_language, get_ui_language, SUPPORTED_UI_LANGUAGES
 
@@ -238,9 +248,31 @@ class ModernSubtitleWidget(QWidget):
     def set_subtitle(self, text: str, is_idle: bool = False):
         self.set_bilingual("", text, is_idle)
 
-    def apply_custom_style(self, font_size_pt: int = 18, font_family: str = "Segoe UI"):
+    def apply_custom_style(
+        self,
+        font_size_pt: int = 18,
+        font_family: str = "Segoe UI",
+        tr_color: str = "#FFFFFF",
+        tr_opacity_pct: int = 100,
+        prev_color: str = "#00F5FF",
+        prev_opacity_pct: int = 60
+    ):
         zh_size = max(11, font_size_pt - 5)
         prev_size = max(12, font_size_pt - 4)
+
+        def to_rgba(hex_code: str, opacity_pct: int) -> str:
+            try:
+                c = QColor(hex_code)
+                if not c.isValid():
+                    c = QColor("#FFFFFF")
+                alpha = max(0.05, min(1.0, opacity_pct / 100.0))
+                return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha:.2f})"
+            except Exception:
+                return hex_code
+
+        rgba_tr = to_rgba(tr_color, tr_opacity_pct)
+        rgba_prev = to_rgba(prev_color, prev_opacity_pct)
+
         self.lbl_zh.setStyleSheet(f"""
             QLabel {{
                 color: #ffda79;
@@ -252,7 +284,7 @@ class ModernSubtitleWidget(QWidget):
         """)
         self.lbl_tr_prev.setStyleSheet(f"""
             QLabel {{
-                color: rgba(255, 255, 255, 0.60);
+                color: {rgba_prev};
                 font-family: '{font_family}', sans-serif;
                 font-size: {prev_size}px;
                 font-weight: 500;
@@ -261,7 +293,7 @@ class ModernSubtitleWidget(QWidget):
         """)
         self.lbl_tr.setStyleSheet(f"""
             QLabel {{
-                color: #ffffff;
+                color: {rgba_tr};
                 font-family: '{font_family}', sans-serif;
                 font-size: {font_size_pt}px;
                 font-weight: bold;
@@ -269,7 +301,24 @@ class ModernSubtitleWidget(QWidget):
             }}
         """)
 
-
+    def calculate_needed_height(self, width: int) -> int:
+        """Verilen genişlikte metinlerin dikeyde ezilmeden sığması için gereken piksel yüksekliğini hesaplar."""
+        w = max(200, width - 36)
+        total = 0
+        if self.lbl_zh.isVisible() and self.lbl_zh.text().strip():
+            fm = self.lbl_zh.fontMetrics()
+            rect = fm.boundingRect(0, 0, w, 2000, int(Qt.TextFlag.TextWordWrap), self.lbl_zh.text())
+            total += max(18, rect.height()) + 4
+        if self.lbl_tr_prev.isVisible() and self.lbl_tr_prev.text().strip():
+            fm = self.lbl_tr_prev.fontMetrics()
+            rect = fm.boundingRect(0, 0, w, 2000, int(Qt.TextFlag.TextWordWrap), self.lbl_tr_prev.text())
+            total += max(20, rect.height()) + 4
+        if self.lbl_tr.isVisible() and self.lbl_tr.text().strip():
+            fm = self.lbl_tr.fontMetrics()
+            rect = fm.boundingRect(0, 0, w, 2000, int(Qt.TextFlag.TextWordWrap), self.lbl_tr.text())
+            total += max(24, rect.height()) + 4
+        return max(30, total)
+BilingualSubtitleWidget = ModernSubtitleWidget
 
 
 class SubtitleOverlay(QWidget):
@@ -283,11 +332,17 @@ class SubtitleOverlay(QWidget):
     update_level_signal = Signal(int)
     update_status_signal = Signal(str, str)
     request_open_panel = Signal()
+    compact_mode_changed = Signal(bool)
 
     def __init__(self, config: Dict[str, Any] = None):
         super().__init__()
         self.config = config or {}
         self._drag_pos = None
+        self._resizing = False
+        self._resize_edge = None
+        self._resize_start_pos = None
+        self._drag_start_geo = None
+        self._auto_expanding = False
 
         from groundear.ui.history_dialog import SubtitleHistoryManager
         self.history_manager = SubtitleHistoryManager()
@@ -295,6 +350,11 @@ class SubtitleOverlay(QWidget):
         self._current_font_size = self.settings.value("font_size", 18, type=int)
         self._current_opacity_pct = self.settings.value("opacity", 85, type=int)
         self._current_font_family = self.settings.value("font_family", "Segoe UI", type=str)
+        self._current_tr_color = self.settings.value("sub_tr_color", self.config.get("ui", {}).get("sub_tr_color", "#FFFFFF"), type=str)
+        self._current_tr_opacity = self.settings.value("sub_tr_opacity", self.config.get("ui", {}).get("sub_tr_opacity", 100), type=int)
+        self._current_prev_color = self.settings.value("sub_prev_color", self.config.get("ui", {}).get("sub_prev_color", "#00F5FF"), type=str)
+        self._current_prev_opacity = self.settings.value("sub_prev_opacity", self.config.get("ui", {}).get("sub_prev_opacity", 60), type=int)
+        self._compact_mode = self.settings.value("compact_mode", self.config.get("ui", {}).get("compact_mode", False), type=bool)
         self._is_locked = False
         self._last_error_message = ""
 
@@ -304,6 +364,7 @@ class SubtitleOverlay(QWidget):
             Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setMouseTracking(True)
 
         # Tam ekran oyun ve pencereli modlarda en üstte kalma garantisi (Topmost Z-order Watcher)
         if sys.platform == "win32":
@@ -315,14 +376,18 @@ class SubtitleOverlay(QWidget):
         # Ana Kapsayıcı Kart (Modern Koyu Yarı-Saydam Kutu)
         self.main_frame = QFrame(self)
         self.main_frame.setObjectName("overlayFrame")
+        self.main_frame.setMouseTracking(True)
         self._update_overlay_style()
 
         card_layout = QVBoxLayout(self.main_frame)
-        card_layout.setContentsMargins(12, 6, 12, 8)
+        card_layout.setContentsMargins(12, 4 if self._compact_mode else 6, 12, 6 if self._compact_mode else 8)
         card_layout.setSpacing(4)
 
-        # 1. Üst Mini Durum Çubuğu
-        top_bar = QHBoxLayout()
+        # 1. Üst Mini Durum Çubuğu (Kapsayıcı QWidget - Sinematik Oyun Modunda gizlenebilir)
+        self.top_bar_widget = QWidget(self.main_frame)
+        self.top_bar_widget.setObjectName("topBarWidget")
+        top_bar = QHBoxLayout(self.top_bar_widget)
+        top_bar.setContentsMargins(0, 0, 0, 0)
         top_bar.setSpacing(8)
 
         self.lbl_live = QLabel(t("status_preparing"))
@@ -378,7 +443,8 @@ class SubtitleOverlay(QWidget):
         self.btn_close.clicked.connect(self.hide)
         top_bar.addWidget(self.btn_close)
 
-        card_layout.addLayout(top_bar)
+        card_layout.addWidget(self.top_bar_widget)
+        self.top_bar_widget.setVisible(not self._compact_mode)
 
         # 2. Altyazı Metin Alanı (Tertemiz başlangıç, animasyonsuz, sinematik)
         self.label = ModernSubtitleWidget(self)
@@ -387,20 +453,29 @@ class SubtitleOverlay(QWidget):
 
         card_layout.addWidget(self.label)
 
+        # 3. Sağ Alt Köşe Yeniden Boyutlandırma Tutamacı (QSizeGrip)
+        self.size_grip = QSizeGrip(self.main_frame)
+        self.size_grip.setFixedSize(16, 16)
+        self.size_grip.setToolTip("Pencereyi Yeniden Boyutlandır (Resize)")
+        self.size_grip.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        self.size_grip.setStyleSheet("QSizeGrip { background: transparent; image: none; }")
+
         # Pencere ana yerleşimi
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.addWidget(self.main_frame)
         self.setLayout(root_layout)
 
-        # Sessizlik zamanlayıcısı (Altyazıyı 25 saniye ekranda sabit tutar, kesintisiz sinema deneyimi)
+        # Sessizlik zamanlayıcısı (Altyazıyı ekranda tutar)
         self.clear_timer = QTimer(self)
         self.clear_timer.setSingleShot(True)
         self.clear_timer.timeout.connect(self._clear_subtitle)
 
-        # Boyut ve konumlandırma (U1 & U4: QSettings ve Çoklu Monitör Desteği)
-        width = 980
-        height = 155  # Çift satırlı ve akıllı taşma satırlı sinematik genişlik
+        # Boyut ve konumlandırma (Kullanıcının kaydettiği boyut ve konum)
+        saved_w = self.settings.value("overlay_width", 980, type=int)
+        saved_h = self.settings.value("overlay_height", 155, type=int)
+        width = max(380, saved_w)
+        height = max(80, saved_h)
         saved_x = self.settings.value("pos_x", None, type=int)
         saved_y = self.settings.value("pos_y", None, type=int)
         restored = False
@@ -413,8 +488,11 @@ class SubtitleOverlay(QWidget):
         if not restored:
             screen = QApplication.primaryScreen().geometry()
             x = int((screen.width() - width) / 2)
-            y = int(screen.height() * 0.76)  # Web oynatıcı butonlarının hemen üstü
+            y = int(screen.height() * 0.76)
             self.setGeometry(x, y, width, height)
+
+        # Dinamik minimum boyut eşiğini yazı boyutuna göre hesapla
+        self.update_minimum_dimensions(self._current_font_size)
 
         # Sinyal bağlantıları
         self.update_text_signal.connect(self._set_text)
@@ -433,10 +511,6 @@ class SubtitleOverlay(QWidget):
         for w in drag_widgets:
             if w is not None:
                 w.installEventFilter(self)
-                try:
-                    w.setCursor(Qt.CursorShape.SizeAllCursor)
-                except Exception:
-                    pass
 
         try:
             self.btn_panel.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -444,33 +518,99 @@ class SubtitleOverlay(QWidget):
         except Exception:
             pass
 
+        # Başlangıç stillerini uygula
+        self.apply_custom_style(
+            self._current_font_size, self._current_opacity_pct, self._current_font_family,
+            self._current_tr_color, self._current_tr_opacity,
+            self._current_prev_color, self._current_prev_opacity,
+            self._compact_mode
+        )
+
+    def _get_resize_edge(self, global_pos: QPoint) -> Optional[str]:
+        """Fare pozisyonunun pencere kenarında/köşesinde olup olmadığını tespit eder."""
+        if getattr(self, "_is_locked", False):
+            return None
+        local_pos = self.mapFromGlobal(global_pos)
+        x = local_pos.x()
+        y = local_pos.y()
+        w = self.width()
+        h = self.height()
+        margin = 12
+
+        if x < 0 or y < 0 or x > w or y > h:
+            return None
+
+        on_right = (x >= w - margin)
+        on_bottom = (y >= h - margin)
+
+        if on_right and on_bottom:
+            return "bottom-right"
+        elif on_right:
+            return "right"
+        elif on_bottom:
+            return "bottom"
+        return None
+
     def eventFilter(self, obj, event):
-        """Çocuk bileşenlerden gelen fare tıklama/sürükleme olaylarını pencereye iletir."""
+        """Çocuk bileşenlerden gelen fare tıklama/sürükleme ve kenar boyutlandırma olaylarını yönetir."""
         if obj in (getattr(self, 'btn_panel', None), getattr(self, 'btn_close', None)):
             return super().eventFilter(obj, event)
 
         try:
             ev_type = event.type()
-            if ev_type == QEvent.Type.MouseButtonPress:
-                if event.button() == Qt.MouseButton.LeftButton:
-                    # 1. Linux Wayland / KDE Plasma / GNOME Sistem Taşımacısı
-                    handle = self.windowHandle()
-                    if handle is not None and hasattr(handle, "startSystemMove"):
-                        try:
-                            if handle.startSystemMove():
-                                return True
-                        except Exception:
-                            pass
-                    # 2. X11 / Windows / Fallback Manuel Sürükleme
-                    self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-                    return True
+            if ev_type == QEvent.Type.MouseMove:
+                if event.buttons() == Qt.MouseButton.NoButton and not self._is_locked:
+                    edge = self._get_resize_edge(event.globalPosition().toPoint())
+                    if edge == "bottom-right":
+                        self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+                    elif edge == "right":
+                        self.setCursor(Qt.CursorShape.SizeHorCursor)
+                    elif edge == "bottom":
+                        self.setCursor(Qt.CursorShape.SizeVerCursor)
+                    else:
+                        self.setCursor(Qt.CursorShape.SizeAllCursor)
+                elif event.buttons() == Qt.MouseButton.LeftButton:
+                    if getattr(self, "_resizing", False) and self._resize_start_pos and self._drag_start_geo:
+                        delta = event.globalPosition().toPoint() - self._resize_start_pos
+                        new_w = self._drag_start_geo.width()
+                        new_h = self._drag_start_geo.height()
+                        if "right" in str(self._resize_edge):
+                            new_w += delta.x()
+                        if "bottom" in str(self._resize_edge):
+                            new_h += delta.y()
+                        self.resize(max(self.minimumWidth(), new_w), max(self.minimumHeight(), new_h))
+                        return True
+                    elif self._drag_pos is not None:
+                        self.move(event.globalPosition().toPoint() - self._drag_pos)
+                        return True
 
-            elif ev_type == QEvent.Type.MouseMove:
-                if event.buttons() == Qt.MouseButton.LeftButton and self._drag_pos is not None:
-                    self.move(event.globalPosition().toPoint() - self._drag_pos)
-                    return True
+            elif ev_type == QEvent.Type.MouseButtonPress:
+                if event.button() == Qt.MouseButton.LeftButton and not self._is_locked:
+                    edge = self._get_resize_edge(event.globalPosition().toPoint())
+                    if edge:
+                        self._resizing = True
+                        self._resize_edge = edge
+                        self._resize_start_pos = event.globalPosition().toPoint()
+                        self._drag_start_geo = self.geometry()
+                        return True
+                    else:
+                        handle = self.windowHandle()
+                        if handle is not None and hasattr(handle, "startSystemMove"):
+                            try:
+                                if handle.startSystemMove():
+                                    return True
+                            except Exception:
+                                pass
+                        self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+                        return True
 
             elif ev_type == QEvent.Type.MouseButtonRelease:
+                if getattr(self, "_resizing", False):
+                    self._resizing = False
+                    self._resize_edge = None
+                    if hasattr(self, "settings"):
+                        self.settings.setValue("overlay_width", self.width())
+                        self.settings.setValue("overlay_height", self.height())
                 self._drag_pos = None
                 return True
         except Exception:
@@ -479,7 +619,15 @@ class SubtitleOverlay(QWidget):
         return super().eventFilter(obj, event)
 
     def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton and not self._is_locked:
+            edge = self._get_resize_edge(event.globalPosition().toPoint())
+            if edge:
+                self._resizing = True
+                self._resize_edge = edge
+                self._resize_start_pos = event.globalPosition().toPoint()
+                self._drag_start_geo = self.geometry()
+                event.accept()
+                return
             handle = self.windowHandle()
             if handle is not None and hasattr(handle, "startSystemMove"):
                 try:
@@ -492,12 +640,156 @@ class SubtitleOverlay(QWidget):
             event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent):
-        if event.buttons() == Qt.MouseButton.LeftButton and self._drag_pos is not None:
-            self.move(event.globalPosition().toPoint() - self._drag_pos)
-            event.accept()
+        if not self._is_locked:
+            if event.buttons() == Qt.MouseButton.NoButton:
+                edge = self._get_resize_edge(event.globalPosition().toPoint())
+                if edge == "bottom-right":
+                    self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+                elif edge == "right":
+                    self.setCursor(Qt.CursorShape.SizeHorCursor)
+                elif edge == "bottom":
+                    self.setCursor(Qt.CursorShape.SizeVerCursor)
+                else:
+                    self.setCursor(Qt.CursorShape.SizeAllCursor)
+            elif event.buttons() == Qt.MouseButton.LeftButton:
+                if getattr(self, "_resizing", False) and self._resize_start_pos and self._drag_start_geo:
+                    delta = event.globalPosition().toPoint() - self._resize_start_pos
+                    new_w = self._drag_start_geo.width()
+                    new_h = self._drag_start_geo.height()
+                    if "right" in str(self._resize_edge):
+                        new_w += delta.x()
+                    if "bottom" in str(self._resize_edge):
+                        new_h += delta.y()
+                    self.resize(max(self.minimumWidth(), new_w), max(self.minimumHeight(), new_h))
+                    event.accept()
+                    return
+                elif self._drag_pos is not None:
+                    self.move(event.globalPosition().toPoint() - self._drag_pos)
+                    event.accept()
+                    return
 
     def mouseReleaseEvent(self, event: QMouseEvent):
+        if getattr(self, "_resizing", False):
+            self._resizing = False
+            self._resize_edge = None
+            if hasattr(self, "settings"):
+                self.settings.setValue("overlay_width", self.width())
+                self.settings.setValue("overlay_height", self.height())
         self._drag_pos = None
+
+    def contextMenuEvent(self, event):
+        """Altyazı üzerine sağ tıklandığında açılan modern sinematik bağlam menüsü."""
+        if getattr(self, "_is_locked", False):
+            return
+        menu = QMenu(self)
+        menu.setStyleSheet("""
+            QMenu {
+                background-color: #1C1C1E;
+                color: #FFFFFF;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 8px;
+                padding: 6px;
+                font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+                font-size: 12px;
+            }
+            QMenu::item {
+                padding: 6px 20px 6px 12px;
+                border-radius: 4px;
+            }
+            QMenu::item:selected {
+                background-color: #2C2C2E;
+                color: #00F5FF;
+            }
+            QMenu::separator {
+                height: 1px;
+                background: rgba(255, 255, 255, 0.12);
+                margin: 4px 6px;
+            }
+        """)
+        act_panel = menu.addAction(t("menu_open_panel", "⚙️ Kontrol Masasını Aç"))
+        act_compact = menu.addAction(t("menu_toggle_compact", "🎮 Sinematik Oyun Modu"))
+        act_compact.setCheckable(True)
+        act_compact.setChecked(getattr(self, "_compact_mode", False))
+        act_lock = menu.addAction(t("menu_toggle_lock", "🔒 Tıklama Geçirgenliği (Oyun Kilidi)"))
+        menu.addSeparator()
+        act_clear = menu.addAction(t("menu_clear_sub", "🧹 Altyazıyı Temizle"))
+        act_hide = menu.addAction(t("menu_hide_overlay", "✕ Altyazıyı Gizle"))
+
+        action = menu.exec(event.globalPos())
+        if action == act_panel:
+            self.request_open_panel.emit()
+        elif action == act_compact:
+            self.set_compact_mode(not self._compact_mode)
+        elif action == act_lock:
+            self.toggle_lock_click_through()
+        elif action == act_clear:
+            self._clear_subtitle()
+        elif action == act_hide:
+            self.hide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "size_grip") and self.size_grip:
+            self.size_grip.move(self.width() - 18, self.height() - 18)
+            self.size_grip.raise_()
+        if hasattr(self, "settings") and not getattr(self, "_auto_expanding", False):
+            self.settings.setValue("overlay_width", self.width())
+            self.settings.setValue("overlay_height", self.height())
+
+    def update_minimum_dimensions(self, font_size_pt: int):
+        """Yazı boyutuyla orantılı olarak pencerenin minimum güvenli boyutunu belirler."""
+        top_bar_h = 0 if getattr(self, "_compact_mode", False) else 34
+        min_w = max(380, int(font_size_pt * 18))
+        min_h = max(70 if getattr(self, "_compact_mode", False) else 95, top_bar_h + int(font_size_pt * 2.8) + 16)
+        self.setMinimumSize(min_w, min_h)
+        new_w = max(self.width(), min_w)
+        new_h = max(self.height(), min_h)
+        if new_w != self.width() or new_h != self.height():
+            self.resize(new_w, new_h)
+
+    def set_compact_mode(self, enabled: bool):
+        """Sinematik Oyun Modu: Üst mini barı gizler veya açar."""
+        self._compact_mode = enabled
+        if hasattr(self, "settings"):
+            self.settings.setValue("compact_mode", enabled)
+        if hasattr(self, "top_bar_widget"):
+            self.top_bar_widget.setVisible(not enabled)
+        if hasattr(self, "main_frame"):
+            layout = self.main_frame.layout()
+            if layout:
+                layout.setContentsMargins(12, 4 if enabled else 6, 12, 6 if enabled else 8)
+        self.update_minimum_dimensions(self._current_font_size)
+        try:
+            self.compact_mode_changed.emit(enabled)
+        except Exception:
+            pass
+
+    def _check_and_expand_for_text(self):
+        """Yapay zeka uzun cümle yazarken pencerenin dikeyde sıkışmasını engeller (Zero-Squeeze Engine)."""
+        try:
+            needed_text_h = self.label.calculate_needed_height(self.width())
+            top_bar_h = 0 if getattr(self, "_compact_mode", False) else 34
+            padding = 20
+            total_needed = top_bar_h + needed_text_h + padding
+            if total_needed > self.height():
+                self._auto_expanding = True
+                self.resize(self.width(), total_needed)
+                self._auto_expanding = False
+        except Exception:
+            pass
+
+    def _restore_saved_height(self):
+        """Cümle temizlendiğinde kullanıcının kaydettiği varsayılan pencere yüksekliğine geri döner."""
+        try:
+            saved_h = self.settings.value("overlay_height", 155, type=int) if hasattr(self, "settings") else 155
+            min_h = self.minimumHeight()
+            target_h = max(min_h, saved_h)
+            if self.height() > target_h:
+                self._auto_expanding = True
+                self.resize(self.width(), target_h)
+                self._auto_expanding = False
+        except Exception:
+            pass
 
     def _update_overlay_style(self):
         alpha = int(max(20, min(100, self._current_opacity_pct)) * 2.55)
@@ -552,17 +844,48 @@ class SubtitleOverlay(QWidget):
             self.settings.setValue("pos_x", self.x())
             self.settings.setValue("pos_y", self.y())
 
-    def apply_custom_style(self, font_size_pt: int = 18, opacity_pct: int = 85, font_family: str = "Segoe UI"):
+    def apply_custom_style(
+        self,
+        font_size_pt: int = 18,
+        opacity_pct: int = 85,
+        font_family: str = "Segoe UI",
+        tr_color: str = "#FFFFFF",
+        tr_opacity_pct: int = 100,
+        prev_color: str = "#00F5FF",
+        prev_opacity_pct: int = 60,
+        compact_mode: Optional[bool] = None
+    ):
         self._current_font_size = font_size_pt
         self._current_opacity_pct = opacity_pct
         self._current_font_family = font_family
+        self._current_tr_color = tr_color
+        self._current_tr_opacity = tr_opacity_pct
+        self._current_prev_color = prev_color
+        self._current_prev_opacity = prev_opacity_pct
+        if compact_mode is not None:
+            self._compact_mode = compact_mode
+
         if hasattr(self, "settings"):
             self.settings.setValue("font_size", font_size_pt)
             self.settings.setValue("opacity", opacity_pct)
             self.settings.setValue("font_family", font_family)
+            self.settings.setValue("sub_tr_color", tr_color)
+            self.settings.setValue("sub_tr_opacity", tr_opacity_pct)
+            self.settings.setValue("sub_prev_color", prev_color)
+            self.settings.setValue("sub_prev_opacity", prev_opacity_pct)
+            if compact_mode is not None:
+                self.settings.setValue("compact_mode", self._compact_mode)
+
         self._update_overlay_style()
+        self.update_minimum_dimensions(font_size_pt)
+        if hasattr(self, "top_bar_widget"):
+            self.top_bar_widget.setVisible(not self._compact_mode)
         if hasattr(self, "label"):
-            self.label.apply_custom_style(font_size_pt, font_family)
+            self.label.apply_custom_style(
+                font_size_pt, font_family,
+                tr_color, tr_opacity_pct,
+                prev_color, prev_opacity_pct
+            )
 
     def toggle_lock_click_through(self):
         """Altyazı penceresini kilitler veya kilidi açar (U2: Gerçek Win32 OS Click-through)."""
@@ -620,6 +943,7 @@ class SubtitleOverlay(QWidget):
     def _set_bilingual_text(self, zh_text: str, tr_text: str):
         if (zh_text and zh_text.strip()) or (tr_text and tr_text.strip()):
             self.label.set_bilingual(zh_text, tr_text, is_idle=False)
+            self._check_and_expand_for_text()
             ttl_ms = self._get_clear_timeout_ms(tr_text or zh_text)
             self.clear_timer.start(ttl_ms)
             if hasattr(self, "history_manager") and tr_text and tr_text.strip():
@@ -628,12 +952,14 @@ class SubtitleOverlay(QWidget):
     def _set_text(self, text: str):
         if text and text.strip():
             self.label.set_subtitle(text.strip(), is_idle=False)
+            self._check_and_expand_for_text()
             ttl_ms = self._get_clear_timeout_ms(text)
             self.clear_timer.start(ttl_ms)
 
     def _clear_subtitle(self):
         # Sessizlik sonrası altyazıyı nazikçe temizle
         self.label.set_bilingual("", "", is_idle=True)
+        self._restore_saved_height()
 
     def _reassert_topmost(self):
         """Win32 API ile tam ekran oyunlar üzerinde odak çalmadan Z-order tazeler."""
@@ -1343,22 +1669,159 @@ class ControlPanel(QWidget):
 
         # ── TAB 3: GÖRÜNÜM ─────────────────────────────────────────────
         tab_view = QWidget()
-        l_view = QVBoxLayout(tab_view)
-        l_view.setContentsMargins(4, 8, 4, 4)
+        l_tab_view_root = QVBoxLayout(tab_view)
+        l_tab_view_root.setContentsMargins(0, 0, 0, 0)
+
+        scroll_view = QScrollArea()
+        scroll_view.setWidgetResizable(True)
+        scroll_view.setFrameShape(QFrame.Shape.NoFrame)
+        scroll_view.setStyleSheet("""
+            QScrollArea {
+                background: transparent;
+                border: none;
+            }
+            QScrollBar:vertical {
+                background: #18181B;
+                width: 8px;
+                margin: 0px;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical {
+                background: #3F3F46;
+                min-height: 20px;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background: #52525B;
+            }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+        """)
+
+        view_content = QWidget()
+        l_view = QVBoxLayout(view_content)
+        l_view.setContentsMargins(4, 8, 8, 4)
         l_view.setSpacing(10)
 
+        saved_f_size = self.settings.value("font_size", 18, type=int)
+        saved_f_op = self.settings.value("opacity", 85, type=int)
+        saved_f_fam = self.settings.value("font_family", "Segoe UI", type=str)
+        self._current_tr_color = self.settings.value("sub_tr_color", "#FFFFFF", type=str)
+        saved_tr_op = self.settings.value("sub_tr_opacity", 100, type=int)
+        self._current_prev_color = self.settings.value("sub_prev_color", "#00F5FF", type=str)
+        saved_prev_op = self.settings.value("sub_prev_opacity", 60, type=int)
+        saved_compact = self.settings.value("compact_mode", False, type=bool)
+
+        # 1. KART: 1. ALTYAZI (AKTİF ÇEVİRİ)
+        card_sub1 = QFrame()
+        card_sub1.setObjectName("card")
+        l_c_sub1 = QVBoxLayout(card_sub1)
+        l_c_sub1.setSpacing(10)
+
+        self.lbl_sub_active_title = QLabel(t("section_sub_active", "1. Altyazı (Aktif Çeviri)"))
+        self.lbl_sub_active_title.setObjectName("sectionHeader")
+        l_c_sub1.addWidget(self.lbl_sub_active_title)
+
+        row_sub1_color = QHBoxLayout()
+        row_sub1_color.setSpacing(8)
+        self.lbl_sub1_color_tag = QLabel(t("lbl_sub_color", "Renk:"))
+        self.lbl_sub1_color_tag.setObjectName("sub")
+        row_sub1_color.addWidget(self.lbl_sub1_color_tag)
+
+        self._sub1_color_buttons = {}
+        for hex_code, name_tr, name_en in NEON_COLORS:
+            btn = QPushButton()
+            btn.setFixedSize(30, 24)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setToolTip(f"{name_tr} ({hex_code})")
+            btn.clicked.connect(lambda _, c=hex_code: self._set_sub1_color(c))
+            row_sub1_color.addWidget(btn)
+            self._sub1_color_buttons[hex_code] = btn
+
+        self.btn_sub1_custom = QPushButton(t("btn_custom_color", "Özel..."))
+        self.btn_sub1_custom.setObjectName("secondaryBtn")
+        self.btn_sub1_custom.setFixedHeight(24)
+        self.btn_sub1_custom.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_sub1_custom.clicked.connect(self._pick_sub1_custom_color)
+        row_sub1_color.addWidget(self.btn_sub1_custom)
+        row_sub1_color.addStretch()
+        l_c_sub1.addLayout(row_sub1_color)
+
+        vbox_tr_op = QVBoxLayout()
+        vbox_tr_op.setSpacing(4)
+        self.lbl_tr_op_val = QLabel(f"{t('lbl_sub_opacity', 'Opaklık:')} %{saved_tr_op}")
+        self.lbl_tr_op_val.setObjectName("sub")
+        self.slider_tr_opacity = QSlider(Qt.Orientation.Horizontal)
+        self.slider_tr_opacity.setRange(20, 100)
+        self.slider_tr_opacity.setValue(saved_tr_op)
+        self.slider_tr_opacity.setAccessibleName("1. Altyazı Metin Opaklığı")
+        self.slider_tr_opacity.valueChanged.connect(self._on_style_slider_changed)
+        vbox_tr_op.addWidget(self.lbl_tr_op_val)
+        vbox_tr_op.addWidget(self.slider_tr_opacity)
+        l_c_sub1.addLayout(vbox_tr_op)
+
+        l_view.addWidget(card_sub1)
+
+        # 2. KART: 2. ALTYAZI (ÜSTE KAYAN / ÖNCEKİ)
+        card_sub2 = QFrame()
+        card_sub2.setObjectName("card")
+        l_c_sub2 = QVBoxLayout(card_sub2)
+        l_c_sub2.setSpacing(10)
+
+        self.lbl_sub_prev_title = QLabel(t("section_sub_prev", "2. Altyazı (Üste Kayan / Önceki)"))
+        self.lbl_sub_prev_title.setObjectName("sectionHeader")
+        l_c_sub2.addWidget(self.lbl_sub_prev_title)
+
+        row_sub2_color = QHBoxLayout()
+        row_sub2_color.setSpacing(8)
+        self.lbl_sub2_color_tag = QLabel(t("lbl_sub_color", "Renk:"))
+        self.lbl_sub2_color_tag.setObjectName("sub")
+        row_sub2_color.addWidget(self.lbl_sub2_color_tag)
+
+        self._sub2_color_buttons = {}
+        for hex_code, name_tr, name_en in NEON_COLORS:
+            btn = QPushButton()
+            btn.setFixedSize(30, 24)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setToolTip(f"{name_tr} ({hex_code})")
+            btn.clicked.connect(lambda _, c=hex_code: self._set_sub2_color(c))
+            row_sub2_color.addWidget(btn)
+            self._sub2_color_buttons[hex_code] = btn
+
+        self.btn_sub2_custom = QPushButton(t("btn_custom_color", "Özel..."))
+        self.btn_sub2_custom.setObjectName("secondaryBtn")
+        self.btn_sub2_custom.setFixedHeight(24)
+        self.btn_sub2_custom.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_sub2_custom.clicked.connect(self._pick_sub2_custom_color)
+        row_sub2_color.addWidget(self.btn_sub2_custom)
+        row_sub2_color.addStretch()
+        l_c_sub2.addLayout(row_sub2_color)
+
+        vbox_prev_op = QVBoxLayout()
+        vbox_prev_op.setSpacing(4)
+        self.lbl_prev_op_val = QLabel(f"{t('lbl_sub_opacity', 'Opaklık:')} %{saved_prev_op}")
+        self.lbl_prev_op_val.setObjectName("sub")
+        self.slider_prev_opacity = QSlider(Qt.Orientation.Horizontal)
+        self.slider_prev_opacity.setRange(20, 100)
+        self.slider_prev_opacity.setValue(saved_prev_op)
+        self.slider_prev_opacity.setAccessibleName("2. Altyazı Metin Opaklığı")
+        self.slider_prev_opacity.valueChanged.connect(self._on_style_slider_changed)
+        vbox_prev_op.addWidget(self.lbl_prev_op_val)
+        vbox_prev_op.addWidget(self.slider_prev_opacity)
+        l_c_sub2.addLayout(vbox_prev_op)
+
+        l_view.addWidget(card_sub2)
+
+        # 3. KART: PENCERE & TİPOGRAFİ
         card_view = QFrame()
         card_view.setObjectName("card")
         l_cv = QVBoxLayout(card_view)
         l_cv.setSpacing(12)
 
-        self.lbl_view_title = QLabel(t("section_view"))
+        self.lbl_view_title = QLabel(t("section_view", "Tipografi & Pencere"))
         self.lbl_view_title.setObjectName("sectionHeader")
         l_cv.addWidget(self.lbl_view_title)
-
-        saved_f_size = self.settings.value("font_size", 18, type=int)
-        saved_f_op = self.settings.value("opacity", 85, type=int)
-        saved_f_fam = self.settings.value("font_family", "Segoe UI", type=str)
 
         # Font boyutu
         vbox_size = QVBoxLayout()
@@ -1375,7 +1838,7 @@ class ControlPanel(QWidget):
         vbox_size.addWidget(self.slider_font_size)
         l_cv.addLayout(vbox_size)
 
-        # Opaklık
+        # Arka Plan Opaklığı
         vbox_op = QVBoxLayout()
         vbox_op.setSpacing(4)
         self.lbl_op_val = QLabel(f"{t('bg_opacity')}: %{saved_f_op}")
@@ -1408,6 +1871,14 @@ class ControlPanel(QWidget):
         vbox_font.addWidget(self.combo_fonts)
         l_cv.addLayout(vbox_font)
 
+        # Sinematik Oyun Modu Checkbox
+        self.chk_compact_overlay = QCheckBox(t("chk_compact_overlay", "🎮 Sinematik Oyun Modu (Üst çubuğu gizle, sadece altyazı)"))
+        self.chk_compact_overlay.setAccessibleName("Sinematik Oyun Modu")
+        self.chk_compact_overlay.setAccessibleDescription("Altyazı penceresinin üst kontrol ve durum çubuğunu gizleyerek sadece saf altyazı metnini gösterir.")
+        self.chk_compact_overlay.setChecked(saved_compact)
+        self.chk_compact_overlay.toggled.connect(self._on_style_slider_changed)
+        l_cv.addWidget(self.chk_compact_overlay)
+
         # Açılışta altyazı penceresini gösterme seçeneği (Varsayılan Açık)
         self.chk_overlay_startup = QCheckBox(t("chk_overlay_startup"))
         self.chk_overlay_startup.setAccessibleName(t("chk_overlay_startup"))
@@ -1419,6 +1890,16 @@ class ControlPanel(QWidget):
 
         l_view.addWidget(card_view)
         l_view.addStretch()
+
+        scroll_view.setWidget(view_content)
+        l_tab_view_root.addWidget(scroll_view)
+
+        self._update_color_button_styles()
+        if hasattr(self.overlay, "compact_mode_changed"):
+            try:
+                self.overlay.compact_mode_changed.connect(self._sync_compact_mode)
+            except Exception:
+                pass
 
         # ── TAB 4: GELİŞMİŞ (Temiz Kılavuz Kartı) ──────────────────────
         tab_adv = QWidget()
@@ -1655,7 +2136,25 @@ class ControlPanel(QWidget):
                 pass
             self._stt_dlg = None
         if hasattr(self, "lbl_view_title"):
-            self.lbl_view_title.setText(t("section_view"))
+            self.lbl_view_title.setText(t("section_view", "Tipografi & Pencere"))
+        if hasattr(self, "lbl_sub_active_title"):
+            self.lbl_sub_active_title.setText(t("section_sub_active", "1. Altyazı (Aktif Çeviri)"))
+        if hasattr(self, "lbl_sub1_color_tag"):
+            self.lbl_sub1_color_tag.setText(t("lbl_sub_color", "Renk:"))
+        if hasattr(self, "btn_sub1_custom"):
+            self.btn_sub1_custom.setText(t("btn_custom_color", "Özel..."))
+        if hasattr(self, "lbl_tr_op_val") and hasattr(self, "slider_tr_opacity"):
+            self.lbl_tr_op_val.setText(f"{t('lbl_sub_opacity', 'Opaklık:')} %{self.slider_tr_opacity.value()}")
+        if hasattr(self, "lbl_sub_prev_title"):
+            self.lbl_sub_prev_title.setText(t("section_sub_prev", "2. Altyazı (Üste Kayan / Önceki)"))
+        if hasattr(self, "lbl_sub2_color_tag"):
+            self.lbl_sub2_color_tag.setText(t("lbl_sub_color", "Renk:"))
+        if hasattr(self, "btn_sub2_custom"):
+            self.btn_sub2_custom.setText(t("btn_custom_color", "Özel..."))
+        if hasattr(self, "lbl_prev_op_val") and hasattr(self, "slider_prev_opacity"):
+            self.lbl_prev_op_val.setText(f"{t('lbl_sub_opacity', 'Opaklık:')} %{self.slider_prev_opacity.value()}")
+        if hasattr(self, "chk_compact_overlay"):
+            self.chk_compact_overlay.setText(t("chk_compact_overlay", "🎮 Sinematik Oyun Modu (Üst çubuğu gizle, sadece altyazı)"))
         if hasattr(self, "lbl_font_header"):
             self.lbl_font_header.setText(t("font_family"))
         if hasattr(self, "lbl_size_val") and hasattr(self, "slider_font_size"):
@@ -2112,18 +2611,95 @@ class ControlPanel(QWidget):
     def update_audio_level(self, level_pct: int):
         self.update_level_signal.emit(level_pct)
 
+    def _update_color_button_styles(self):
+        cur_c1 = getattr(self, "_current_tr_color", "#FFFFFF").upper()
+        for hex_c, btn in getattr(self, "_sub1_color_buttons", {}).items():
+            is_active = (hex_c.upper() == cur_c1)
+            border = "2px solid #FFFFFF" if is_active else "1px solid rgba(255, 255, 255, 0.25)"
+            btn.setStyleSheet(f"background-color: {hex_c}; border-radius: 6px; border: {border};")
+        if hasattr(self, "btn_sub1_custom"):
+            is_custom = cur_c1 not in [c[0].upper() for c in NEON_COLORS]
+            border = "2px solid #00F5FF" if is_custom else "1px solid rgba(255, 255, 255, 0.15)"
+            bg = cur_c1 if is_custom else "#242429"
+            fg = "#000000" if is_custom else "#EDEDED"
+            self.btn_sub1_custom.setStyleSheet(f"background-color: {bg}; color: {fg}; font-weight: bold; border-radius: 6px; border: {border}; padding: 2px 8px;")
+
+        cur_c2 = getattr(self, "_current_prev_color", "#00F5FF").upper()
+        for hex_c, btn in getattr(self, "_sub2_color_buttons", {}).items():
+            is_active = (hex_c.upper() == cur_c2)
+            border = "2px solid #FFFFFF" if is_active else "1px solid rgba(255, 255, 255, 0.25)"
+            btn.setStyleSheet(f"background-color: {hex_c}; border-radius: 6px; border: {border};")
+        if hasattr(self, "btn_sub2_custom"):
+            is_custom = cur_c2 not in [c[0].upper() for c in NEON_COLORS]
+            border = "2px solid #00F5FF" if is_custom else "1px solid rgba(255, 255, 255, 0.15)"
+            bg = cur_c2 if is_custom else "#242429"
+            fg = "#000000" if is_custom else "#EDEDED"
+            self.btn_sub2_custom.setStyleSheet(f"background-color: {bg}; color: {fg}; font-weight: bold; border-radius: 6px; border: {border}; padding: 2px 8px;")
+
+    def _set_sub1_color(self, hex_code: str):
+        self._current_tr_color = hex_code
+        self._update_color_button_styles()
+        self._on_style_slider_changed()
+
+    def _pick_sub1_custom_color(self):
+        c = QColorDialog.getColor(QColor(self._current_tr_color), self, t("btn_custom_color", "Altyazı Rengi Seç"))
+        if c.isValid():
+            self._set_sub1_color(c.name().upper())
+
+    def _set_sub2_color(self, hex_code: str):
+        self._current_prev_color = hex_code
+        self._update_color_button_styles()
+        self._on_style_slider_changed()
+
+    def _pick_sub2_custom_color(self):
+        c = QColorDialog.getColor(QColor(self._current_prev_color), self, t("btn_custom_color", "Altyazı Rengi Seç"))
+        if c.isValid():
+            self._set_sub2_color(c.name().upper())
+
+    def _sync_compact_mode(self, enabled: bool):
+        if hasattr(self, "chk_compact_overlay"):
+            self.chk_compact_overlay.blockSignals(True)
+            self.chk_compact_overlay.setChecked(enabled)
+            self.chk_compact_overlay.blockSignals(False)
+
     def _on_style_slider_changed(self):
         sz = self.slider_font_size.value()
         op = self.slider_opacity.value()
         font_fam = self.combo_fonts.currentText()
-        self.lbl_size_val.setText(f"{t('font_size')}: {sz}px")
+        tr_color = getattr(self, "_current_tr_color", "#FFFFFF")
+        tr_op = self.slider_tr_opacity.value() if hasattr(self, "slider_tr_opacity") else 100
+        prev_color = getattr(self, "_current_prev_color", "#00F5FF")
+        prev_op = self.slider_prev_opacity.value() if hasattr(self, "slider_prev_opacity") else 60
+        compact = self.chk_compact_overlay.isChecked() if hasattr(self, "chk_compact_overlay") else False
+
+        self.lbl_size_val.setText(f"{t('font_size')}: {sz} px")
         self.lbl_op_val.setText(f"{t('bg_opacity')}: %{op}")
+        if hasattr(self, "lbl_tr_op_val"):
+            self.lbl_tr_op_val.setText(f"{t('lbl_sub_opacity', 'Opaklık:')} %{tr_op}")
+        if hasattr(self, "lbl_prev_op_val"):
+            self.lbl_prev_op_val.setText(f"{t('lbl_sub_opacity', 'Opaklık:')} %{prev_op}")
+
         if hasattr(self, "settings"):
             self.settings.setValue("font_size", sz)
             self.settings.setValue("opacity", op)
             self.settings.setValue("font_family", font_fam)
+            self.settings.setValue("sub_tr_color", tr_color)
+            self.settings.setValue("sub_tr_opacity", tr_op)
+            self.settings.setValue("sub_prev_color", prev_color)
+            self.settings.setValue("sub_prev_opacity", prev_op)
+            self.settings.setValue("compact_mode", compact)
+
         if hasattr(self.overlay, "apply_custom_style"):
-            self.overlay.apply_custom_style(sz, op, font_fam)
+            self.overlay.apply_custom_style(
+                font_size_pt=sz,
+                opacity_pct=op,
+                font_family=font_fam,
+                tr_color=tr_color,
+                tr_opacity_pct=tr_op,
+                prev_color=prev_color,
+                prev_opacity_pct=prev_op,
+                compact_mode=compact
+            )
 
     def _open_history_dialog(self):
         from groundear.ui.history_dialog import SubtitleHistoryDialog

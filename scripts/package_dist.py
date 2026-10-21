@@ -79,11 +79,16 @@ WINDOWS_FILES = (
 )
 
 
+import sys
+
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
 try:
     import groundear
     APP_VERSION = groundear.__version__
 except Exception:
-    APP_VERSION = "1.0.0"
+    APP_VERSION = "1.1.0"
 
 
 def package_windows() -> Path:

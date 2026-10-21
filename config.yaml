@@ -93,6 +93,11 @@ ui:
   position: bottom       # top | bottom | center
   dual_language: true    # Hem kaynak hem Türkçe göster
   onboarding_completed: false # İlk açılışta interaktif Spotlight Tour başlatır
+  sub_tr_color: "#FFFFFF"
+  sub_tr_opacity: 100
+  sub_prev_color: "#00F5FF"
+  sub_prev_opacity: 60
+  compact_mode: false
 
 # ── Loglama ──────────────────────────────────────────────────────────────────
 logging:
