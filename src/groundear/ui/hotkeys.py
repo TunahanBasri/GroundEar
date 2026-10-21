@@ -34,6 +34,7 @@ WM_QUIT = 0x0012
 HOTKEY_ID_TOGGLE_OVERLAY = 101   # Ctrl + Alt + H
 HOTKEY_ID_TOGGLE_PAUSE = 102     # Ctrl + Alt + P
 HOTKEY_ID_TOGGLE_LOCK = 103      # Ctrl + Alt + L
+HOTKEY_ID_TOGGLE_LOCK_SHIFT = 104 # Ctrl + Shift + L
 
 
 class GlobalHotkeyManager(QObject):
@@ -88,14 +89,16 @@ class GlobalHotkeyManager(QObject):
 
         self._thread_id = kernel32.GetCurrentThreadId()
 
-        # 1. Kısayolları Win32 Sistemine Kaydet (Ctrl + Alt + H/P/L)
+        # 1. Kısayolları Win32 Sistemine Kaydet (Ctrl + Alt + H/P/L ve Ctrl + Shift + L)
         # MOD_NOREPEAT (0x4000) tuşa basılı tutulduğunda arka arkaya tetiklenmeyi önler
         mods = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT
+        mods_shift = MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT
 
         # H: 0x48, P: 0x50, L: 0x4C
         h_ok = user32.RegisterHotKey(None, HOTKEY_ID_TOGGLE_OVERLAY, mods, 0x48)
         p_ok = user32.RegisterHotKey(None, HOTKEY_ID_TOGGLE_PAUSE, mods, 0x50)
         l_ok = user32.RegisterHotKey(None, HOTKEY_ID_TOGGLE_LOCK, mods, 0x4C)
+        l_shift_ok = user32.RegisterHotKey(None, HOTKEY_ID_TOGGLE_LOCK_SHIFT, mods_shift, 0x4C)
 
         from groundear.utils.logger import get_logger
         logger = get_logger()
@@ -103,9 +106,8 @@ class GlobalHotkeyManager(QObject):
             logger.warning("[Hotkeys] Ctrl+Alt+H kısayolu kaydedilemedi (başka bir uygulama kullanıyor olabilir).")
         if not p_ok:
             logger.warning("[Hotkeys] Ctrl+Alt+P kısayolu kaydedilemedi (başka bir uygulama kullanıyor olabilir).")
-        if not l_ok:
-            logger.warning("[Hotkeys] Ctrl+Alt+L kısayolu kaydedilemedi (başka bir uygulama kullanıyor olabilir).")
-
+        if not (l_ok or l_shift_ok):
+            logger.warning("[Hotkeys] Ctrl+Alt+L veya Ctrl+Shift+L kısayolları kaydedilemedi.")
 
         class MSG(ctypes.Structure):
             _fields_ = [
@@ -132,10 +134,11 @@ class GlobalHotkeyManager(QObject):
                         self.hotkey_toggle_overlay.emit()
                     elif hotkey_id == HOTKEY_ID_TOGGLE_PAUSE:
                         self.hotkey_toggle_pause.emit()
-                    elif hotkey_id == HOTKEY_ID_TOGGLE_LOCK:
+                    elif hotkey_id in (HOTKEY_ID_TOGGLE_LOCK, HOTKEY_ID_TOGGLE_LOCK_SHIFT):
                         self.hotkey_toggle_lock.emit()
         finally:
             # Temizlik
             user32.UnregisterHotKey(None, HOTKEY_ID_TOGGLE_OVERLAY)
             user32.UnregisterHotKey(None, HOTKEY_ID_TOGGLE_PAUSE)
             user32.UnregisterHotKey(None, HOTKEY_ID_TOGGLE_LOCK)
+            user32.UnregisterHotKey(None, HOTKEY_ID_TOGGLE_LOCK_SHIFT)

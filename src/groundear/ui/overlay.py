@@ -15,7 +15,7 @@ try:
         QSlider, QCheckBox, QTabWidget, QMessageBox, QGraphicsDropShadowEffect,
         QSizeGrip, QMenu, QColorDialog, QScrollArea
     )
-    from PySide6.QtGui import QFont, QColor, QPainter, QPen, QBrush, QMouseEvent, QIcon
+    from PySide6.QtGui import QFont, QColor, QPainter, QPen, QBrush, QMouseEvent, QIcon, QShortcut, QKeySequence
     HAS_GUI = True
     HAS_QT = True
     QT_BINDING = "PySide6"
@@ -23,6 +23,7 @@ except ImportError:
     HAS_GUI = False
     HAS_QT = False
     QT_BINDING = None
+    QShortcut = QKeySequence = None
     class QEvent:
         class Type:
             MouseButtonPress = 2
@@ -333,6 +334,7 @@ class SubtitleOverlay(QWidget):
     update_status_signal = Signal(str, str)
     request_open_panel = Signal()
     compact_mode_changed = Signal(bool)
+    lock_state_changed = Signal(bool)
 
     def __init__(self, config: Dict[str, Any] = None):
         super().__init__()
@@ -459,6 +461,45 @@ class SubtitleOverlay(QWidget):
         self.size_grip.setToolTip("Pencereyi Yeniden Boyutlandır (Resize)")
         self.size_grip.setCursor(Qt.CursorShape.SizeFDiagCursor)
         self.size_grip.setStyleSheet("QSizeGrip { background: transparent; image: none; }")
+
+        # 4. Kilit Modu (Click-Through) Uyarı ve Çıkış Kısayolu Rozeti (Oyun Modunda dahi daima görünür)
+        self.lock_banner = QLabel("", self.main_frame)
+        self.lock_banner.setObjectName("lockBanner")
+        self.lock_banner.setMouseTracking(True)
+        self.lock_banner.setVisible(False)
+        self.lock_banner.setStyleSheet("""
+            QLabel#lockBanner {
+                background-color: rgba(220, 38, 38, 0.94);
+                color: #FFFFFF;
+                font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+                font-weight: bold;
+                font-size: 11px;
+                padding: 4px 10px;
+                border-radius: 6px;
+                border: 1px solid rgba(255, 255, 255, 0.45);
+            }
+        """)
+
+        self._lock_banner_timer = QTimer(self)
+        self._lock_banner_timer.setSingleShot(True)
+        self._lock_banner_timer.timeout.connect(self._settle_lock_banner)
+
+        # Linux ve Windows için uygulama seviyesi kısayollar (ApplicationShortcut)
+        try:
+            if QShortcut is not None and QKeySequence is not None:
+                self._sc_lock_1 = QShortcut(QKeySequence("Ctrl+Alt+L"), self)
+                self._sc_lock_1.setContext(Qt.ShortcutContext.ApplicationShortcut)
+                self._sc_lock_1.activated.connect(self.toggle_lock_click_through)
+
+                self._sc_lock_2 = QShortcut(QKeySequence("Ctrl+Shift+L"), self)
+                self._sc_lock_2.setContext(Qt.ShortcutContext.ApplicationShortcut)
+                self._sc_lock_2.activated.connect(self.toggle_lock_click_through)
+
+                self._sc_lock_3 = QShortcut(QKeySequence("F8"), self)
+                self._sc_lock_3.setContext(Qt.ShortcutContext.ApplicationShortcut)
+                self._sc_lock_3.activated.connect(self.toggle_lock_click_through)
+        except Exception:
+            pass
 
         # Pencere ana yerleşimi
         root_layout = QVBoxLayout(self)
@@ -677,6 +718,10 @@ class SubtitleOverlay(QWidget):
                 self.settings.setValue("overlay_height", self.height())
         self._drag_pos = None
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._reposition_lock_banner()
+
     def contextMenuEvent(self, event):
         """Altyazı üzerine sağ tıklandığında açılan modern sinematik bağlam menüsü."""
         if getattr(self, "_is_locked", False):
@@ -887,6 +932,37 @@ class SubtitleOverlay(QWidget):
                 prev_color, prev_opacity_pct
             )
 
+    def _reposition_lock_banner(self):
+        """Pencere genişliği veya boyutu ne kadar değişirse değişsin kilit uyarısını ortalar ve görünür tutar."""
+        if not hasattr(self, "lock_banner") or not self.lock_banner.isVisible():
+            return
+        available_w = max(140, self.main_frame.width() - 24)
+        self.lock_banner.setMaximumWidth(available_w)
+        self.lock_banner.adjustSize()
+        bx = max(8, (self.main_frame.width() - self.lock_banner.width()) // 2)
+        by = 6
+        self.lock_banner.move(bx, by)
+        self.lock_banner.raise_()
+
+    def _settle_lock_banner(self):
+        """Kilitlendikten sonra kullanıcıyı rahatsız etmeyecek kompakt kilit rozetine dönüştürür."""
+        if not getattr(self, "_is_locked", False) or not hasattr(self, "lock_banner"):
+            return
+        self.lock_banner.setText(t("overlay_lock_banner_settled", "🔒 Kilitli (Çıkış: Ctrl+Alt+L)"))
+        self.lock_banner.setStyleSheet("""
+            QLabel#lockBanner {
+                background-color: rgba(185, 28, 28, 0.90);
+                color: #FFFFFF;
+                font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+                font-weight: 600;
+                font-size: 11px;
+                padding: 3px 8px;
+                border-radius: 5px;
+                border: 1px solid rgba(255, 255, 255, 0.40);
+            }
+        """)
+        self._reposition_lock_banner()
+
     def toggle_lock_click_through(self):
         """Altyazı penceresini kilitler veya kilidi açar (U2: Gerçek Win32 OS Click-through)."""
         self._is_locked = not getattr(self, "_is_locked", False)
@@ -917,11 +993,36 @@ class SubtitleOverlay(QWidget):
             self.lbl_drag_hint.setStyleSheet("color: #ff5252; font-weight: bold; font-size: 10px;")
             self.lbl_drag_hint.setAccessibleName("Pencere Kilitli (Click-Through Aktif)")
             play_accessibility_cue("lock")
+            if hasattr(self, "lock_banner"):
+                self.lock_banner.setText(t("overlay_lock_banner_initial", "🔒 OYUN KİLİDİ AKTİF · KİLİDİ AÇMAK İÇİN: Ctrl + Alt + L"))
+                self.lock_banner.setStyleSheet("""
+                    QLabel#lockBanner {
+                        background-color: rgba(220, 38, 38, 0.95);
+                        color: #FFFFFF;
+                        font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+                        font-weight: bold;
+                        font-size: 11px;
+                        padding: 4px 12px;
+                        border-radius: 6px;
+                        border: 1px solid rgba(255, 255, 255, 0.55);
+                    }
+                """)
+                self.lock_banner.show()
+                self._reposition_lock_banner()
+                if hasattr(self, "_lock_banner_timer"):
+                    self._lock_banner_timer.start(4500)
         else:
             self.lbl_drag_hint.setText(t("overlay_drag_hint"))
             self.lbl_drag_hint.setStyleSheet(f"color: {THEME_TEXT_MUTED}; font-size: 10px;")
             self.lbl_drag_hint.setAccessibleName("Pencere Kilidi Açık (Taşınabilir)")
             play_accessibility_cue("ok")
+            if hasattr(self, "_lock_banner_timer"):
+                self._lock_banner_timer.stop()
+            if hasattr(self, "lock_banner"):
+                self.lock_banner.hide()
+
+        # Kontrol masasına kilit durumunun değiştiğini bildir
+        self.lock_state_changed.emit(self._is_locked)
 
     def retranslate_ui(self):
         """Arayüz dili değiştiğinde altyazı mini çubuğunun metinlerini günceller."""
@@ -932,6 +1033,12 @@ class SubtitleOverlay(QWidget):
             self.btn_close.setToolTip(t("overlay_hide_tip"))
         if hasattr(self, "lbl_drag_hint"):
             self.lbl_drag_hint.setText(t("overlay_locked_hint") if self._is_locked else t("overlay_drag_hint"))
+        if hasattr(self, "lock_banner") and self.lock_banner.isVisible():
+            if hasattr(self, "_lock_banner_timer") and self._lock_banner_timer.isActive():
+                self.lock_banner.setText(t("overlay_lock_banner_initial", "🔒 OYUN KİLİDİ AKTİF · KİLİDİ AÇMAK İÇİN: Ctrl + Alt + L"))
+            else:
+                self.lock_banner.setText(t("overlay_lock_banner_settled", "🔒 Kilitli (Çıkış: Ctrl+Alt+L)"))
+            self._reposition_lock_banner()
 
     def _get_clear_timeout_ms(self, text: str = "") -> int:
         char_count = len(text) if text else 0
@@ -999,7 +1106,19 @@ class SubtitleOverlay(QWidget):
         self.update_level_signal.emit(level_pct)
 
     def update_status_badge(self, text: str, color_hex: str = "#00d2d3"):
-        self.lbl_live.setText(text)
+        display_text = text
+        tooltip_text = text
+        if " — " in text:
+            parts = text.split(" — ", 1)
+            display_text = parts[0].strip()
+            tooltip_text = text
+        elif " - " in text and not text.startswith("-"):
+            parts = text.split(" - ", 1)
+            display_text = parts[0].strip()
+            tooltip_text = text
+
+        self.lbl_live.setText(display_text)
+        self.lbl_live.setToolTip(tooltip_text)
         self.lbl_live.setStyleSheet(f"color: {color_hex}; font-weight: bold;")
 
     def update_status(self, text: str, color_hex: str = "#00d2d3", detail: str = ""):
@@ -1063,6 +1182,16 @@ class ControlPanel(QWidget):
         self.update_level_signal.connect(self._set_audio_level)
         self.on_update_check_finished.connect(self._handle_update_result)
         self.overlay.request_open_panel.connect(self.show_and_raise)
+        self.overlay.lock_state_changed.connect(self._on_overlay_lock_changed)
+
+        try:
+            if QShortcut is not None and QKeySequence is not None:
+                self._sc_panel_lock = QShortcut(QKeySequence("Ctrl+Alt+L"), self)
+                self._sc_panel_lock.activated.connect(self.overlay.toggle_lock_click_through)
+                self._sc_panel_lock_shift = QShortcut(QKeySequence("Ctrl+Shift+L"), self)
+                self._sc_panel_lock_shift.activated.connect(self.overlay.toggle_lock_click_through)
+        except Exception:
+            pass
 
         self.setWindowTitle(t("control_panel_title"))
         
@@ -1961,7 +2090,7 @@ class ControlPanel(QWidget):
         shortcuts = [
             ("Ctrl + Alt + H", "hk_overlay_toggle"),
             ("Ctrl + Alt + P", "hk_pipeline_toggle"),
-            ("Ctrl + Alt + L", "hk_lock_toggle"),
+            ("Ctrl + Alt + L / Shift+L", "hk_lock_toggle"),
         ]
         self.lbl_hk_descs = []
         for row, (key_combo, key_id) in enumerate(shortcuts):
@@ -2034,7 +2163,6 @@ class ControlPanel(QWidget):
         self.lbl_hardware_stats.setWordWrap(True)
         l_hw.addWidget(self.lbl_hardware_stats)
         l_adv.addWidget(hw_card)
-        l_adv.addWidget(hw_card)
 
         l_adv.addStretch()
 
@@ -2056,6 +2184,26 @@ class ControlPanel(QWidget):
         self.btn_overlay.setAccessibleDescription("Masaüstündeki şeffaf altyazı penceresinin görünürlüğünü açar veya kapatır.")
         self.btn_overlay.clicked.connect(self._toggle_overlay)
 
+        # U2/Acil Durum: Kilitli modda iken Control Panel üzerinden tek tıkla kilidi açma butonu
+        self.btn_unlock_overlay = QPushButton(t("btn_unlock_overlay", "🔓 Kilidi Aç (Ctrl+Alt+L)"))
+        self.btn_unlock_overlay.setObjectName("unlockBtn")
+        self.btn_unlock_overlay.setStyleSheet("""
+            QPushButton#unlockBtn {
+                background-color: #DC2626;
+                color: #FFFFFF;
+                font-weight: bold;
+                border-radius: 6px;
+                padding: 6px 12px;
+                border: 1px solid rgba(255, 255, 255, 0.35);
+            }
+            QPushButton#unlockBtn:hover {
+                background-color: #EF4444;
+            }
+        """)
+        self.btn_unlock_overlay.setToolTip("Altyazı penceresinin tıklama geçirgenliğini kaldırır ve taşınabilir hale getirir.")
+        self.btn_unlock_overlay.setVisible(getattr(self.overlay, "_is_locked", False))
+        self.btn_unlock_overlay.clicked.connect(self.overlay.toggle_lock_click_through)
+
         self.btn_toggle = QPushButton(t("btn_start"))
         self.btn_toggle.setObjectName("primaryBtn")
         self.btn_toggle.setProperty("state", "stopped")
@@ -2064,6 +2212,7 @@ class ControlPanel(QWidget):
         self.btn_toggle.clicked.connect(self._toggle_stream)
 
         btn_layout.addWidget(self.btn_overlay, 2)
+        btn_layout.addWidget(self.btn_unlock_overlay, 2)
         btn_layout.addWidget(self.btn_toggle, 3)
         main_layout.addLayout(btn_layout)
 
@@ -2184,6 +2333,8 @@ class ControlPanel(QWidget):
             self.lbl_hw_title.setText(t("section_hw_stats"))
         if hasattr(self, "btn_overlay"):
             self.btn_overlay.setText(t("btn_overlay", "Altyazı Penceresi"))
+        if hasattr(self, "btn_unlock_overlay"):
+            self.btn_unlock_overlay.setText(t("btn_unlock_overlay", "🔓 Kilidi Aç (Ctrl+Alt+L)"))
         if hasattr(self, "btn_toggle"):
             self.btn_toggle.setText(t("btn_stop") if self.is_active else t("btn_start"))
         if hasattr(self, "lbl_header_status"):
@@ -2601,6 +2752,11 @@ class ControlPanel(QWidget):
             self.overlay.show()
             self.overlay.raise_()
             play_accessibility_cue("start")
+
+    def _on_overlay_lock_changed(self, is_locked: bool):
+        """Altyazı kilitlendiğinde kontrol masasında acil kilit açma butonunu gösterir/gizler."""
+        if hasattr(self, "btn_unlock_overlay"):
+            self.btn_unlock_overlay.setVisible(is_locked)
 
     def _set_audio_level(self, level_pct: int):
         val = min(100, max(0, level_pct))

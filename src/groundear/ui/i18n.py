@@ -65,9 +65,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chk_overlay_startup": "Açılışta Altyazı Penceresini Göster",
         "menu_open_panel": "⚙️ Kontrol Masasını Aç",
         "menu_toggle_compact": "🎮 Sinematik Oyun Modu",
-        "menu_toggle_lock": "🔒 Tıklama Geçirgenliği (Oyun Kilidi)",
+        "menu_toggle_lock": "🔒 Tıklama Geçirgenliği (Oyun Kilidi) [Ctrl+Alt+L]",
         "menu_clear_sub": "🧹 Altyazıyı Temizle",
         "menu_hide_overlay": "✕ Altyazıyı Gizle",
+        "btn_unlock_overlay": "🔓 Kilidi Aç (Ctrl+Alt+L)",
+        "overlay_lock_banner_initial": "🔒 OYUN KİLİDİ AKTİF · KİLİDİ AÇMAK İÇİN: Ctrl + Alt + L",
+        "overlay_lock_banner_settled": "🔒 Kilitli (Çıkış: Ctrl+Alt+L)",
 
         # Gelişmiş Sekmesi
         "section_ui_lang": "ARAYÜZ DİLİ (UI LANGUAGE)",
@@ -160,7 +163,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
         # Overlay & Durumlar
         "overlay_drag_hint": "✥ Taşı",
-        "overlay_locked_hint": "🔒 Kilitli",
+        "overlay_locked_hint": "🔒 Kilitli (Ctrl+Alt+L)",
         "overlay_settings_btn": "⚙️ Ayarlar",
         "overlay_hide_tip": "Altyazıyı Gizle",
         "status_ready_press_start": "● HAZIR — Başlat'a basın",
@@ -290,9 +293,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chk_overlay_startup": "Show Subtitle Overlay on Startup",
         "menu_open_panel": "⚙️ Open Control Panel",
         "menu_toggle_compact": "🎮 Cinematic Game Mode",
-        "menu_toggle_lock": "🔒 Click-Through Lock (Game Mode)",
+        "menu_toggle_lock": "🔒 Click-Through Lock (Game Mode) [Ctrl+Alt+L]",
         "menu_clear_sub": "🧹 Clear Subtitles",
         "menu_hide_overlay": "✕ Hide Subtitle Overlay",
+        "btn_unlock_overlay": "🔓 Unlock Subtitles (Ctrl+Alt+L)",
+        "overlay_lock_banner_initial": "🔒 GAME LOCK ACTIVE · TO UNLOCK: Ctrl + Alt + L",
+        "overlay_lock_banner_settled": "🔒 Locked (Unlock: Ctrl+Alt+L)",
 
         # Advanced Tab
         "section_ui_lang": "INTERFACE LANGUAGE (UI LANGUAGE)",
@@ -385,7 +391,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
         # Overlay & Statuses
         "overlay_drag_hint": "✥ Drag",
-        "overlay_locked_hint": "🔒 Locked",
+        "overlay_locked_hint": "🔒 Locked (Ctrl+Alt+L)",
         "overlay_settings_btn": "⚙️ Settings",
         "overlay_hide_tip": "Hide Subtitles",
         "status_ready_press_start": "● READY — Press Start",
