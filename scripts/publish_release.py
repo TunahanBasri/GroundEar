@@ -21,48 +21,39 @@ if not token:
     sys.exit(1)
 
 repo = "TunahanBasri/GroundEar"
-tag = "v1.1.0"
+tag = "v1.2.0"
 
-release_body = """## 🎮 GroundEar v1.1.0 — Sinematik Oyun Modu, Neon Renk Paleti ve Akıllı Boyutlandırma
+release_body = """## 🚀 GroundEar v1.2.0 — Canlı Ses Hattı, 48kHz Resampler, Silero VAD v5 ve Utterance Assembler Büyük Revizyonu
 
-Bu sürüm, oyun deneyimini kesintisiz hale getiren **Sinematik Oyun Modu**, ekran boyutu özelleştirmeleri, **Zero-Squeeze** dikey sıkışma önleme motoru ve bağımsız **Neon Altyazı Renk Paleti** ile birlikte geliyor!
+Bu sürüm; saha testleri, oyun içi gerçek diyaloglar ve video akışları üzerinde gerçekleştirilen kapsamlı testler neticesinde **Ses Boru Hattı (Audio Pipeline)**, **Ses Aktivite Tespiti (VAD)** ve **Altyazı Arayüzü (HUD)** mimarilerinde devrim niteliğinde iyileştirmeler içerir!
 
-### 🌟 Yeni Özellikler & İyileştirmeler
+### 🌟 Yeni Özellikler & Mimari İyileştirmeler
 
-- 🎮 **Sinematik Oyun Modu (Cinematic Game Mode):**
-  - Altyazı penceresinin üst durum ve kontrol çubuğunu gizler; ekranda sadece saf çeviri altyazısının görünmesini sağlar.
-  - Altyazı üzerine **sağ tıklayarak** veya Kontrol Masası Görünüm sekmesinden anında açılıp kapatılabilir.
-  - Çift yönlü canlı senkronizasyon ile tam uyumlu çalışır.
+- 🎛️ **48kHz WASAPI Resampler Onarımı:**
+  - Donanım mikserinden (WASAPI Loopback) gelen 48.000 Hz ses akışının Silero VAD'a 3x frekans kaymasıyla gitmesi ve VAD'ın konuşmayı yutması tamamen engellendi.
+  - `PolyphaseResampler` ile ses doğrudan ve kayıpsız olarak 16.000 Hz'e indirgenerek VAD'a ve STT motoruna tertemiz aktarılıyor.
 
-- 🖱️ **Fareyle Serbest Boyutlandırma (QSizeGrip & Edge Drag):**
-  - Altyazı penceresi sağ alt köşedeki boyuttacıdan veya sağ/alt kenarlardan fareyle tutularak serbestçe yeniden boyutlandırılabilir.
-  - Seçilen yazı tipine (font size) göre güvenli minimum boyutlar dinamik olarak hesaplanır.
-  - Ayarlanan pencere boyutları ve konumu oturumlar arasında otomatik olarak korunur.
+- 🧠 **Silero VAD v5 (sherpa-onnx Saf C++ ONNX):**
+  - 2.5 GB PyTorch bağımlılığı yerine saf C++ ONNX motoru (`sherpa-onnx`) ile sıfır gecikmeli ses aktivite tespiti sağlandı.
+  - CPU üzerinde **0 MB GPU VRAM** tüketerek RTX 3050 Ti ekran kartını tamamen oyun grafiklerine ve çeviri modellerine serbest bıraktı.
 
-- ⚡ **Zero-Squeeze Dikey Sıkışma Önleme:**
-  - Yapay zeka uzun veya çok satırlı cümleler çevirdiğinde, pencere font metriklerine göre gereken dikey yüksekliği anlık olarak hesaplar ve aşağı doğru yumuşakça genişler.
-  - Cümle tamamlanıp temizlendiğinde pencere kullanıcının kaydettiği varsayılan yüksekliğe geri döner.
+- ⚡ **Utterance Assembler & Sıfır Gecikme Kuyruğu:**
+  - Konuşmacının kısa nefes alma anlarında cümlenin zamansız parçalanması engellendi.
+  - 0.25s alt süre eşiği ve 0.75s sessizlik toleransı optimize edildi; konuşma biter bitmez altyazı anında ekrana düşürülüyor.
 
-- 🎨 **Bağımsız Neon Altyazı Paleti & Opaklık:**
-  - **1. Altyazı (Aktif Çeviri):** Beyaz, Cyber Cyan (`#00F5FF`), Electric Yellow (`#FFE600`), Neon Lime (`#39FF14`), Cyber Pink (`#FF2A85`) ve Özel Renk Seçici (QColorDialog) + Bağımsız Opaklık Ayarı (%20 - %100, varsayılan %100).
-  - **2. Altyazı (Üste Kayan / Smart Roll):** Aynı neon renk seçenekleri + Bağımsız Opaklık Ayarı (%20 - %100, varsayılan %60).
-  - Kontrol Masası Görünüm sekmesi dikey kaydırmalı (scrollable) modern kart mimarisine geçirildi.
-
-- 🖱️ **Modern Sağ Tık Bağlam Menüsü (Context Menu):**
-  - Kontrol Masasını Aç
-  - Sinematik Oyun Modu (Aç/Kapat)
-  - Tıklama Geçirgenliği (Oyun Kilidi)
-  - Altyazıyı Temizle
-  - Altyazıyı Gizle
+- 🔒 **HUD Sabitleme & Pencere Kilidi İyileştirmeleri:**
+  - Altyazı penceresinin oyun esnasında yanlışlıkla tıklanmasını engelleyen kalıcı kilit banner'ı ve tek tıkla kilit açma/kapama mekanizması eklendi.
+  - Bağımsız çift katmanlı altyazı (Smart Roll) ve modern neon koyu tema geliştirmeleri tamamlandı.
 
 ---
-**Kurulum (Windows):** `GroundEar-v1.1.0-Windows.zip` dosyasını indirip dilediğiniz bir klasöre çıkartın ve `GroundEar.exe`yi çalıştırın.
+**Kurulum (Windows):** `GroundEar-v1.2.0-Windows.zip` dosyasını indirip dilediğiniz bir klasöre çıkartın ve `GroundEar.exe`yi çalıştırın.
+**Kurulum (Linux):** `GroundEar-v1.2.0-Linux.zip` dosyasını indirip çıkartın ve `GroundEar.sh` ile başlatın.
 """
 
 release_payload = {
     "tag_name": tag,
     "target_commitish": "main",
-    "name": "GroundEar v1.1.0 — Sinematik Oyun Modu, Neon Altyazı Paleti & Zero-Squeeze",
+    "name": "GroundEar v1.2.0 — Canlı Ses Hattı, 48kHz Resampler, Silero VAD v5 & Utterance Assembler",
     "body": release_body,
     "draft": False,
     "prerelease": False,
@@ -109,8 +100,8 @@ except urllib.error.HTTPError as e:
 existing_assets = {a.get("name"): a.get("id") for a in rel_data.get("assets", [])}
 
 assets_to_upload = [
-    ROOT / "releases" / "GroundEar-v1.1.0-Windows.zip",
-    ROOT / "releases" / "GroundEar-v1.1.0-Linux.zip",
+    ROOT / "releases" / "GroundEar-v1.2.0-Windows.zip",
+    ROOT / "releases" / "GroundEar-v1.2.0-Linux.zip",
 ]
 
 for asset_path in assets_to_upload:
