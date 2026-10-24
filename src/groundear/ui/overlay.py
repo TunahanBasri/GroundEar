@@ -1049,6 +1049,9 @@ class SubtitleOverlay(QWidget):
 
     def _set_bilingual_text(self, zh_text: str, tr_text: str):
         if (zh_text and zh_text.strip()) or (tr_text and tr_text.strip()):
+            if not self.isVisible():
+                self.show()
+                self.raise_()
             self.label.set_bilingual(zh_text, tr_text, is_idle=False)
             self._check_and_expand_for_text()
             ttl_ms = self._get_clear_timeout_ms(tr_text or zh_text)
@@ -2501,6 +2504,8 @@ class ControlPanel(QWidget):
 
         if "paraformer" in data_str:
             self.lbl_stt_info.setText(t("stt_desc_paraformer"))
+        elif "firered" in data_str:
+            self.lbl_stt_info.setText(t("stt_desc_firered"))
         elif "sensevoice" in data_str:
             self.lbl_stt_info.setText(t("stt_desc_sensevoice"))
         elif "whisper" in data_str:

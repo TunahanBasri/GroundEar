@@ -58,6 +58,14 @@ if not logger.handlers:
         except Exception:
             pass
 
+    # Root logger'a da bağla ki alt modüllerin logları da groundear.log'a aksın
+    try:
+        root_log = logging.getLogger()
+        if not any(isinstance(h, RotatingFileHandler) for h in root_log.handlers):
+            root_log.addHandler(file_handler)
+    except Exception:
+        pass
+
 def get_logger():
     return logger
 

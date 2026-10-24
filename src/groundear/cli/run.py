@@ -116,7 +116,7 @@ class ApplicationPipeline:
         self.stt_queue = queue.Queue(maxsize=15)
         self.mt_queue = queue.Queue(maxsize=10)
 
-        # 1. VAD (Akustik Enerji / Silero-VAD)
+        # 1. VAD (Akustik Enerji / Silero VAD)
         from groundear.drivers.audio.vad import VoiceActivityDetector
         vad_cfg = config.get("vad", {})
         vad_mode = vad_cfg.get("mode", "energy")
@@ -136,6 +136,26 @@ class ApplicationPipeline:
             silence_threshold_sec=silence_dur,
             profile=vad_profile
         )
+
+        # 1.b. Utterance Assembler (2026 Mimarisi — Tam Cümle Bütünlüğü)
+        from groundear.drivers.audio.assembler import UtteranceAssembler
+        target_rate = config.get("audio", {}).get("target_rate", 16000)
+        self.assembler = UtteranceAssembler(
+            sample_rate=target_rate,
+            pause_tolerance_sec=vad_cfg.get("pause_tolerance_sec", 1.0),
+            min_speech_duration_sec=vad_cfg.get("min_speech_duration_sec", 0.25),
+            max_utterance_sec=vad_cfg.get("max_utterance_sec", 8.0),
+        )
+
+        # 1.c. Segmentasyon Sürücüsü (Semantik Cümle Sınırları & Dil Profili)
+        from groundear.drivers.segment.auto_detect import get_segmenter
+        seg_cfg = config.get("segmentation", {})
+        self.segmenter = get_segmenter(seg_cfg.get("preset", "donghua"))
+
+        # 1.d. Modüler Terim Sözlüğü (Glossary Engine)
+        from groundear.plugins.glossary_engine import build_engine_from_config
+        from groundear.plugins import cleaner
+        cleaner._ACTIVE_GLOSSARY_ENGINE = build_engine_from_config(config)
 
         # 2. STT Motoru (Arka Planda Yüklenecek)
         self.stt_lock = threading.Lock()
@@ -158,9 +178,9 @@ class ApplicationPipeline:
         else:
             self.current_engine_name = config.get("translation", {}).get("engine", "nllb_ct2_1.3b")
 
-        # 4. Ses Sürücüsü
-        sample_rate = config.get("audio", {}).get("sample_rate", 16000)
-        self.audio_backend = AudioCapture(sample_rate=sample_rate)
+        # 4. Ses Sürücüsü (STT ve VAD motorları strictly 16000 Hz bekler)
+        target_rate = config.get("audio", {}).get("target_rate", 16000)
+        self.audio_backend = AudioCapture(sample_rate=target_rate)
 
         self.is_running = False
         self.models_loaded = False
@@ -267,6 +287,12 @@ class ApplicationPipeline:
                     elif "paraformer" in engine_key:
                         from groundear.drivers.stt.paraformer_engine import ParaformerSTT
                         self.stt_engines[engine_key] = ParaformerSTT(language="zh", config=self.config)
+                    elif "firered" in engine_key:
+                        from groundear.drivers.stt.firered_engine import FireRedASRSTT
+                        self.stt_engines[engine_key] = FireRedASRSTT(language="zh", config=self.config)
+                    elif "parakeet" in engine_key:
+                        from groundear.drivers.stt.parakeet_engine import ParakeetTDTSTT
+                        self.stt_engines[engine_key] = ParakeetTDTSTT(language="en", config=self.config)
                     elif "whisper" in engine_key:
                         from groundear.drivers.stt.whisper_engine import WhisperSTT
                         self.stt_engines[engine_key] = WhisperSTT(language=whisper_lang, config=self.config)
@@ -367,6 +393,13 @@ class ApplicationPipeline:
         self.source_lang = source_lang
         self.target_lang = target_lang
         logger.info(f"[Pipeline] Diller güncellendi: {source_lang} ➔ {target_lang}")
+        if hasattr(self, "segmenter") and self.segmenter is not None:
+            if source_lang in ("zh", "ja", "ko"):
+                from groundear.drivers.segment.cjk_segment import CJKSegmenter
+                self.segmenter = CJKSegmenter()
+            else:
+                from groundear.drivers.segment.latin_segment import LatinSegmenter
+                self.segmenter = LatinSegmenter()
         if hasattr(self, "active_mt") and self.active_mt is not None:
             if hasattr(self.active_mt, "set_languages"):
                 try:
@@ -413,6 +446,12 @@ class ApplicationPipeline:
             if hasattr(self, "vad") and self.vad:
                 self.vad.set_profile(profile_name)
                 logger.info(f"[Pipeline] VAD algılama profili çalışma anında güncellendi: {profile_name}")
+            if hasattr(self, "assembler") and self.assembler:
+                prof_lower = profile_name.lower()
+                if "game" in prof_lower or "fast" in prof_lower:
+                    self.assembler.pause_tolerance_sec = 0.6
+                else:
+                    self.assembler.pause_tolerance_sec = 1.0
         except Exception as e:
             logger.error(f"[Pipeline] VAD profili güncellenirken hata: {e}")
 
@@ -442,15 +481,29 @@ class ApplicationPipeline:
 
             # 2. VAD Konuşma Ayrıştırma
             speech_segment = self.vad.process_chunk(audio_chunk)
-            if speech_segment is not None and len(speech_segment) > 0:
+            utterance = None
+
+            if self.vad.mode in ("silero", "hybrid"):
+                # Silero VAD v5 saf nöral modeldir, cümle sonunu (0.45s-0.75s) kendisi tespit eder.
+                # Segment çıktığı an gecikmesiz olarak doğrudan STT kuyruğuna verilir.
+                if speech_segment is not None and len(speech_segment) >= int(self.vad.sample_rate * 0.20):
+                    utterance = speech_segment
+            else:
+                # Akustik Enerji (RMS) modu için Utterance Assembler ile cümle birleştirme
+                if speech_segment is not None and len(speech_segment) > 0:
+                    utterance = self.assembler.add_segment(speech_segment)
+                else:
+                    utterance = self.assembler.check_timeout()
+
+            if utterance is not None and len(utterance) > 0:
                 try:
-                    self.stt_queue.put_nowait(speech_segment)
+                    self.stt_queue.put_nowait(utterance)
                 except queue.Full:
                     try:
                         self.stt_queue.get_nowait()
                     except queue.Empty:
                         pass
-                    self.stt_queue.put_nowait(speech_segment)
+                    self.stt_queue.put_nowait(utterance)
         except Exception as e:
             logger.debug(f"[Pipeline Audio Callback Exception]: {e}")
 
@@ -479,7 +532,13 @@ class ApplicationPipeline:
                     clean_filler = text.strip("。，、！？.!? ")
                     if not clean_filler or clean_filler in {"嗯", "哦", "啊", "呃", "噢", "唔", "嗯嗯", "嗯嗯嗯", "哦哦", "哦哦哦", "啊啊", "哼", "哎"}:
                         continue
-                    logger.debug(f"[STT ({self.current_stt_name})]: {text}")
+
+                    # Semantik Cümle Sonu / Karakter Tavanı Denetimi
+                    if hasattr(self, "segmenter") and self.segmenter is not None:
+                        is_bound = self.segmenter.is_sentence_boundary(text)
+                        logger.debug(f"[Segmenter ({self.segmenter.__class__.__name__})] Sınır: {is_bound} | Metin: {text[:25]}")
+
+                    logger.info(f"[STT ({self.current_stt_name})]: {text}")
                     self.overlay.update_chinese(text)
                     try:
                         self.mt_queue.put_nowait(text)
@@ -517,7 +576,7 @@ class ApplicationPipeline:
                         pass
                     if not tr_text or not tr_text.strip():
                         continue
-                    logger.debug(f"[Altyazı (Türkçe)]: {tr_text}")
+                    logger.info(f"[Altyazı ({self.target_lang.upper()})]: {tr_text}")
                     self.overlay.update_bilingual(zh_text, tr_text)
             except Exception as e:
                 logger.error(f"[MT Worker Error]: {e}", exc_info=True)
@@ -559,6 +618,20 @@ class ApplicationPipeline:
     def stop(self):
         self.is_running = False
         self.audio_backend.stop()
+        if hasattr(self, "vad") and self.vad is not None:
+            flushed = self.vad.flush()
+            if flushed is not None and len(flushed) >= int(self.vad.sample_rate * 0.20):
+                try:
+                    self.stt_queue.put_nowait(flushed)
+                except Exception:
+                    pass
+        if hasattr(self, "assembler") and self.assembler is not None:
+            leftover = self.assembler.flush()
+            if leftover is not None and len(leftover) > 0:
+                try:
+                    self.stt_queue.put_nowait(leftover)
+                except Exception:
+                    pass
         if hasattr(self.overlay, "update_status") and not self._model_loading:
             self.overlay.update_status("● DURDURULDU — 'Başlat' düğmesine tıklayın", "#8E8E93")
         logger.info("[Pipeline] GroundEar Motoru Durduruldu.")

@@ -20,10 +20,24 @@ try:
 except ImportError:
     Qwen3ASR = None
 
+try:
+    from groundear.drivers.stt.firered_engine import FireRedASRSTT
+except ImportError:
+    FireRedASRSTT = None
+
+try:
+    from groundear.drivers.stt.parakeet_engine import ParakeetTDTSTT, ParakeetSTT
+except ImportError:
+    ParakeetTDTSTT = None
+    ParakeetSTT = None
+
 __all__ = [
     "BaseSTT",
     "SenseVoiceSTT",
     "ParaformerSTT",
+    "FireRedASRSTT",
+    "ParakeetTDTSTT",
+    "ParakeetSTT",
     "WhisperSTT",
     "WhisperTurboSTT",
     "Qwen3ASR",

@@ -43,8 +43,12 @@ class GlossaryEngine:
         """
         p = Path(path)
         if not p.exists():
-            logger.warning("Sözlük dosyası bulunamadı: %s", p)
-            return self
+            candidate = Path(__file__).resolve().parent / "glossaries" / p.name
+            if candidate.exists():
+                p = candidate
+            else:
+                logger.warning("Sözlük dosyası bulunamadı: %s", p)
+                return self
 
         with open(p, encoding="utf-8-sig") as f:
             data = json.load(f)
@@ -62,11 +66,18 @@ class GlossaryEngine:
         """Birden fazla sözlük dosyasını birleştirerek yükle."""
         for p in paths:
             sub = Path(p)
+            if not sub.exists():
+                candidate = Path(__file__).resolve().parent / "glossaries" / sub.name
+                if candidate.exists():
+                    sub = candidate
             if sub.exists():
-                with open(sub, encoding="utf-8-sig") as f:
-                    data = json.load(f)
-                if isinstance(data, dict):
-                    self._glossary.update({str(k): str(v) for k, v in data.items()})
+                try:
+                    with open(sub, encoding="utf-8-sig") as f:
+                        data = json.load(f)
+                    if isinstance(data, dict):
+                        self._glossary.update({str(k): str(v) for k, v in data.items()})
+                except Exception as e:
+                    logger.warning("Sözlük okunamadı (%s): %s", sub, e)
         self._compile()
         logger.info("Birleşik sözlük: %d terim.", len(self._glossary))
         return self

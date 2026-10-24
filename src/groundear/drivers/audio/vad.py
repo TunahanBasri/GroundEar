@@ -1,63 +1,74 @@
 """
 GroundEar :: Gerçek Zamanlı ve Sıfır-Tahsisli Voice Activity Detector.
-Akustik Enerji (RMS / BGM Dayanıklı) ve Silero-VAD v5 ONNX modlarını destekler.
-Anime, Donghua ve filmlerdeki yüksek arka plan müziklerinde (BGM) kilitlenmeyi önler.
+sherpa-onnx Saf C++ ONNX Silero-VAD v5 (Hafif-C++) ve Akustik Enerji (RMS) modlarını destekler.
+Anime, Donghua, Oyun ve filmlerdeki yüksek arka plan müziklerinde (BGM) kilitlenmeyi önler.
 """
 import os
 import threading
 import numpy as np
+from pathlib import Path
 from typing import Optional
 from groundear.drivers.audio.ring_buffer import AudioRingBuffer
+
+try:
+    import sherpa_onnx
+    HAS_SHERPA_ONNX = True
+except ImportError:
+    HAS_SHERPA_ONNX = False
 
 
 VAD_PROFILES = {
     "gaming": {
-        "silence_threshold_sec": 0.40,
-        "chunk_duration_sec": 4.0,
+        "silence_threshold_sec": 0.45,
+        "chunk_duration_sec": 5.0,
         "name": "Hızlı Diyalog / Oyun Modu",
-        "description": "400 ms sessizlik toleransı — Hızlı tempolu oyun diyalogları için anlık tepki."
+        "description": "450 ms sessizlik toleransı — Hızlı tempolu oyun diyalogları için anlık tepki."
     },
     "fast": {
-        "silence_threshold_sec": 0.40,
-        "chunk_duration_sec": 4.0,
+        "silence_threshold_sec": 0.45,
+        "chunk_duration_sec": 5.0,
         "name": "Hızlı Diyalog / Oyun Modu",
-        "description": "400 ms sessizlik toleransı — Hızlı tempolu oyun diyalogları için anlık tepki."
+        "description": "450 ms sessizlik toleransı — Hızlı tempolu oyun diyalogları için anlık tepki."
     },
     "music_anime": {
         "silence_threshold_sec": 0.75,
-        "chunk_duration_sec": 4.5,
+        "chunk_duration_sec": 8.0,
         "name": "Müzik / Anime / Şarkı Modu",
         "description": "750 ms sessizlik toleransı — Müzikli sahneler, anime ve şarkılarda nefes payı korumalı."
     },
     "anime": {
         "silence_threshold_sec": 0.75,
-        "chunk_duration_sec": 4.5,
+        "chunk_duration_sec": 8.0,
         "name": "Müzik / Anime / Şarkı Modu",
         "description": "750 ms sessizlik toleransı — Müzikli sahneler, anime ve şarkılarda nefes payı korumalı."
+    },
+    "standard": {
+        "silence_threshold_sec": 0.85,
+        "chunk_duration_sec": 8.0,
+        "name": "Standart / Dengeli Mod",
+        "description": "850 ms sessizlik toleransı — Doğal konuşma ve ders videoları için dengeli bağlam."
     }
 }
 
 
 class VoiceActivityDetector:
     """
-    Gerçek zamanlı VAD (Akustik Enerji & Silero-VAD).
-    Anime/film arka plan müziklerinde (BGM) kilitlenmeyi önlemek için
-    'energy' (Akustik Enerji) modu varsayılan ve en dayanıklı moddur.
-    'gaming' (400ms) ve 'music_anime' (750ms) profillerini destekler.
+    Gerçek zamanlı VAD (sherpa-onnx Silero-VAD v5 ve Akustik Enerji).
+    Sıfır PyTorch bağımlılığı ile saf C++ ONNX motorunu çalıştırır.
     """
 
     def __init__(
         self,
         sample_rate: int = 16000,
-        mode: str = "energy",
-        threshold: float = 0.005,
-        chunk_duration_sec: float = 4.8,
-        silence_threshold_sec: float = 0.50,
+        mode: str = "silero",
+        threshold: float = 0.35,
+        chunk_duration_sec: float = 8.0,
+        silence_threshold_sec: float = 0.75,
         profile: Optional[str] = None,
         model_path: Optional[str] = None
     ):
         self.sample_rate = sample_rate
-        self.mode = mode.lower() if mode else "energy"
+        self.mode = mode.lower() if mode else "silero"
         self.threshold = threshold
 
         if profile and profile.lower() in VAD_PROFILES:
@@ -80,48 +91,75 @@ class VoiceActivityDetector:
         # 300 ms Pre-roll Ring Buffer (Sıfır tahsisli)
         self._preroll_ring = AudioRingBuffer(capacity_samples=self.preroll_samples * 2)
 
-        # Konuşma biriktirme tamponu (En az 10 saniye tavan + preroll kapasiteli, donma önleyici)
-        self._speech_buffer_capacity = max(int(sample_rate * 10.0), self.max_chunk_samples) + self.preroll_samples
+        # Konuşma biriktirme tamponu (Akustik Enerji modu için)
+        self._speech_buffer_capacity = max(int(sample_rate * 12.0), self.max_chunk_samples) + self.preroll_samples
         self._speech_buffer = np.zeros(self._speech_buffer_capacity, dtype=np.float32)
         self._speech_len = 0
 
         self._silent_samples_count = 0
         self._is_speaking = False
 
-        # Silero-VAD değişkenleri
-        self._vad_model = None
-        self._vad_iter = None
-        self._vad_stream_buf = np.zeros(8192, dtype=np.float32)
-        self._vad_buf_len = 0
-
         # Enerji modu eşiği (RMS) ve uyarlamalı gürültü tabanı (Adaptive Noise Floor)
         self.energy_threshold = self.threshold if self.threshold < 0.1 else 0.005
         self._bg_noise_rms = self.energy_threshold
 
-        if self.mode in ("silero", "hybrid"):
-            try:
-                from silero_vad import load_silero_vad, VADIterator
-                self._vad_model = load_silero_vad(onnx=True)
-                silero_thresh = 0.35 if self.threshold < 0.1 else self.threshold
-                self._vad_iter = VADIterator(
-                    self._vad_model,
-                    threshold=silero_thresh,
-                    sampling_rate=self.sample_rate,
-                    min_silence_duration_ms=int(silence_threshold_sec * 1000),
-                    speech_pad_ms=100
-                )
-                print(f"[VAD] Silero-VAD v5 Modu Aktif (Eşik: {silero_thresh}, Sessizlik: {silence_threshold_sec}s, Tavan: {chunk_duration_sec}s)")
-            except Exception as e:
-                print(f"[VAD Warning] Silero-VAD başlatılamadı, Akustik Enerji Moduna geçiliyor: {e}")
-                self.mode = "energy"
+        # sherpa-onnx VoiceActivityDetector nesnesi
+        self._sherpa_vad = None
 
-        if self.mode == "energy":
+        if self.mode in ("silero", "hybrid"):
+            self._init_sherpa_vad(model_path)
+
+        if self.mode == "energy" or self._sherpa_vad is None:
+            self.mode = "energy"
             print(f"[VAD] Akustik Enerji (RMS) Modu Aktif (Eşik: {self.energy_threshold}, Sessizlik: {silence_threshold_sec}s, Tavan: {chunk_duration_sec}s)")
+
+    def _init_sherpa_vad(self, model_path: Optional[str] = None):
+        """sherpa-onnx Silero VAD motorunu sıfır PyTorch ile başlatır."""
+        if not HAS_SHERPA_ONNX:
+            print("[VAD Warning] sherpa-onnx kütüphanesi bulunamadı, Akustik Enerji Moduna geçiliyor.")
+            self.mode = "energy"
+            return
+
+        try:
+            # 1. Model yolunu tespit et (Özel model_path veya proje kökü)
+            vad_model_file = model_path
+            if not vad_model_file or not os.path.exists(vad_model_file):
+                repo_root = Path(__file__).resolve().parents[4]
+                cand = repo_root / "models" / "vad" / "silero_vad.onnx"
+                if cand.exists():
+                    vad_model_file = str(cand)
+
+            if not vad_model_file or not os.path.exists(vad_model_file):
+                raise FileNotFoundError(f"Silero VAD ONNX modeli diskte bulunamadı: {vad_model_file}")
+
+            silero_thresh = 0.35 if self.threshold < 0.1 else float(self.threshold)
+            silero_cfg = sherpa_onnx.SileroVadModelConfig(
+                model=str(vad_model_file),
+                threshold=silero_thresh,
+                min_silence_duration=float(self.silence_threshold_sec),
+                min_speech_duration=0.25,
+                max_speech_duration=float(self.chunk_duration_sec),
+                window_size=512,
+            )
+            vad_cfg = sherpa_onnx.VadModelConfig(
+                silero_vad=silero_cfg,
+                sample_rate=self.sample_rate,
+                num_threads=1,
+                provider="cpu",
+                debug=False,
+            )
+            self._sherpa_vad = sherpa_onnx.VoiceActivityDetector(vad_cfg, buffer_size_in_seconds=30.0)
+            self.mode = "silero"
+            print(f"[VAD] sherpa-onnx Silero-VAD v5 Aktif (Saf C++ ONNX, Eşik: {silero_thresh}, Model: {Path(vad_model_file).name}, Sessizlik: {self.silence_threshold_sec}s, Tavan: {self.chunk_duration_sec}s)")
+        except Exception as e:
+            print(f"[VAD Warning] Silero-VAD başlatılamadı, Akustik Enerji Moduna geçiliyor: {e}")
+            self.mode = "energy"
+            self._sherpa_vad = None
 
     def process_chunk(self, audio_chunk: np.ndarray) -> Optional[np.ndarray]:
         """
-        Gelen 16kHz float32 ses parçasını sıfır Python nesnesi tahsisiyle işler.
-        Bozuk veri, NaN, Inf, çok kanallı veya sıfır boyutlu girdilere karşı tamamen korumalıdır.
+        Gelen 16kHz float32 ses parçasını işler.
+        sherpa-onnx Silero VAD veya yedek Akustik Enerji algoritmasını yürütür.
         """
         if audio_chunk is None:
             return None
@@ -143,10 +181,25 @@ class VoiceActivityDetector:
             return None
 
         with self._lock:
+            # 1. sherpa-onnx Silero-VAD Hattı (Öncelikli)
+            if self._sherpa_vad is not None and self.mode in ("silero", "hybrid"):
+                try:
+                    self._sherpa_vad.accept_waveform(audio_chunk)
+                    if not self._sherpa_vad.empty():
+                        seg = self._sherpa_vad.front
+                        samples = np.array(seg.samples, dtype=np.float32)
+                        self._sherpa_vad.pop()
+                        if len(samples) >= int(self.sample_rate * 0.20):  # Min 200ms
+                            return samples
+                    return None
+                except Exception as vad_err:
+                    print(f"[VAD Exception] sherpa-onnx çıkarım hatası: {vad_err}")
+                    return None
+
+            # 2. Akustik Enerji (RMS) Yedek Hattı
             start_speech = False
             end_speech = False
 
-            # Enerji / RMS hesaplama (Uyarlamalı gürültü tabanı ile)
             try:
                 rms = float(np.sqrt(np.mean(np.square(audio_chunk)))) if n > 0 else 0.0
                 if not np.isfinite(rms):
@@ -155,53 +208,20 @@ class VoiceActivityDetector:
                 rms = 0.0
 
             if not self._is_speaking and not start_speech:
-                # Sessizlikte arka plan gürültü tabanını yavaşça takip et (EMA, tavan 0.025 ile sınırlandırılmış)
                 self._bg_noise_rms = min(0.96 * self._bg_noise_rms + 0.04 * rms, 0.025)
 
             dynamic_thresh = max(self.energy_threshold, self._bg_noise_rms * 2.2)
             is_loud = rms > dynamic_thresh
 
-            if self.mode == "energy" or self._vad_iter is None:
-                if is_loud:
-                    self._silent_samples_count = 0
-                    if not self._is_speaking:
-                        start_speech = True
-                else:
-                    if self._is_speaking:
-                        self._silent_samples_count += n
-                        if self._silent_samples_count >= self.silence_threshold_samples:
-                            end_speech = True
-            else:
-                # Silero VAD Akışı
-                rem_len = self._vad_buf_len
-                total_len = rem_len + n
-                if total_len > len(self._vad_stream_buf):
-                    new_buf = np.zeros(max(total_len * 2, 8192), dtype=np.float32)
-                    if rem_len > 0:
-                        new_buf[:rem_len] = self._vad_stream_buf[:rem_len]
-                    self._vad_stream_buf = new_buf
-
-                self._vad_stream_buf[rem_len:total_len] = audio_chunk
-
-                idx = 0
-                while idx + 512 <= total_len:
-                    sub = self._vad_stream_buf[idx : idx + 512]
-                    idx += 512
-                    ev = self._vad_iter(sub)
-                    if ev is not None:
-                        if "start" in ev:
-                            start_speech = True
-                        if "end" in ev:
-                            end_speech = True
-
-                remaining = total_len - idx
-                if remaining > 0 and idx > 0:
-                    self._vad_stream_buf[:remaining] = self._vad_stream_buf[idx:total_len]
-                self._vad_buf_len = remaining
-
-                # Güvenlik ağı: Eğer ses bariz şekilde yüksekse ama Silero takıldıysa zorla başlat
-                if is_loud and not self._is_speaking and (rms > max(0.018, self._bg_noise_rms * 3.2)):
+            if is_loud:
+                self._silent_samples_count = 0
+                if not self._is_speaking:
                     start_speech = True
+            else:
+                if self._is_speaking:
+                    self._silent_samples_count += n
+                    if self._silent_samples_count >= self.silence_threshold_samples:
+                        end_speech = True
 
             # Konuşma Başlangıcı
             if start_speech and not self._is_speaking:
@@ -223,27 +243,44 @@ class VoiceActivityDetector:
                     self._speech_buffer[self._speech_len : self._speech_len + to_copy] = audio_chunk[:to_copy]
                     self._speech_len += to_copy
 
-                # Segment bitişi (sessizlik veya tavan süre)
                 if end_speech or self._speech_len >= self.max_chunk_samples:
-                    if self._speech_len >= int(self.sample_rate * 0.20):  # Minimum 200ms gerçek konuşma
+                    if self._speech_len >= int(self.sample_rate * 0.20):
                         segment = self._speech_buffer[:self._speech_len].copy()
                         self._speech_len = 0
                         self._is_speaking = False
                         self._silent_samples_count = 0
                         self._preroll_ring.clear()
-                        if self._vad_iter is not None:
-                            self._vad_iter.reset_states()
                         return segment
                     else:
                         self._speech_len = 0
                         self._is_speaking = False
                         self._silent_samples_count = 0
-                        if self._vad_iter is not None:
-                            self._vad_iter.reset_states()
             else:
                 self._preroll_ring.write(audio_chunk)
 
             return None
+
+    def flush(self) -> Optional[np.ndarray]:
+        """Tamponda kalan son konuşma parçasını temizler ve döndürür."""
+        with self._lock:
+            if self._sherpa_vad is not None and self.mode in ("silero", "hybrid"):
+                try:
+                    self._sherpa_vad.flush()
+                    if not self._sherpa_vad.empty():
+                        seg = self._sherpa_vad.front
+                        samples = np.array(seg.samples, dtype=np.float32)
+                        self._sherpa_vad.pop()
+                        return samples
+                except Exception:
+                    pass
+            elif self._is_speaking and self._speech_len >= int(self.sample_rate * 0.20):
+                segment = self._speech_buffer[:self._speech_len].copy()
+                self._speech_len = 0
+                self._is_speaking = False
+                self._silent_samples_count = 0
+                self._preroll_ring.clear()
+                return segment
+        return None
 
     def reset(self):
         """VAD durumunu ve tamponlarını temizler."""
@@ -251,15 +288,17 @@ class VoiceActivityDetector:
             self._speech_len = 0
             self._is_speaking = False
             self._silent_samples_count = 0
-            self._vad_buf_len = 0
             self._preroll_ring.clear()
-            if self._vad_iter is not None:
-                self._vad_iter.reset_states()
+            if self._sherpa_vad is not None:
+                try:
+                    self._sherpa_vad.reset()
+                except Exception:
+                    pass
 
     def set_profile(self, profile_name: str):
         """
         VAD profilini çalışma anında dinamik olarak günceller.
-        'gaming' (400 ms) veya 'music_anime' (750 ms) modları arasında geçiş sağlar.
+        'gaming' (450 ms), 'music_anime' (750 ms) veya 'standard' (850 ms).
         """
         key = profile_name.lower().strip()
         if key in VAD_PROFILES:
@@ -270,7 +309,9 @@ class VoiceActivityDetector:
                 self.chunk_duration_sec = prof["chunk_duration_sec"]
                 self.silence_threshold_samples = int(self.sample_rate * self.silence_threshold_sec)
                 self.max_chunk_samples = int(self.sample_rate * self.chunk_duration_sec)
-                if self._vad_iter is not None:
-                    self._vad_iter.min_silence_duration_ms = int(self.silence_threshold_sec * 1000)
-                print(f"[VAD] Dinamik Profil Değiştirildi: {prof['name']} (Sessizlik: {self.silence_threshold_sec}s, Tavan: {self.chunk_duration_sec}s)")
 
+                # sherpa-onnx detector'ı yeni eşiklerle hızlıca yeniden başlat
+                if self.mode in ("silero", "hybrid"):
+                    self._init_sherpa_vad()
+
+                print(f"[VAD] Dinamik Profil Değiştirildi: {prof['name']} (Sessizlik: {self.silence_threshold_sec}s, Tavan: {self.chunk_duration_sec}s)")

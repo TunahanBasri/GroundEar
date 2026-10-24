@@ -47,10 +47,18 @@ class PipelineManager:
         self._stt_queue: queue.Queue = queue.Queue(maxsize=self._STT_QUEUE_SIZE)
         self._mt_queue:  queue.Queue = queue.Queue(maxsize=self._MT_QUEUE_SIZE)
 
-        # ── Yaşam Döngüsü ────────────────────────────────────────────────
+        # ── Yaşam Döngüsü & Assembler ────────────────────────────────────
         self._running = threading.Event()
         self._stt_thread: Optional[threading.Thread] = None
         self._mt_thread:  Optional[threading.Thread] = None
+
+        from groundear.drivers.audio.assembler import UtteranceAssembler
+        self._assembler = UtteranceAssembler(
+            sample_rate=16000,
+            pause_tolerance_sec=1.0,
+            min_speech_duration_sec=0.6,
+            max_utterance_sec=8.0
+        )
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     # Motor Değişimi — VRAM Hot-Swap Protokolü
@@ -99,32 +107,35 @@ class PipelineManager:
         del engine
         gc.collect()
 
-        # CUDA belleğini serbest bırak
-        try:
-            import torch
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-                logger.debug("CUDA önbelleği temizlendi.")
-        except ImportError:
-            pass
+        # CTranslate2 / GC bellek iadesi
+        logger.debug("%s motoru serbest bırakıldı, VRAM iade edildi.", label)
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     # Ses Giriş Noktası (Audio Driver → STT Kuyruğu)
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    def push_audio(self, audio_chunk: bytes) -> None:
+    def push_audio(self, audio_chunk: Any) -> None:
         """
-        VAD tarafından çağrılır. Ses segmentini STT kuyruğuna iter.
-        Kuyruk doluysa (backpressure) eski chunk düşürülür; sessiz veri kaybı yok.
+        VAD tarafından çağrılır. UtteranceAssembler ile tam cümleler oluşturarak STT kuyruğuna iter.
         """
-        try:
-            self._stt_queue.put_nowait(audio_chunk)
-        except queue.Full:
+        utt = None
+        if audio_chunk is not None:
+            if isinstance(audio_chunk, bytes):
+                import numpy as np
+                audio_chunk = np.frombuffer(audio_chunk, dtype=np.float32)
+            utt = self._assembler.add_segment(audio_chunk)
+        else:
+            utt = self._assembler.check_timeout()
+
+        if utt is not None and len(utt) > 0:
             try:
-                self._stt_queue.get_nowait()   # En eski chunk'ı çıkar
-            except queue.Empty:
-                pass
-            self._stt_queue.put_nowait(audio_chunk)
+                self._stt_queue.put_nowait(utt)
+            except queue.Full:
+                try:
+                    self._stt_queue.get_nowait()
+                except queue.Empty:
+                    pass
+                self._stt_queue.put_nowait(utt)
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     # İşçi Thread'leri
@@ -231,6 +242,13 @@ class PipelineManager:
             self._stt_thread.join(timeout=2.0)
         if self._mt_thread:
             self._mt_thread.join(timeout=2.0)
+        if hasattr(self, "_assembler"):
+            leftover = self._assembler.flush()
+            if leftover is not None and len(leftover) > 0:
+                try:
+                    self._stt_queue.put_nowait(leftover)
+                except Exception:
+                    pass
         # Motorları temizle
         with self._stt_lock:
             self._unload_engine(self._active_stt, "STT")

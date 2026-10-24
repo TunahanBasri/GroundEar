@@ -11,7 +11,7 @@ from typing import Callable, Optional, List, Dict, Any
 from groundear.drivers.audio.base import BaseAudioCapture
 from groundear.drivers.audio.resampler import PolyphaseResampler
 
-logger = logging.getLogger("cev.audio")
+logger = logging.getLogger("groundear.audio")
 
 try:
     import pyaudiowpatch as pyaudio
@@ -132,20 +132,41 @@ class WindowsAudioCapture(BaseAudioCapture):
                         default_speakers = pa.get_device_info_by_index(def_out_idx)
                     except Exception:
                         pass
-                
-                # Eğer kullanıcı özel bir aygıt seçmişse
-                if self.target_device_name:
+
+                # 1. Kullanıcı arayüzden özel bir aygıt seçmişse (ID, index veya isim)
+                if self.target_device_name is not None and str(self.target_device_name).strip() != "":
+                    # Index kontrolü (örn: 16, 17 veya "16")
+                    target_idx = None
+                    if isinstance(self.target_device_name, int):
+                        target_idx = self.target_device_name
+                    elif isinstance(self.target_device_name, str) and self.target_device_name.strip().isdigit():
+                        target_idx = int(self.target_device_name.strip())
+
+                    if target_idx is not None:
+                        for loopback in pa.get_loopback_device_info_generator():
+                            if loopback.get("index") == target_idx:
+                                return loopback
+
+                    target_str = str(self.target_device_name).lower()
                     for loopback in pa.get_loopback_device_info_generator():
-                        if self.target_device_name.lower() in loopback["name"].lower():
+                        if target_str in loopback.get("name", "").lower():
                             return loopback
 
-                # Varsayılan aygıt için loopback eşleşmesi ara
+                # 2. Varsayılan aktif hoparlör/kulaklık için loopback eşleşmesi ara
                 if default_speakers and not default_speakers.get("isLoopbackDevice", False):
+                    def_name = default_speakers.get("name", "")
+                    # Birebir alt dize eşleşmesi
                     for loopback in pa.get_loopback_device_info_generator():
-                        if default_speakers["name"] in loopback["name"]:
+                        if def_name and def_name in loopback.get("name", ""):
                             return loopback
-                
-                # Bulunamazsa ilk loopback aygıtını al
+                    # Türkçe karakter veya aygıt takılarına karşı kelime bazlı eşleşme
+                    def_words = [w.lower() for w in def_name.replace("(", " ").replace(")", " ").replace("[", " ").replace("]", " ").split() if len(w) >= 3]
+                    for loopback in pa.get_loopback_device_info_generator():
+                        loop_name_lower = loopback.get("name", "").lower()
+                        if any(w in loop_name_lower for w in def_words):
+                            return loopback
+
+                # 3. Bulunamazsa ilk aktif loopback aygıtını al
                 loopbacks = list(pa.get_loopback_device_info_generator())
                 if loopbacks:
                     return loopbacks[0]
@@ -243,8 +264,13 @@ class WindowsAudioCapture(BaseAudioCapture):
                     )
                     self._stream.start_stream()
 
-                # Akış canlı kaldığı sürece bekle (Hot-plug hatası durumunda döngü düşer)
-                while self.is_running and self._stream.is_active():
+                # Akış canlı kaldığı sürece bekle (Hot-plug hatası veya aygıt değişiminde döngü düşer)
+                while self.is_running and self._stream is not None:
+                    try:
+                        if not self._stream.is_active():
+                            break
+                    except Exception:
+                        break
                     time.sleep(0.2)
 
             except Exception as e:
@@ -257,9 +283,13 @@ class WindowsAudioCapture(BaseAudioCapture):
 
     def _cleanup_stream(self) -> None:
         with _pa_lock:
-            if self._stream:
+            if self._stream is not None:
                 try:
-                    self._stream.stop_stream()
+                    if self._stream.is_active():
+                        self._stream.stop_stream()
+                except Exception:
+                    pass
+                try:
                     self._stream.close()
                 except Exception:
                     pass

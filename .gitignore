@@ -51,6 +51,8 @@ releases/
 
 # Logs, Diagnostic Dumps, and Test Artifacts
 logs/
+karalamadosyasi/
+scripts/karalamadosyasi/
 *.log
 *.tmp
 *.bak

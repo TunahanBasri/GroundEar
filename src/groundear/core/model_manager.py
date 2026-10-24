@@ -84,7 +84,31 @@ AVAILABLE_PRESET_MODELS = [
         "description": "Çok dilli, yüksek hassasiyetli küresel konuşma tanıma",
         "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
     },
+    {
+        "id": "firered_asr_large",
+        "name": "Xiaohongshu FireRedASR-AED (INT8 ONNX)",
+        "category": "stt",
+        "size_str": "~1.65 GB",
+        "description": "AISHELL-1 %0.57 CER doğruluk lideri, haber ve şarkılar için [Yeni]",
+        "repo_id": "csukuangfj/sherpa-onnx-fire-red-asr-large-zh_en-2025-02-16",
+    },
+    {
+        "id": "parakeet-tdt-0.6b-v2",
+        "name": "NVIDIA Parakeet-TDT 0.6B v2 (INT8 ONNX)",
+        "category": "stt",
+        "size_str": "~630 MB",
+        "description": "İngilizce oyun ve hikaye diyalogları için lider (%5.5 WER, 0 MB VRAM, CPU) [Yeni]",
+        "repo_id": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+    },
     # 🧠 NÖRAL ÇEVİRİ (MT) MODELLERİ
+    {
+        "id": "hy_mt2_1.8b",
+        "name": "Tencent Hy-MT2 1.8B (GGUF Q4_K_M)",
+        "category": "mt",
+        "size_str": "~1.08 GB",
+        "description": "33 dilde native çeviri, haber jargonu ve kayar bağlam uyumlu [Yeni]",
+        "repo_id": "tencent/Hy-MT2-1.8B-GGUF",
+    },
     {
         "id": "nllb_ct2_1.3b",
         "name": "Meta NLLB-200 1.3B (CT2 INT8)",
@@ -157,6 +181,15 @@ def get_model_path(category: str, model_name: str) -> Path:
         "qwen25_0.5b": "qwen25_ct2_0.5b",
         "whisper_small": "whisper",
         "whisper_turbo": "whisper-large-v3-turbo",
+        "firered": "firered_asr_large",
+        "fireredasr": "firered_asr_large",
+        "hy-mt2": "hy_mt2_1.8b",
+        "hymt2": "hy_mt2_1.8b",
+        "parakeet": "parakeet-tdt-0.6b-v2",
+        "parakeet-tdt": "parakeet-tdt-0.6b-v2",
+        "parakeet_tdt": "parakeet-tdt-0.6b-v2",
+        "parakeet-tdt-0.6b": "parakeet-tdt-0.6b-v2",
+        "parakeet_tdt_0.6b": "parakeet-tdt-0.6b-v2",
     }
     resolved_name = ALIAS_MAP.get(name_lower, name_clean)
 
@@ -315,6 +348,11 @@ def get_model_display_name(model_id: str) -> str:
         "sensevoice": "model_name_sensevoice",
         "whisper-large-v3-turbo": "model_name_whisper_turbo",
         "whisper": "model_name_whisper_small",
+        "firered_asr_large": "model_name_firered",
+        "parakeet": "model_name_parakeet",
+        "parakeet-tdt": "model_name_parakeet",
+        "parakeet-tdt-0.6b-v2": "model_name_parakeet",
+        "hy_mt2_1.8b": "model_name_hy_mt2",
     }
     if model_id in lookup_keys:
         return t(lookup_keys[model_id])

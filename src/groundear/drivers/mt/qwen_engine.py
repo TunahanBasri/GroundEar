@@ -219,7 +219,8 @@ class QwenTranslator(BaseTranslator):
         )
 
         raw_output = self._call_inference(prompt)
-        cleaned_tr = clean_llm_translation(raw_output, source_text=clean_text)
+        from groundear.plugins.cleaner import apply_anime_glossary
+        cleaned_tr = apply_anime_glossary(clean_llm_translation(raw_output, source_text=clean_text))
 
         # Eğer model çevirmek yerine girdiyi aynen geri döndürdüyse (echo)
         if cleaned_tr.strip().lower() == clean_text.lower() and self.source_lang != self.target_lang:

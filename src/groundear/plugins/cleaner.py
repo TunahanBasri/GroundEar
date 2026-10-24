@@ -159,6 +159,10 @@ def get_active_glossary(plugin_name: str = "donghua_xianxia.json") -> GlossaryEn
 def set_active_glossary_plugin(plugin_name: str) -> bool:
     """Çalışma zamanında aktif sözlük eklentisini değiştirir (örn: 'general.json' veya 'donghua_xianxia.json')."""
     global _ACTIVE_GLOSSARY_ENGINE
+    p = Path(plugin_name)
+    if p.exists():
+        _ACTIVE_GLOSSARY_ENGINE = GlossaryEngine().load(p)
+        return True
     target = _GLOSSARY_DIR / plugin_name
     if target.exists():
         _ACTIVE_GLOSSARY_ENGINE = GlossaryEngine().load(target)

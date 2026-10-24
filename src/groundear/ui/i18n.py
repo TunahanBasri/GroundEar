@@ -176,6 +176,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         # Model Açıklamaları (STT)
         "stt_no_model_selected": "Henüz ses tanıma modeli seçilmedi. 'Model Hub' butonundan indirebilirsiniz.",
         "stt_desc_paraformer": "Alibaba Paraformer-Large: Yüksek doğrulukta deyim ve anime terimi tanıma.",
+        "stt_desc_firered": "Xiaohongshu FireRedASR: AISHELL-1 %0.57 CER doğruluk lideri, GPU hızlandırmalı.",
         "stt_desc_sensevoice": "Alibaba SenseVoice-Small: Ultra düşük gecikmeli, anlık diyalog tanıma.",
         "stt_desc_whisper": "OpenAI Whisper: Çok dilli yüksek hassasiyetli konuşma tanıma.",
         "stt_desc_qwen": "Alibaba Qwen3-ASR: Müzik ve arka plan seslerine dirençli ASR motoru.",
@@ -203,6 +204,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "model_name_sensevoice": "⚡ Alibaba SenseVoice-Small (Ultra Hızlı - 35ms - 0 MB VRAM)",
         "model_name_whisper_turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
         "model_name_whisper_small": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
+        "model_name_firered": "🔥 Xiaohongshu FireRedASR-AED (AISHELL-1 %0.57 CER Doğruluk Lideri) [Yeni]",
+        "model_name_parakeet": "👑 NVIDIA Parakeet-TDT 0.6B (İngilizce Doğruluk Lideri - %5.5 WER - 0 MB VRAM) [Yeni]",
+        "model_name_hy_mt2": "🌐 Tencent Hy-MT2 1.8B (33 Dil Native & Bağlamsal Çeviri) [Yeni]",
         "local_model_prefix": "📁 Yerel Model: {id}",
 
         # Model Hub Kart Açıklamaları & Altyazılar
@@ -224,6 +228,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "preset_desc_madlad": "Dizi, film ve görsel romanlar için akıcı SOV Türkçe edebi çeviri [Önerilen]",
         "preset_desc_nllb_600m": "Düşük kaynaklı CPU ve eski dizüstü bilgisayarlar için hafif model",
         "preset_desc_nllb_3_3b": "Geniş sözlük ve yüksek doğruluklu nöral çeviri (~3.1 GB VRAM)",
+        "preset_desc_parakeet": "İngilizce oyun ve hikaye diyalogları için lider (%5.5 WER, 0 MB VRAM, CPU) [Yeni]",
 
         # İndirme ve Harici Durum Mesajları
         "hub_status_downloading": "İndiriliyor: {name} (Hugging Face)...",
@@ -404,6 +409,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         # Model Descriptions (STT)
         "stt_no_model_selected": "No speech recognition model selected yet. You can download one from 'Model Hub'.",
         "stt_desc_paraformer": "Alibaba Paraformer-Large: High accuracy idiom and anime term recognition.",
+        "stt_desc_firered": "Xiaohongshu FireRedASR: AISHELL-1 0.57% CER accuracy leader, GPU accelerated.",
         "stt_desc_sensevoice": "Alibaba SenseVoice-Small: Ultra low latency instant dialogue recognition.",
         "stt_desc_whisper": "OpenAI Whisper: Multilingual high-accuracy speech recognition.",
         "stt_desc_qwen": "Alibaba Qwen3-ASR: Noise and music resistant ASR engine.",
@@ -431,6 +437,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "model_name_sensevoice": "⚡ Alibaba SenseVoice-Small (Ultra Fast - 35ms - 0 MB VRAM)",
         "model_name_whisper_turbo": "🚀 OpenAI Whisper Large-v3-Turbo (~1.6GB VRAM)",
         "model_name_whisper_small": "🎯 OpenAI Whisper-Small (CUDA INT8 - ~450MB VRAM)",
+        "model_name_firered": "🔥 Xiaohongshu FireRedASR-AED (AISHELL-1 0.57% CER Accuracy Leader) [New]",
+        "model_name_parakeet": "👑 NVIDIA Parakeet-TDT 0.6B (English Accuracy Leader - 5.5% WER - 0 MB VRAM) [New]",
+        "model_name_hy_mt2": "🌐 Tencent Hy-MT2 1.8B (33 Languages Native & Contextual) [New]",
         "local_model_prefix": "📁 Local Model: {id}",
 
         # Model Hub Card Descriptions & Subtitles
@@ -452,6 +461,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "preset_desc_madlad": "Fluent literary translation for shows, movies, and visual novels [Recommended]",
         "preset_desc_nllb_600m": "Lightweight model for low-spec CPUs and older laptops",
         "preset_desc_nllb_3_3b": "Extensive vocabulary and high-accuracy neural translation (~3.1 GB VRAM)",
+        "preset_desc_parakeet": "Top-tier English game & story dialogue recognition (5.5% WER, 0 MB VRAM, CPU) [New]",
 
         # Download & External Status Messages
         "hub_status_downloading": "Downloading: {name} (Hugging Face)...",

@@ -112,6 +112,16 @@ class UniversalCT2Translator(BaseTranslator):
             logger.error(f"[UniversalCT2 Hata] Model dizini bulunamadı: {self.model_dir}")
             return
 
+        # GGUF / Ollama Modeli Kontrolü (CTranslate2 GGUF çalıştıramaz)
+        gguf_files = list(self.model_dir.glob("*.gguf"))
+        has_ct2_model = (self.model_dir / "model.bin").exists() or (self.model_dir / "model.safetensors").exists()
+        if gguf_files and not has_ct2_model:
+            logger.warning(
+                f"[UniversalCT2] '{self.model_name}' dizininde GGUF formatlı model ({gguf_files[0].name}) tespit edildi. "
+                f"CTranslate2 motoru GGUF formatını desteklemez; bu model Ollama/LLM sağlayıcısı ile çalıştırılmalıdır."
+            )
+            return
+
         t0 = time.time()
         logger.info(f"[UniversalCT2] Model yükleniyor: {self.model_name} (Aygıt: {self.device}, Yol: {self.model_dir})")
 

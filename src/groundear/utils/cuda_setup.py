@@ -28,7 +28,7 @@ def setup_cuda_dlls():
     if sys.platform == "win32":
         import ctypes
         site_packages = os.path.join(sys.prefix, "Lib", "site-packages")
-        for pkg in ["nvidia/cublas/bin", "nvidia/cudnn/bin", "nvidia/cuda_nvrtc/bin"]:
+        for pkg in ["nvidia/cublas/bin", "nvidia/cudnn/bin", "nvidia/cuda_nvrtc/bin", "nvidia/cuda_runtime/bin", "nvidia/cufft/bin", "sherpa_onnx/lib"]:
             p = os.path.join(site_packages, *pkg.split("/"))
             if os.path.exists(p):
                 try:
