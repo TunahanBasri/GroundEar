@@ -190,6 +190,9 @@ def get_model_path(category: str, model_name: str) -> Path:
         "parakeet_tdt": "parakeet-tdt-0.6b-v2",
         "parakeet-tdt-0.6b": "parakeet-tdt-0.6b-v2",
         "parakeet_tdt_0.6b": "parakeet-tdt-0.6b-v2",
+        "parakeet-tdt-0.6b-v2-gpu": "parakeet-tdt-0.6b-v2",
+        "parakeet_gpu": "parakeet-tdt-0.6b-v2",
+        "parakeet-gpu": "parakeet-tdt-0.6b-v2",
     }
     resolved_name = ALIAS_MAP.get(name_lower, name_clean)
 
@@ -327,6 +330,10 @@ def get_installed_local_models() -> Dict[str, List[str]]:
                 if short_id not in result["stt"]:
                     result["stt"].append(short_id)
 
+    # Parakeet kuruluysa GPU CUDA varyantını da dinamik seçenek olarak listele
+    if "parakeet-tdt-0.6b-v2" in result["stt"] and "parakeet-tdt-0.6b-v2-gpu" not in result["stt"]:
+        result["stt"].append("parakeet-tdt-0.6b-v2-gpu")
+
     return result
 
 
@@ -352,6 +359,9 @@ def get_model_display_name(model_id: str) -> str:
         "parakeet": "model_name_parakeet",
         "parakeet-tdt": "model_name_parakeet",
         "parakeet-tdt-0.6b-v2": "model_name_parakeet",
+        "parakeet-tdt-0.6b-v2-gpu": "model_name_parakeet_gpu",
+        "parakeet_gpu": "model_name_parakeet_gpu",
+        "parakeet-gpu": "model_name_parakeet_gpu",
         "hy_mt2_1.8b": "model_name_hy_mt2",
     }
     if model_id in lookup_keys:

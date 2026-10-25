@@ -10,6 +10,14 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+# Windows CUDA / cuDNN ve ONNX kütüphane yollarını her şeyden önce işletim sistemine bağla
+if sys.platform == "win32":
+    try:
+        from groundear.utils.cuda_setup import setup_cuda_dlls
+        setup_cuda_dlls()
+    except Exception:
+        pass
+
 
 def run():
     # Model veya CLI parametreleri geçildiyse optimize boru hattını başlat
