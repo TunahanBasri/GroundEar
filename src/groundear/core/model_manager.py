@@ -100,15 +100,7 @@ AVAILABLE_PRESET_MODELS = [
         "description": "İngilizce oyun ve hikaye diyalogları için lider (%5.5 WER, 0 MB VRAM, CPU) [Yeni]",
         "repo_id": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
     },
-    # 🧠 NÖRAL ÇEVİRİ (MT) MODELLERİ
-    {
-        "id": "hy_mt2_1.8b",
-        "name": "Tencent Hy-MT2 1.8B (GGUF Q4_K_M)",
-        "category": "mt",
-        "size_str": "~1.08 GB",
-        "description": "33 dilde native çeviri, haber jargonu ve kayar bağlam uyumlu [Yeni]",
-        "repo_id": "tencent/Hy-MT2-1.8B-GGUF",
-    },
+    # 🧠 NÖRAL ÇEVİRİ (MT) MODELLERİ (100% Bağımsız CTranslate2 Motorları)
     {
         "id": "nllb_ct2_1.3b",
         "name": "Meta NLLB-200 1.3B (CT2 INT8)",
@@ -254,10 +246,7 @@ def get_installed_local_models() -> Dict[str, List[str]]:
                     has_model = (
                         (d / "model.bin").exists() or
                         (d / "model.onnx").exists() or
-                        (d / "config.json").exists() or
-                        any(d.glob("*.bin")) or
-                        any(d.glob("*.gguf")) or
-                        any(d.glob("*.safetensors"))
+                        (d / "model.int8.onnx").exists()
                     )
                     if has_model and d.name not in result["mt"]:
                         result["mt"].append(d.name)

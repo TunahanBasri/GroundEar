@@ -17,7 +17,7 @@
 ## 🚀 Hızlı Başlangıç ve Kurulum
 
 ### Yöntem 1: Kurulumsuz Taşınabilir Paket (Tavsiye Edilen)
-1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin (~12.1 MB).
+1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.4.0-Windows.zip` paketini indirin (~12.1 MB).
 2. Arşivi istediğiniz bir klasöre çıkartın.
 3. Başlatıcıyı seçin:
    - **`GroundEar.exe`**: Standart son kullanıcı başlatıcısıdır (temiz ve modern arayüz, arka plan konsol penceresini gizler).

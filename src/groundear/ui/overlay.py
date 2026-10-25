@@ -401,8 +401,8 @@ class SubtitleOverlay(QWidget):
         self.lbl_live.setAccessibleDescription("Canlı ses dinleme ve çeviri akışının güncel durumunu gösterir.")
         self.lbl_live.mousePressEvent = self._on_status_clicked
 
-        cfg_src = self.config.get("translation", {}).get("source_lang", "zh")
-        cfg_tgt = self.config.get("translation", {}).get("target_lang", "tr")
+        cfg_src = self.settings.value("source_lang", self.config.get("translation", {}).get("source_lang", "zh"), type=str)
+        cfg_tgt = self.settings.value("target_lang", self.config.get("translation", {}).get("target_lang", "tr"), type=str)
         try:
             from groundear.core.languages import get_language_display_tag
             init_badge = get_language_display_tag(cfg_src, cfg_tgt)
@@ -1172,6 +1172,10 @@ class ControlPanel(QWidget):
     on_stt_changed = Signal(str)
     on_engine_changed = Signal(str)
     on_vad_profile_changed = Signal(str)
+    on_music_mode_toggled = Signal(bool)
+    on_vocal_eq_toggled = Signal(bool)
+    on_text_stitch_toggled = Signal(bool)
+    on_beam_search_toggled = Signal(bool)
     on_toggle_pipeline = Signal(bool)
     update_level_signal = Signal(int)
     on_update_check_finished = Signal(object)
@@ -1662,6 +1666,146 @@ class ControlPanel(QWidget):
         self._update_vad_desc(saved_vad)
         self.combo_vad_profile.currentIndexChanged.connect(self._on_vad_profile_select)
 
+        # Deneysel: Müzik / Şarkı Modu Onay Kutusu (Müzik videolarında VAD kilidini kaldırır)
+        self.chk_music_mode = QCheckBox(t("chk_music_mode", "🎵 Deneysel: Müzik / Şarkı Modu"))
+        self.chk_music_mode.setToolTip(t("chk_music_mode_tooltip", "Şarkılar ve müzik videolarındaki sözleri kesintisiz yakalamak için VAD kilidini kaldırır ve akıllı 4s pencereleme uygular."))
+        self.chk_music_mode.setStyleSheet("""
+            QCheckBox {
+                color: #A1A1AA;
+                font-size: 11px;
+                spacing: 6px;
+                margin-top: 6px;
+            }
+            QCheckBox:hover {
+                color: #F4F4F5;
+            }
+            QCheckBox::indicator {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                border: 1px solid #3F3F46;
+                background: #18181B;
+            }
+            QCheckBox::indicator:hover {
+                border-color: #6366F1;
+            }
+            QCheckBox::indicator:checked {
+                background: #6366F1;
+                border-color: #6366F1;
+            }
+        """)
+        saved_music_mode = False
+        if hasattr(self, "settings"):
+            saved_music_mode = self.settings.value("music_mode", False, type=bool)
+        self.chk_music_mode.setChecked(bool(saved_music_mode))
+        self.chk_music_mode.toggled.connect(self._on_music_mode_toggled)
+        l_ca.addWidget(self.chk_music_mode)
+
+        # Bağımsız: Vokal EQ Parlatma Onay Kutusu (Bas kesme ve vokal parlatma)
+        self.chk_vocal_eq = QCheckBox(t("chk_vocal_eq", "🎚️ Vokal EQ Parlatma (Bas Kesme & Netlik)"))
+        self.chk_vocal_eq.setToolTip(t("chk_vocal_eq_tooltip", "Bateri ve bas enstrümanları kısıp şarkıcının sesini öne çıkarır (0ms gecikme)."))
+        self.chk_vocal_eq.setStyleSheet("""
+            QCheckBox {
+                color: #A1A1AA;
+                font-size: 11px;
+                spacing: 6px;
+                margin-top: 4px;
+            }
+            QCheckBox:hover {
+                color: #F4F4F5;
+            }
+            QCheckBox::indicator {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                border: 1px solid #3F3F46;
+                background: #18181B;
+            }
+            QCheckBox::indicator:hover {
+                border-color: #10B981;
+            }
+            QCheckBox::indicator:checked {
+                background: #10B981;
+                border-color: #10B981;
+            }
+        """)
+        saved_vocal_eq = False
+        if hasattr(self, "settings"):
+            saved_vocal_eq = self.settings.value("vocal_eq_enabled", False, type=bool)
+        self.chk_vocal_eq.setChecked(bool(saved_vocal_eq))
+        self.chk_vocal_eq.toggled.connect(self._on_vocal_eq_toggled)
+        l_ca.addWidget(self.chk_vocal_eq)
+
+        # Bağımsız: Akıllı Metin Dikişi Onay Kutusu (Tekrar ve hece birleştirici)
+        self.chk_text_stitch = QCheckBox(t("chk_text_stitch", "🧵 Akıllı Metin Dikişi (Hece & Kelime Birleştirici)"))
+        self.chk_text_stitch.setToolTip(t("chk_text_stitch_tooltip", "Örtüşen ses bloklarındaki ardışık kelimeleri birleştirir; altyazıda kelime tekrarını ve hece kopmalarını önler."))
+        self.chk_text_stitch.setStyleSheet("""
+            QCheckBox {
+                color: #A1A1AA;
+                font-size: 11px;
+                spacing: 6px;
+                margin-top: 4px;
+            }
+            QCheckBox:hover {
+                color: #F4F4F5;
+            }
+            QCheckBox::indicator {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                border: 1px solid #3F3F46;
+                background: #18181B;
+            }
+            QCheckBox::indicator:hover {
+                border-color: #38BDF8;
+            }
+            QCheckBox::indicator:checked {
+                background: #38BDF8;
+                border-color: #38BDF8;
+            }
+        """)
+        saved_text_stitch = False
+        if hasattr(self, "settings"):
+            saved_text_stitch = self.settings.value("text_stitch_enabled", False, type=bool)
+        self.chk_text_stitch.setChecked(bool(saved_text_stitch))
+        self.chk_text_stitch.toggled.connect(self._on_text_stitch_toggled)
+        l_ca.addWidget(self.chk_text_stitch)
+
+        # Bağımsız: Parakeet Beam Search Onay Kutusu (Genişletilmiş arama - 4 yol)
+        self.chk_beam_search = QCheckBox(t("chk_beam_search", "🎯 Parakeet Beam Search (Genişletilmiş Arama - 4 Yol)"))
+        self.chk_beam_search.setToolTip(t("chk_beam_search_tooltip", "Modelin en güçlü 4 olası kelime yolunu yarıştırarak hızlı şarkı ve kafiyelerde doğruluk oranını artırır."))
+        self.chk_beam_search.setStyleSheet("""
+            QCheckBox {
+                color: #A1A1AA;
+                font-size: 11px;
+                spacing: 6px;
+                margin-top: 4px;
+            }
+            QCheckBox:hover {
+                color: #F4F4F5;
+            }
+            QCheckBox::indicator {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                border: 1px solid #3F3F46;
+                background: #18181B;
+            }
+            QCheckBox::indicator:hover {
+                border-color: #8B5CF6;
+            }
+            QCheckBox::indicator:checked {
+                background: #8B5CF6;
+                border-color: #8B5CF6;
+            }
+        """)
+        saved_beam_search = False
+        if hasattr(self, "settings"):
+            saved_beam_search = self.settings.value("beam_search_enabled", False, type=bool)
+        self.chk_beam_search.setChecked(bool(saved_beam_search))
+        self.chk_beam_search.toggled.connect(self._on_beam_search_toggled)
+        l_ca.addWidget(self.chk_beam_search)
+
         l_basic.addWidget(card_audio)
 
         # Kart: Çeviri Hattı
@@ -1712,6 +1856,8 @@ class ControlPanel(QWidget):
 
         self.combo_src_lang.currentIndexChanged.connect(self._on_lang_select)
         self.combo_tgt_lang.currentIndexChanged.connect(self._on_lang_select)
+        if self.overlay is not None:
+            self.overlay.set_language_badge(default_src, default_tgt)
 
         lang_row.addWidget(self.combo_src_lang, 1)
         lang_row.addWidget(lbl_arrow)
@@ -2261,6 +2407,18 @@ class ControlPanel(QWidget):
             self.combo_vad_profile.setItemText(1, t("vad_profile_gaming"))
             self.combo_vad_profile.blockSignals(False)
             self._update_vad_desc(cur_key)
+        if hasattr(self, "chk_music_mode"):
+            self.chk_music_mode.setText(t("chk_music_mode", "🎵 Deneysel: Müzik / Şarkı Modu"))
+            self.chk_music_mode.setToolTip(t("chk_music_mode_tooltip", "Şarkılar ve müzik videolarındaki sözleri kesintisiz yakalamak için VAD kilidini kaldırır ve akıllı 4s pencereleme uygular."))
+        if hasattr(self, "chk_vocal_eq"):
+            self.chk_vocal_eq.setText(t("chk_vocal_eq", "🎚️ Vokal EQ Parlatma (Bas Kesme & Netlik)"))
+            self.chk_vocal_eq.setToolTip(t("chk_vocal_eq_tooltip", "Bateri ve bas enstrümanları kısıp şarkıcının sesini öne çıkarır (0ms gecikme)."))
+        if hasattr(self, "chk_text_stitch"):
+            self.chk_text_stitch.setText(t("chk_text_stitch", "🧵 Akıllı Metin Dikişi (Hece & Kelime Birleştirici)"))
+            self.chk_text_stitch.setToolTip(t("chk_text_stitch_tooltip", "Örtüşen ses bloklarındaki ardışık kelimeleri birleştirir; altyazıda kelime tekrarını ve hece kopmalarını önler."))
+        if hasattr(self, "chk_beam_search"):
+            self.chk_beam_search.setText(t("chk_beam_search", "🎯 Parakeet Beam Search (Genişletilmiş Arama - 4 Yol)"))
+            self.chk_beam_search.setToolTip(t("chk_beam_search_tooltip", "Modelin en güçlü 4 olası kelime yolunu yarıştırarak hızlı şarkı ve kafiyelerde doğruluk oranını artırır."))
         if hasattr(self, "lbl_lang_header"):
             self.lbl_lang_header.setText(t("section_lang"))
         if hasattr(self, "lbl_lang_sub"):
@@ -2453,6 +2611,30 @@ class ControlPanel(QWidget):
         self._update_vad_desc(key)
         self.on_vad_profile_changed.emit(key)
 
+    def _on_music_mode_toggled(self, checked: bool):
+        """Deneysel Müzik / Şarkı modu kutucuğu değiştiğinde ayarları kaydeder ve sinyali yayar."""
+        if hasattr(self, "settings"):
+            self.settings.setValue("music_mode", bool(checked))
+        self.on_music_mode_toggled.emit(bool(checked))
+
+    def _on_vocal_eq_toggled(self, checked: bool):
+        """Vokal EQ Parlatma kutucuğu değiştiğinde ayarları kaydeder ve sinyali yayar."""
+        if hasattr(self, "settings"):
+            self.settings.setValue("vocal_eq_enabled", bool(checked))
+        self.on_vocal_eq_toggled.emit(bool(checked))
+
+    def _on_text_stitch_toggled(self, checked: bool):
+        """Akıllı Metin Dikişi kutucuğu değiştiğinde ayarları kaydeder ve sinyali yayar."""
+        if hasattr(self, "settings"):
+            self.settings.setValue("text_stitch_enabled", bool(checked))
+        self.on_text_stitch_toggled.emit(bool(checked))
+
+    def _on_beam_search_toggled(self, checked: bool):
+        """Parakeet Beam Search kutucuğu değiştiğinde ayarları kaydeder ve sinyali yayar."""
+        if hasattr(self, "settings"):
+            self.settings.setValue("beam_search_enabled", bool(checked))
+        self.on_beam_search_toggled.emit(bool(checked))
+
     def populate_stt_engines(self, select_id: Optional[str] = None):
         """Diskteki tüm kurulu STT modellerini dinamik olarak combobox'a doldurur."""
         self.combo_stt.blockSignals(True)
@@ -2510,8 +2692,10 @@ class ControlPanel(QWidget):
             self.lbl_stt_info.setText(t("stt_desc_sensevoice"))
         elif "whisper" in data_str:
             self.lbl_stt_info.setText(t("stt_desc_whisper"))
-        elif "qwen" in data_str:
-            self.lbl_stt_info.setText(t("stt_desc_qwen"))
+        elif "parakeet" in data_str and "gpu" in data_str:
+            self.lbl_stt_info.setText(t("stt_desc_parakeet_gpu"))
+        elif "parakeet" in data_str:
+            self.lbl_stt_info.setText(t("stt_desc_parakeet_cpu"))
         else:
             self.lbl_stt_info.setText(t("stt_desc_active", engine=data_str))
 

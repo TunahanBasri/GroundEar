@@ -57,7 +57,11 @@ class GlossaryEngine:
             logger.error("Sözlük formatı hatalı (dict bekleniyor): %s", p)
             return self
 
-        self._glossary = {str(k): str(v) for k, v in data.items()}
+        self._glossary = {
+            str(k): str(v)
+            for k, v in data.items()
+            if not str(k).startswith("_")
+        }
         self._compile()
         logger.info("Sözlük yüklendi: %d terim ← %s", len(self._glossary), p.name)
         return self
@@ -75,7 +79,11 @@ class GlossaryEngine:
                     with open(sub, encoding="utf-8-sig") as f:
                         data = json.load(f)
                     if isinstance(data, dict):
-                        self._glossary.update({str(k): str(v) for k, v in data.items()})
+                        self._glossary.update({
+                            str(k): str(v)
+                            for k, v in data.items()
+                            if not str(k).startswith("_")
+                        })
                 except Exception as e:
                     logger.warning("Sözlük okunamadı (%s): %s", sub, e)
         self._compile()
@@ -86,7 +94,7 @@ class GlossaryEngine:
         """
         Tüm kaynak terimleri tek bir regex pattern'ine derle.
         Uzun terimler önce gelir → greedy eşleşme sorunu yok.
-        re.escape → özel karakterlere karşı güvenli.
+        re.escape ve kelime sınırı (\\b) → alt kelime bozulmalarına karşı güvenli.
         """
         if not self._glossary:
             self._pattern = None
@@ -94,7 +102,15 @@ class GlossaryEngine:
 
         # Uzunluğa göre azalan sıra (greedy eşleşme için)
         sorted_terms = sorted(self._glossary.keys(), key=len, reverse=True)
-        pattern_str = "|".join(re.escape(t) for t in sorted_terms)
+        escaped_parts = []
+        for t in sorted_terms:
+            esc = re.escape(t)
+            if t and t[0].isalnum() and t[0].isascii():
+                esc = r"\b" + esc
+            if t and t[-1].isalnum() and t[-1].isascii():
+                esc = esc + r"\b"
+            escaped_parts.append(esc)
+        pattern_str = "|".join(escaped_parts)
         self._pattern = re.compile(f"(?:{pattern_str})")
         logger.debug("Regex Trie derlendi: %d terim.", len(sorted_terms))
 

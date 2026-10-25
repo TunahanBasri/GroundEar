@@ -23,6 +23,7 @@ All benchmarks were evaluated under an active gaming session profile to measure 
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **SenseVoice-Small** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~35 ms** | **0.02x** | Ultra-Fast Live Gaming, Dialogue Filtering |
 | **Alibaba Paraformer** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~115 ms** | **0.07x** | High-Phonetic Precision, CJK Accents |
+| **NVIDIA Parakeet-TDT 0.6B** | STT | **CPU (4 P-Cores) / CUDA** | **0 MB / ~650 MB** | **~347 ms / ~35 ms** | **0.047x** | English Accuracy Leader (Auto-Punctuation) |
 | **Whisper-Large-v3-Turbo** | STT | CUDA INT8 / FP16 | ~1.6 GB VRAM | ~180 ms | 0.12x | Quiet Studio Audio, Extended Vocabulary |
 | **Meta NLLB-200 1.3B** | MT | **CUDA INT8** | **~1.5 GB VRAM** | **~60 ms** | — | Ultra-Low Latency Competitive Gaming |
 | **Google MADLAD-400 3B** | MT | **CUDA INT8** | **~3.2 GB VRAM** | **~200 ms** | — | Literary Dialogue, Idiom Context (JRPG/Anime) |

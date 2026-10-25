@@ -68,6 +68,7 @@ htmlcov/
 *.ogg
 *.m4a
 *.mp4
+!assets/demo.mp4
 *.mkv
 *.avi
 *.mov

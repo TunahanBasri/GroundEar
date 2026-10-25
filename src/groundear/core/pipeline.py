@@ -1,8 +1,10 @@
 """
-GroundEar :: src/core/pipeline.py
-Mikro-çekirdek boru hattı — Linux Kernel felsefesi:
-  Çekirdek hiçbir şey bilmez; sadece sürücü arayüzlerini çağırır.
-  VRAM Hot-Swap Protokolü + Thread-safe motor değişimi burada.
+GroundEar :: src/groundear/core/pipeline.py
+Headless (Arayüzden Bağımsız) Mikro-Çekirdek SDK Boru Hattı — Linux Kernel felsefesi:
+  - Çekirdek arayüz katmanını bilmez; sadece soyut sürücü arayüzlerini çağırır.
+  - VRAM Hot-Swap Protokolü + Thread-safe motor değişimi burada yer alır.
+  - Tam PySide6 HUD, DSP filtreleri ve Kontrol Masası masaüstü orkestrasyonu için:
+    groundear.cli.run.ApplicationPipeline
 """
 
 from __future__ import annotations

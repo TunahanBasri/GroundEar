@@ -24,6 +24,13 @@ from groundear.utils.audio_normalizer import normalize_audio_peak
 
 logger = logging.getLogger("groundear.stt.parakeet")
 
+# CUDA DLL yollarını (sherpa_onnx/lib ve nvidia/cudnn/bin) sherpa_onnx import edilmeden ÖNCE sisteme tanıt
+try:
+    from groundear.utils.cuda_setup import setup_cuda_dlls
+    setup_cuda_dlls()
+except Exception:
+    pass
+
 try:
     import sherpa_onnx
     HAS_SHERPA_ONNX = True
@@ -40,11 +47,13 @@ class ParakeetTDTSTT(BaseSTT):
         config: Optional[dict] = None,
         model_dir: Optional[str | Path] = None,
         threads: Optional[int] = None,
+        device: Optional[str] = None,
         **kwargs,
     ) -> None:
         super().__init__(language=language, config=config or {})
         self.recognizer: Optional[sherpa_onnx.OfflineRecognizer] = None
         self._custom_model_dir = Path(model_dir) if model_dir else None
+        self.device = (device or self.config.get("stt", {}).get("device", "cpu")).lower()
         
         cfg_threads = self.config.get("system", {}).get("cpu_threads", "auto")
         if threads:
@@ -53,10 +62,27 @@ class ParakeetTDTSTT(BaseSTT):
             try:
                 self.threads = int(cfg_threads)
             except Exception:
-                self.threads = max(1, os.cpu_count() // 2 if os.cpu_count() else 4)
+                self.threads = min(6, max(2, (os.cpu_count() or 4) // 2))
         else:
-            self.threads = max(1, os.cpu_count() // 2 if os.cpu_count() else 4)
+            # P-Core Tavanı: Intel/AMD hibrit mimarilerinde 6'dan fazla izlek
+            # yavaş verimlilik (E-Core) çekirdeklerine taşarak senkronizasyon bariyerinde
+            # gecikmeye yol açar ve işletim sisteminin ses sürücüsünü (PipeWire / WASAPI) aç bırakır.
+            # En ideal aralık 4 - 6 P-Core izleğidir.
+            self.threads = min(6, max(2, (os.cpu_count() or 4) // 2))
 
+        self.decoding_method = kwargs.get("decoding_method") or self.config.get("stt", {}).get("decoding_method", "greedy_search")
+        self.max_active_paths = int(kwargs.get("max_active_paths") or self.config.get("stt", {}).get("max_active_paths", 4))
+
+        self._init_model()
+
+    def set_beam_search(self, enabled: bool, paths: int = 4) -> None:
+        """Çalışma zamanında Greedy Search ile Modified Beam Search arasında geçiş yapar."""
+        target_method = "modified_beam_search" if enabled else "greedy_search"
+        if self.decoding_method == target_method and self.max_active_paths == paths and self.recognizer is not None:
+            return
+        logger.info(f"[Parakeet] Arama algoritması güncelleniyor: {target_method} (paths={paths})")
+        self.decoding_method = target_method
+        self.max_active_paths = paths
         self._init_model()
 
     def _init_model(self) -> None:
@@ -79,24 +105,62 @@ class ParakeetTDTSTT(BaseSTT):
             logger.warning(f"[Parakeet Warning] Model dosyaları eksik ({model_dir}).")
             return
 
+        # CUDA GPU veya CPU Sağlayıcı Ayarı
+        provider = "cpu"
+        if "cuda" in self.device or "gpu" in self.device:
+            try:
+                from groundear.utils.cuda_setup import setup_cuda_dlls
+                setup_cuda_dlls()
+                provider = "cuda"
+            except Exception as ce:
+                logger.warning(f"[Parakeet CUDA Warning] CUDA DLL hazırlığı başarısız, CPU'ya dönülüyor: {ce}")
+                provider = "cpu"
+
         try:
             self.recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
                 encoder=str(encoder),
                 decoder=str(decoder),
                 joiner=str(joiner),
                 tokens=str(tokens),
-                num_threads=self.threads,
+                num_threads=self.threads if provider == "cpu" else 1,
                 sample_rate=16000,
                 feature_dim=80,
-                decoding_method="greedy_search",
+                decoding_method=self.decoding_method,
+                max_active_paths=self.max_active_paths,
                 model_type="nemo_transducer",
-                provider="cpu",
+                provider=provider,
                 debug=False,
             )
-            logger.info(f"[STT] NVIDIA Parakeet-TDT 0.6B INT8 başarıyla CPU'ya yüklendi (İzlek: {self.threads}, 0 MB VRAM)")
+            mode_desc = f"{self.decoding_method} (paths={self.max_active_paths})" if self.decoding_method == "modified_beam_search" else "greedy_search"
+            if provider == "cuda":
+                logger.info(f"[STT] ⚡ NVIDIA Parakeet-TDT 0.6B GPU (CUDA) modunda başlatıldı [{mode_desc}]")
+            else:
+                logger.info(f"[STT] 👑 NVIDIA Parakeet-TDT 0.6B INT8 başarıyla CPU'ya yüklendi [{mode_desc}] (İzlek: {self.threads}, 0 MB VRAM)")
         except Exception as e:
-            logger.error(f"[Parakeet Error] Model yüklenirken hata: {e}", exc_info=True)
-            self.recognizer = None
+            if provider == "cuda":
+                logger.warning(f"[Parakeet CUDA Error] GPU yüklemesi başarısız ({e}), güvenli CPU moduna geçiliyor...")
+                try:
+                    self.recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+                        encoder=str(encoder),
+                        decoder=str(decoder),
+                        joiner=str(joiner),
+                        tokens=str(tokens),
+                        num_threads=self.threads,
+                        sample_rate=16000,
+                        feature_dim=80,
+                        decoding_method=self.decoding_method,
+                        max_active_paths=self.max_active_paths,
+                        model_type="nemo_transducer",
+                        provider="cpu",
+                        debug=False,
+                    )
+                    logger.info(f"[STT] 👑 NVIDIA Parakeet-TDT 0.6B INT8 yedek CPU modunda yüklendi (0 MB VRAM)")
+                except Exception as ex2:
+                    logger.error(f"[Parakeet Fallback Error] {ex2}", exc_info=True)
+                    self.recognizer = None
+            else:
+                logger.error(f"[Parakeet Error] Model yüklenirken hata: {e}", exc_info=True)
+                self.recognizer = None
 
     def transcribe(self, audio_data: np.ndarray, sample_rate: int = 16000) -> str:
         """16kHz float32 ses dizisini yüksek doğrulukla İngilizce metne dönüştürür."""

@@ -5,9 +5,9 @@
   <p><em>🎮 Universal Game & Media Subtitler · 100% Offline · Zero-Cloud · Anti-Cheat Safe · Modular Plug-and-Play Engine · Scales from 4GB Laptops to 24GB+ GPUs</em></p>
 
   <p>
-    <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Release-v1.0.0-brightgreen.svg" alt="Latest Release v1.0.0" /></a>
+    <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Release-v1.4.0-brightgreen.svg" alt="Latest Release v1.4.0" /></a>
     <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white" alt="Python 3.10+" /></a>
-    <a href="https://pytorch.org"><img src="https://img.shields.io/badge/PyTorch-CPU%20VRAM%20Safe-EE4C2C.svg?logo=pytorch&logoColor=white" alt="PyTorch" /></a>
+    <a href="https://github.com/k2-fsa/sherpa-onnx"><img src="https://img.shields.io/badge/sherpa--onnx-CPU%200MB%20VRAM-EE4C2C.svg" alt="sherpa-onnx CPU" /></a>
     <a href="https://github.com/OpenNMT/CTranslate2"><img src="https://img.shields.io/badge/CTranslate2-CUDA%20INT8-brightgreen.svg" alt="CTranslate2" /></a>
     <a href="https://onnxruntime.ai"><img src="https://img.shields.io/badge/ONNX%20Runtime-INT8%20Optimized-005CED.svg" alt="ONNX Runtime" /></a>
     <a href="https://wiki.qt.io/Qt_for_Python"><img src="https://img.shields.io/badge/PySide6-Seamless%20Borderless%20HUD-41CD52.svg?logo=qt&logoColor=white" alt="PySide6" /></a>
@@ -29,7 +29,7 @@
 
 ## ⚡ The Breakthrough: Next-Gen AI Translation Right on Your Hardware
 
-Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools (ScreenOCR, GameOCR) lag behind, murder GPU frames, and fail on fast text.
+Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools lag behind, murder GPU frames, and fail on fast text.
 
 **GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. GroundEar is specifically engineered for **Voiced Game Dialogues, Cutscenes, Anime/Donghua, Visual Novels, and Live Audio Streams** (it is an acoustic speech translator, not an on-screen text OCR scraper). Powered by a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar scales seamlessly from **4 GB VRAM entry laptops** up to **8 GB / 16 GB / 24 GB+ workstation GPUs**:
 
@@ -38,12 +38,19 @@ Most speech-to-speech and live subtitle translation software rely on expensive c
 3. **🧠 Dual Neural Translation:** Instant on-the-fly switching between **Fast Mode** (NLLB-200 1.3B, ~60 ms) for high-speed dialogue and **Literary Mode** (MADLAD-400 3B, ~200 ms) for story-rich JRPGs and novels.
 4. **👁️ 60 FPS Click-Through Glass HUD:** Hardware-accelerated, frameless PySide6 overlay with full accessibility (EAA 2025/WCAG 2.2). Clicks pass seamlessly straight into your game without losing focus or sacrificing FPS.
 
+<div align="center">
+  <br/>
+  <a href="assets/demo.mp4"><img src="assets/demo.gif" alt="GroundEar Live Audio Translation Benchmark" width="100%" /></a>
+  <p><em>⚡ <strong>Live Audio Translation Benchmark:</strong> Compare hardcoded reference subtitles (left) against GroundEar's real-time WASAPI Loopback capture, Smart Roll buffer, and ~60ms NLLB-200 1.3B translation (right).</em></p>
+  <p>🔊 <a href="assets/demo.mp4"><strong>Click here to watch/download the full 55-second HD Showcase Video with Audio (MP4, 4.5 MB)</strong></a></p>
+</div>
+
 ---
 
 ## 🚀 Quickstart
 
 ### Option 1: Lightweight Package (Recommended for Windows)
-1. Download **`GroundEar-v1.0.0-Windows.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases).
+1. Download **`GroundEar-v1.4.0-Windows.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases).
 2. Extract the archive anywhere.
 3. Choose your launcher:
    - **`GroundEar.exe`**: Standard graphical launcher (clean desktop experience without console window).
@@ -81,7 +88,7 @@ python src/main.py
 
 ## 🎮 Why GroundEar Excels for Gaming & Live Media
 
-| Feature / Metric | <img src="assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Screen OCR (ScreenOCR, etc.) | 💉 DLL / Memory Injectors | ☁️ Cloud Translation APIs |
+| Feature / Metric | <img src="assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Screen OCR Tools | 💉 DLL / Memory Injectors | ☁️ Cloud Translation APIs |
 | :--- | :---: | :---: | :---: | :---: |
 | **Audio Capture Method** | **Direct Hardware Mixer (WASAPI / PipeWire)** | None (Scans screen pixels) | Memory Hooking / DLL Inject | Microphone / Virtual Cable |
 | **Anti-Cheat Safety** | **100% Safe (Zero Hook / External)** | Safe but High Latency | ❌ High Ban Risk (EAC / Vanguard) | Safe |

@@ -30,7 +30,7 @@ PRESET_MAP: Dict[str, Type[BaseSegmenter]] = {
     "general":  LatinSegmenter,
     "english":  LatinSegmenter,
     "latin":    LatinSegmenter,
-    "Video":  LatinSegmenter,
+    "video":    LatinSegmenter,
     # Arapça profilleri
     "arabic":   ArabicSegmenter,
     "farsi":    ArabicSegmenter,

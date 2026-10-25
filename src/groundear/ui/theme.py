@@ -1,8 +1,8 @@
 """
-GroundEar :: Ortak Tema ve Stil Sabitleri (Unified Modern Glass Dark Glass)
+GroundEar :: Ortak Tema ve Stil Sabitleri (Unified Modern Dark Glass)
 ==========================================================================
 Tüm pencerelerde (Overlay, Kurulum Sihirbazı, Model Hub, Geçmiş) görsel
-tutarlılık ve Apple macOS/iOS koyu mod deneyimi sağlar.
+tutarlılık ve modern koyu cam (dark glass) masaüstü deneyimi sağlar.
 """
 
 THEME_BG = "#1c1c1e"

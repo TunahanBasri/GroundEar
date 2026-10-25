@@ -76,7 +76,7 @@ def clean_llm_translation(raw_text: str, source_text: str = "") -> str:
         if source_text and not any(kw in source_text for kw in ["古兰", "经", "圣经", "真主", "安拉", "穆斯林"]):
             return ""
 
-    # Ardışık tekrar eden kelimeleri/halüsinasyonları temizle (Örn: Prens, Prens, Prens...)
+    # Ardışık tekrar eden kelimeleri/halüsinasyonları temizle
     cleaned_line = deduplicate_repetitions(cleaned_line)
 
     # Gereksiz boşlukları toparla
@@ -116,22 +116,11 @@ def deduplicate_repetitions(text: str) -> str:
     return text.strip()
 
 
-
-# %100 Çevrimdışı / Yerel Anime Terim Sözlüğü
-# NLLB ve MT modellerinin motamot çevirdiği fantastik terimleri Türkçeleştirir
+# %100 Çevrimdışı / Yerel Yedek Terim Sözlüğü
 ANIME_GLOSSARY_TR = {
-    r"\bkovboy\b": "çoban çocuk",
-    r"\bKovboy\b": "Çoban Çocuk",
-    r"\binek bırakan\b": "çoban çocuk",
-    r"\bİnek bırakan\b": "Çoban çocuk",
-    r"\bsığır güden\b": "çoban çocuk",
-    r"\bPrens Ling Yuxi\b": "Prens Ling Yuxia",
-    r"\bRuhun Prensi\b": "Prens Ling Yuxia",
-    r"\bPrens Ling Yue\b": "Prens Ling Yuxia",
     r"\bŞeytan Ormanı\b": "İblis Tarikatı",
     r"\bİblis Ormanı\b": "İblis Tarikatı",
     r"\bKutsal Kitap Tanrı\b": "Kutsal Göksel Tarikat",
-    r"\bYüce Tanrı burada\b": "Göklerin Kralı Wei burada",
 }
 
 # Modüler Glossary Engine Entegrasyonu
@@ -183,4 +172,3 @@ def apply_anime_glossary(text: str) -> str:
         for pattern, replacement in ANIME_GLOSSARY_TR.items():
             res = re.sub(pattern, replacement, res, flags=re.IGNORECASE)
         return res
-

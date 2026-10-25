@@ -26,7 +26,7 @@ LINUX_FILES = (
 
 def should_skip(relative: Path) -> bool:
     """Sadece paket kökündeki model/log dizinlerini dışlar."""
-    return relative.parts and relative.parts[0] in SKIP_DIRS or relative.suffix.lower() in SKIP_SUFFIXES
+    return relative.parts and relative.parts[0] in SKIP_DIRS or relative.suffix.lower() in SKIP_SUFFIXES or relative.name == "audit_security.py"
 
 
 def write_file(archive: zipfile.ZipFile, file_path: Path, arcname: str) -> None:

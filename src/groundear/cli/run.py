@@ -20,6 +20,14 @@ if sys.platform == "win32":
     except Exception:
         pass
 
+# Windows CUDA ve cuDNN DLL yollarını işletim sistemine tanıt
+if sys.platform == "win32":
+    try:
+        from groundear.utils.cuda_setup import setup_cuda_dlls
+        setup_cuda_dlls()
+    except Exception:
+        pass
+
 # Linux Wayland / X11 platform bayrağı
 if sys.platform.startswith("linux"):
     os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
@@ -112,6 +120,8 @@ class ApplicationPipeline:
 
         self.source_lang = src_init
         self.target_lang = tgt_init
+        if self.overlay is not None and hasattr(self.overlay, "set_language_badge"):
+            self.overlay.set_language_badge(self.source_lang, self.target_lang)
 
         self.stt_queue = queue.Queue(maxsize=15)
         self.mt_queue = queue.Queue(maxsize=10)
@@ -182,6 +192,23 @@ class ApplicationPipeline:
         target_rate = config.get("audio", {}).get("target_rate", 16000)
         self.audio_backend = AudioCapture(sample_rate=target_rate)
 
+        # 5. Akustik Vokal EQ Parlatma DSP Filtresi (İzole ve bağımsız)
+        try:
+            from groundear.drivers.audio.vocal_eq import VocalEqualizer
+            self.vocal_eq = VocalEqualizer(sample_rate=target_rate)
+        except Exception:
+            self.vocal_eq = None
+        self.is_vocal_eq_active = False
+
+        # 6. Akıllı Metin Dikişi (Text-Level Fuzzy Stitching)
+        try:
+            from groundear.plugins.text_stitcher import TextStitcher
+            self.text_stitcher = TextStitcher()
+        except Exception:
+            self.text_stitcher = None
+        self.is_text_stitch_active = False
+        self.is_beam_search_active = False
+
         self.is_running = False
         self.models_loaded = False
         self.model_load_error: Optional[str] = None
@@ -236,6 +263,12 @@ class ApplicationPipeline:
             stt_dir = get_model_path("stt", "sensevoice")
             if not ((stt_dir / "model.int8.onnx").is_file() and (stt_dir / "tokens.txt").is_file()):
                 missing.append(f"SenseVoice model dosyaları ({stt_dir})")
+        elif "parakeet" in stt_key:
+            if importlib.util.find_spec("sherpa_onnx") is None:
+                missing.append("Parakeet için sherpa-onnx paketi")
+            stt_dir = get_model_path("stt", "parakeet-tdt-0.6b-v2")
+            if not ((stt_dir / "encoder.int8.onnx").is_file() and (stt_dir / "decoder.int8.onnx").is_file()):
+                missing.append(f"Parakeet model dosyaları ({stt_dir})")
 
         mt_key = (self.current_engine_name or "").lower().strip()
         if not mt_key or mt_key == "__add_mt__":
@@ -292,7 +325,14 @@ class ApplicationPipeline:
                         self.stt_engines[engine_key] = FireRedASRSTT(language="zh", config=self.config)
                     elif "parakeet" in engine_key:
                         from groundear.drivers.stt.parakeet_engine import ParakeetTDTSTT
-                        self.stt_engines[engine_key] = ParakeetTDTSTT(language="en", config=self.config)
+                        use_cuda = "gpu" in engine_key or "cuda" in engine_key
+                        self.stt_engines[engine_key] = ParakeetTDTSTT(
+                            language="en",
+                            config=self.config,
+                            device="cuda" if use_cuda else "cpu",
+                            decoding_method="modified_beam_search" if self.is_beam_search_active else "greedy_search",
+                            max_active_paths=4,
+                        )
                     elif "whisper" in engine_key:
                         from groundear.drivers.stt.whisper_engine import WhisperSTT
                         self.stt_engines[engine_key] = WhisperSTT(language=whisper_lang, config=self.config)
@@ -455,17 +495,64 @@ class ApplicationPipeline:
         except Exception as e:
             logger.error(f"[Pipeline] VAD profili güncellenirken hata: {e}")
 
+    def toggle_music_mode(self, enabled: bool):
+        """Deneysel Müzik / Şarkı Modunu açıp kapatır."""
+        try:
+            if hasattr(self, "vad") and self.vad:
+                self.vad.set_music_mode(enabled)
+                logger.info(f"[Pipeline] Müzik modu güncellendi: {'AÇIK' if enabled else 'KAPALI'}")
+        except Exception as e:
+            logger.error(f"[Pipeline] Müzik modu güncellenirken hata: {e}")
+
+    def toggle_vocal_eq(self, enabled: bool):
+        """Vokal EQ Parlatma filtresini açıp kapatır."""
+        self.is_vocal_eq_active = bool(enabled)
+        if self.vocal_eq is not None:
+            self.vocal_eq.reset()
+        logger.info(f"[Pipeline] Vokal EQ Parlatma filtresi: {'AÇIK' if self.is_vocal_eq_active else 'KAPALI'}")
+
+    def toggle_text_stitch(self, enabled: bool):
+        """Akıllı Metin Dikişi filtresini açıp kapatır."""
+        self.is_text_stitch_active = bool(enabled)
+        if self.text_stitcher is not None:
+            self.text_stitcher.reset()
+        logger.info(f"[Pipeline] Akıllı Metin Dikişi: {'AÇIK' if self.is_text_stitch_active else 'KAPALI'}")
+
+    def toggle_beam_search(self, enabled: bool):
+        """Parakeet Beam Search modunu açıp kapatır."""
+        self.is_beam_search_active = bool(enabled)
+        with self.stt_lock:
+            stt_engine = self.stt_engines.get(self.current_stt_name)
+            if stt_engine and hasattr(stt_engine, "set_beam_search"):
+                stt_engine.set_beam_search(enabled=self.is_beam_search_active, paths=4)
+        logger.info(f"[Pipeline] Parakeet Beam Search: {'AÇIK (4 Yol)' if self.is_beam_search_active else 'KAPALI (Greedy)'}")
+
     def audio_callback(self, audio_chunk: np.ndarray):
         if not self.is_running:
             return
 
         try:
+            # 0. Güvenli Dijital Ön Kazanç (Read-Only AGC - Sadece Yapay Zeka Tensörleri İçin)
+            # Tarayıcı ve medya oynatıcı sesleri bazen çok kısık kalır ve VAD bunu sessizlik sanabilir.
+            # GroundEar'ın ses çıkış kanalı olmadığı için kulaklığa hiçbir şey iletilmez (kulak patlamaz).
+            proc_chunk = audio_chunk
+            is_music_mode = getattr(self.vad, "music_mode", False)
+            if not is_music_mode and proc_chunk is not None and len(proc_chunk) > 0:
+                peak = float(np.max(np.abs(proc_chunk)))
+                if 0.005 < peak < 0.25:
+                    gain = min(3.0, 0.70 / peak)
+                    proc_chunk = proc_chunk * gain
+
+            # 0.1. Akustik Vokal EQ Parlatma (0ms Gecikmeli DSP Filtresi - Sadece Seçiliyken Devrede)
+            if self.is_vocal_eq_active and self.vocal_eq is not None and proc_chunk is not None and len(proc_chunk) > 0:
+                proc_chunk = self.vocal_eq.process(proc_chunk)
+
             # 1. Canlı Ses Seviyesi İndikatörü (VU Metre - 65ms Throttling)
-            if audio_chunk is not None and len(audio_chunk) > 0:
+            if proc_chunk is not None and len(proc_chunk) > 0:
                 now = time.time()
                 if now - self._last_vu_time > 0.065:
                     self._last_vu_time = now
-                    rms = float(np.sqrt(np.mean(np.square(audio_chunk))))
+                    rms = float(np.sqrt(np.mean(np.square(proc_chunk))))
                     if not np.isfinite(rms):
                         rms = 0.0
                     # 0.0015 altı oda gürültüsü; 0.05 tepe ses seviyesi
@@ -480,7 +567,7 @@ class ApplicationPipeline:
                         self.overlay.update_audio_level(level_pct)
 
             # 2. VAD Konuşma Ayrıştırma
-            speech_segment = self.vad.process_chunk(audio_chunk)
+            speech_segment = self.vad.process_chunk(proc_chunk)
             utterance = None
 
             if self.vad.mode in ("silero", "hybrid"):
@@ -514,7 +601,33 @@ class ApplicationPipeline:
             except queue.Empty:
                 continue
 
+            num_popped = 1
             try:
+                # Adaptif Cümle Birleştirme (Adaptive Batch Merge):
+                # Arka arkaya hızlı konuşulduğunda veya STT motoru meşgulken stt_queue içinde
+                # 1'den fazla cümle birikirse; cümleleri çöpe ATMIYORUZ (sıfır diyalog kaybı).
+                # Bekleyen 1-2 cümleyi aralarına 150ms doğal duraklama (sessizlik) koyarak
+                # tek bir ses bloğunda birleştiriyoruz. STT motoru bu birleşik cümleyi tek seferde
+                # çözer ve kuyruk birikmesini ("lag/kasma") anında sıfırlar!
+                merged_chunks = [audio_data]
+                while len(merged_chunks) < 3 and not self.stt_queue.empty():
+                    try:
+                        extra_audio = self.stt_queue.get_nowait()
+                        merged_chunks.append(extra_audio)
+                        num_popped += 1
+                    except queue.Empty:
+                        break
+
+                if len(merged_chunks) > 1:
+                    pause_gap = np.zeros(int(16000 * 0.15), dtype=np.float32)  # 150ms nefes boşluğu
+                    parts = []
+                    for i, chunk in enumerate(merged_chunks):
+                        if i > 0:
+                            parts.append(pause_gap)
+                        parts.append(chunk)
+                    audio_data = np.concatenate(parts)
+                    logger.info(f"[STT Queue] {len(merged_chunks)} birikmiş cümle birleştirildi ({len(audio_data)/16000:.2f}s ses).")
+
                 with self.stt_lock:
                     stt_engine = self.stt_engines.get(self.current_stt_name)
                 if not stt_engine:
@@ -532,6 +645,12 @@ class ApplicationPipeline:
                     clean_filler = text.strip("。，、！？.!? ")
                     if not clean_filler or clean_filler in {"嗯", "哦", "啊", "呃", "噢", "唔", "嗯嗯", "嗯嗯嗯", "哦哦", "哦哦哦", "啊啊", "哼", "哎"}:
                         continue
+
+                    # 1.5. Akıllı Metin Dikişi (Örtüşen parçalardaki kelime tekrarı ve bölünmeleri birleştir)
+                    if self.is_text_stitch_active and self.text_stitcher is not None:
+                        stitched = self.text_stitcher.feed(text)
+                        if stitched:
+                            text = stitched
 
                     # Semantik Cümle Sonu / Karakter Tavanı Denetimi
                     if hasattr(self, "segmenter") and self.segmenter is not None:
@@ -551,7 +670,8 @@ class ApplicationPipeline:
             except Exception as e:
                 logger.error(f"[STT Worker Error]: {e}", exc_info=True)
             finally:
-                self.stt_queue.task_done()
+                for _ in range(num_popped):
+                    self.stt_queue.task_done()
 
     def mt_worker(self):
         while self.is_running:
@@ -759,9 +879,23 @@ def main():
     panel.on_toggle_pipeline.connect(pipeline.toggle)
     panel.on_device_changed.connect(pipeline.switch_audio_device)
     panel.on_vad_profile_changed.connect(pipeline.switch_vad_profile)
+    panel.on_music_mode_toggled.connect(pipeline.toggle_music_mode)
+    panel.on_vocal_eq_toggled.connect(pipeline.toggle_vocal_eq)
+    panel.on_text_stitch_toggled.connect(pipeline.toggle_text_stitch)
+    panel.on_beam_search_toggled.connect(pipeline.toggle_beam_search)
     panel.on_language_changed.connect(pipeline.switch_languages)
     panel.on_stt_changed.connect(pipeline.switch_stt_engine)
     panel.on_engine_changed.connect(pipeline.switch_translation_engine)
+
+    # Başlangıçta kayıtlı müzik, vokal EQ, metin dikişi ve beam search tercihlerini boru hattına senkronize et
+    if hasattr(panel, "chk_music_mode") and panel.chk_music_mode.isChecked():
+        pipeline.toggle_music_mode(True)
+    if hasattr(panel, "chk_vocal_eq") and panel.chk_vocal_eq.isChecked():
+        pipeline.toggle_vocal_eq(True)
+    if hasattr(panel, "chk_text_stitch") and panel.chk_text_stitch.isChecked():
+        pipeline.toggle_text_stitch(True)
+    if hasattr(panel, "chk_beam_search") and panel.chk_beam_search.isChecked():
+        pipeline.toggle_beam_search(True)
 
     logger.info("Sistem hazır. Modelleri yüklemek ve çeviriyi başlatmak için arayüzdeki 'CANLI ÇEVİRİYİ BAŞLAT' düğmesine tıklayın.")
 

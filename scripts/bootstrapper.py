@@ -50,7 +50,7 @@ MAIN_PY = ROOT / "src" / "main.py"
 
 
 # ══════════════════════════════════════════════════════════════
-# GUI: Kurulum İlerleme Penceresi (Modern Dark Glass Dark Teması)
+# GUI: Kurulum İlerleme Penceresi (Modern Dark Glass Teması)
 # ══════════════════════════════════════════════════════════════
 
 def is_turkish_system() -> bool:
@@ -149,7 +149,7 @@ def clean_pip_message(line: str, is_tr: bool = True) -> tuple[str, bool]:
 
 
 class BootstrapperGUI:
-    """Tek pencereli, Modern Dark Glass Dark temalı karşılama ve kurulum arayüzü."""
+    """Tek pencereli, Modern Dark Glass temalı karşılama ve kurulum arayüzü."""
 
     BG = "#1C1C1E"
     SURFACE = "#2C2C2E"

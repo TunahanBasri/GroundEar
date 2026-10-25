@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "groundear"
-version = "1.1.0"
+version = "1.4.0"
 description = "Real-Time Edge-Native Live Subtitle & Game Translator. The ground has ears. Now your screen does too."
 readme = "README.md"
 license = { text = "PolyForm-Noncommercial-1.0.0" }
@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 authors = [
     { name = "Tunahan Basri & GroundEar Contributors" }
 ]
-keywords = ["subtitle", "translation", "whisper", "nllb", "offline", "local-ai", "real-time"]
+keywords = ["subtitle", "translation", "whisper", "nllb", "offline", "local-ai", "real-time", "sherpa-onnx", "ctranslate2"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: End Users/Desktop",
@@ -29,60 +29,58 @@ classifiers = [
 
 # Çekirdek bağımlılıklar — Platform/donanım bağımsız, minimal
 dependencies = [
-    "numpy>=1.24",
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
     "pyyaml>=6.0",
-    "huggingface_hub>=0.20",
+    "requests>=2.31.0",
+    "huggingface-hub>=0.23.0",
 ]
 
 [project.optional-dependencies]
 # ── Platform Sürücüleri ───────────────────────────────────────────────────────
 windows = [
-    "sounddevice>=0.4.6",      # WASAPI Loopback
-    "pywin32>=306",            # Windows API
+    "pyaudiowpatch>=0.2.12",   # WASAPI Loopback
 ]
 linux = [
     "sounddevice>=0.4.6",      # PipeWire / PulseAudio (portaudio)
+    "soundcard>=0.4.3",
 ]
 macos = [
     "sounddevice>=0.4.6",      # CoreAudio
 ]
 
-# ── Donanım Profilleri ────────────────────────────────────────────────────────
+# ── Donanım Profilleri (Hafif C++ ONNX & CTranslate2 Mimarisi) ────────────────
 gpu = [
-    # CUDA GPU profili — torch ayrıca kurulmalı (CUDA versiyonuna göre)
-    # pip install torch --index-url https://download.pytorch.org/whl/cu121
     "faster-whisper>=1.0.0",   # CTranslate2 tabanlı Whisper (INT8 CUDA)
-    "ctranslate2>=4.0",        # NLLB-200 çıkarımı
-    "transformers>=4.40",      # Tokenizer
-    "sentencepiece>=0.1.99",   # NLLB tokenizer
+    "sherpa-onnx>=1.10.0",     # SenseVoice / Paraformer / Parakeet-TDT ONNX
+    "ctranslate2>=4.0.0",      # NLLB-200 / MADLAD-400 çıkarımı
+    "nvidia-cublas-cu12>=12.1.3; sys_platform == 'win32'",
+    "nvidia-cudnn-cu12>=9.1.0; sys_platform == 'win32'",
+    "transformers>=4.35.0",    # Tokenizer
+    "sentencepiece>=0.1.99",   # NLLB / MADLAD tokenizer
 ]
 cpu = [
     "faster-whisper>=1.0.0",   # CPU INT8 modu (AVX2/AVX-512)
-    "ctranslate2>=4.0",
-    "transformers>=4.40",
+    "sherpa-onnx>=1.10.0",     # SenseVoice + Paraformer + Parakeet-TDT (0 MB VRAM)
+    "ctranslate2>=4.0.0",
+    "transformers>=4.35.0",
     "sentencepiece>=0.1.99",
-    "onnxruntime>=1.18",       # FunASR / SenseVoice ONNX
-    "funasr>=1.1",             # SenseVoice + Paraformer
+    "onnxruntime>=1.16.0",
 ]
 vad = [
-    "silero-vad>=5.0",         # Ses Aktivite Tespiti (ONNX)
-    "onnxruntime>=1.18",
+    "sherpa-onnx>=1.10.0",     # Silero VAD v5 (Saf C++ ONNX)
+    "onnxruntime>=1.16.0",
 ]
 
 # ── Arayüz ───────────────────────────────────────────────────────────────────
 gui = [
-    "PySide6>=6.6",             # 60 FPS şeffaf overlay
+    "PySide6>=6.5.0",          # 60 FPS şeffaf overlay
 ]
 # cli modu: Sıfır ek bağımlılık — zaten çalışır
 
 # ── Opsiyonel LLM Çeviri ─────────────────────────────────────────────────────
 ollama = [
-    "httpx>=0.27",             # Ollama local API istemcisi
-]
-
-# ── CPU Performans Artırıcılar ────────────────────────────────────────────────
-mkl = [
-    "intel-extension-for-pytorch",  # Intel MKL AVX-512 optimizasyonu
+    "ollama>=0.2.0",           # Ollama local API istemcisi
 ]
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -127,16 +125,13 @@ Issues = "https://github.com/TunahanBasri/GroundEar/issues"
 Documentation = "https://github.com/TunahanBasri/GroundEar/wiki"
 
 [project.scripts]
-groundear        = "groundear.cli.run:main"
-groundear-setup  = "groundear.cli.setup:main"
-groundear         = "groundear.cli.run:main"
-groundear-setup   = "groundear.cli.setup:main"
+groundear       = "groundear.cli.run:main"
+groundear-setup = "groundear.cli.setup:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"groundear.plugins.glossaries" = ["*.json"]
 "groundear.plugins.glossaries" = ["*.json"]
 
 # ── Kod Kalite Araçları ───────────────────────────────────────────────────────

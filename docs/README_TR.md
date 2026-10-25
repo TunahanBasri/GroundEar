@@ -6,9 +6,9 @@
   <p><em>🎮 Evrensel Oyun & Medya Altyazısı · %100 Çevrimdışı · Sıfır Bulut · Anti-Cheat Korumalı · Tak-Çıkar Modüler Motor · 4GB Laptoplardan 24GB+ GPU'lara Kadar Tam Ölçeklenebilir</em></p>
 
   <p>
-    <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Sürüm-v1.0.0-brightgreen.svg" alt="Son Sürüm v1.0.0" /></a>
+    <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Sürüm-v1.4.0-brightgreen.svg" alt="Son Sürüm v1.4.0" /></a>
     <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white" alt="Python 3.10+" /></a>
-    <a href="https://pytorch.org"><img src="https://img.shields.io/badge/PyTorch-CPU%20VRAM%20Korumalı-EE4C2C.svg?logo=pytorch&logoColor=white" alt="PyTorch" /></a>
+    <a href="https://github.com/k2-fsa/sherpa-onnx"><img src="https://img.shields.io/badge/sherpa--onnx-CPU%200MB%20VRAM-EE4C2C.svg" alt="sherpa-onnx CPU" /></a>
     <a href="https://github.com/OpenNMT/CTranslate2"><img src="https://img.shields.io/badge/CTranslate2-CUDA%20INT8-brightgreen.svg" alt="CTranslate2" /></a>
     <a href="https://onnxruntime.ai"><img src="https://img.shields.io/badge/ONNX%20Runtime-INT8%20Optimize-005CED.svg" alt="ONNX Runtime" /></a>
     <a href="https://wiki.qt.io/Qt_for_Python"><img src="https://img.shields.io/badge/PySide6-Çerçevesiz%20HUD-41CD52.svg?logo=qt&logoColor=white" alt="PySide6" /></a>
@@ -37,12 +37,19 @@ Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu paha
 3. **🧠 Çift Motorlu Nöral Çeviri:** Hızlı rekabetçi diyaloglar için **Hızlı Mod** (NLLB-200 1.3B, ~60 ms) ile hikaye odaklı edebi yapımlar için **Edebi Mod** (MADLAD-400 3B, ~200 ms) arasında anlık geçiş.
 4. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** Donanım hızlandırmalı, çerçevesiz PySide6 altyazı arayüzü ve erişilebilirlik desteği (EAA 2025/WCAG 2.2). Tıklamalar odağı kaybetmeden arkadaki oyuna kesintisiz geçer.
 
+<div align="center">
+  <br/>
+  <a href="../assets/demo.mp4"><img src="../assets/demo.gif" alt="GroundEar Canlı Ses Çeviri Testi" width="100%" /></a>
+  <p><em>⚡ <strong>Canlı Ses Çeviri Benchmarkı:</strong> Soldaki videonun gömülü referans altyazısı ile sağdaki GroundEar'ın anlık WASAPI Loopback ses yakalama, Smart Roll ve ~60ms NLLB-200 1.3B çevirisini karşılaştırın.</em></p>
+  <p>🔊 <a href="../assets/demo.mp4"><strong>Sesli 55 Saniyelik Tam HD Demo Videosunu İzlemek İçin Tıklayın (MP4, 4.5 MB)</strong></a></p>
+</div>
+
 ---
 
 ## 🚀 Hızlı Başlangıç
 
 ### Yöntem 1: Taşınabilir Hazır Paket (Kurulumsuz)
-1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.0.0-Windows.zip` paketini indirin.
+1. [Releases](https://github.com/TunahanBasri/GroundEar/releases) sayfasından en son `GroundEar-v1.4.0-Windows.zip` paketini indirin.
 2. Arşivi istediğiniz bir klasöre çıkartın.
 3. Başlatıcınızı seçin:
    - **`GroundEar.exe`**: Standart grafiksel başlatıcı (konsol penceresi olmadan temiz masaüstü deneyimi).
@@ -80,7 +87,7 @@ python src/main.py
 
 ## 🎮 Özel Oyun & Medya Özelliği: Neden Her Oyunda Kusursuz Çalışır?
 
-| Özellik / Fark | <img src="../assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Ekran OCR Araçları (ScreenOCR vb.) | 💉 DLL / Bellek Kancalama Araçları | ☁️ Bulut Tabanlı Araçlar |
+| Özellik / Fark | <img src="../assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Ekran OCR Araçları | 💉 DLL / Bellek Kancalama Araçları | ☁️ Bulut Tabanlı Araçlar |
 | :--- | :---: | :---: | :---: | :---: |
 | **Ses Yakalama Yöntemi** | **Donanım Ses Çıkışı (WASAPI / PipeWire)** | Yok (Görüntü tarar) | Oyun belleğine sızar | Mikrofon / Sanal Kablo |
 | **Anti-Cheat Güvenliği** | **%100 Güvenli (Sıfır Müdahale)** | Güvenli ama gecikmeli | ❌ Ban Riski (Easy Anti-Cheat / Vanguard) | Güvenli |
