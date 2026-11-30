@@ -2,11 +2,12 @@
   <img src="../assets/banner.png" alt="GroundEar Banner" width="100%" />
   <br/><br/>
   <p><strong>"Yerin kulağı var. Artık ekranınızın da var."</strong></p>
-  <p><em>Endüstri Standardında, Gerçek Zamanlı ve Yerel (Edge-Native) Canlı Altyazı & Oyun Çevirmeni</em></p>
-  <p><em>🎮 Evrensel Oyun & Medya Altyazısı · %100 Çevrimdışı · Sıfır Bulut · Anti-Cheat Korumalı · Tak-Çıkar Modüler Motor · 4GB Laptoplardan 24GB+ GPU'lara Kadar Tam Ölçeklenebilir</em></p>
+  <p><em>Endüstri Standardında, Gerçek Zamanlı ve Yerel (Edge-Native) Canlı Altyazı, Oyun & Toplantı Çevirmeni</em></p>
+  <p><em>🎮 Oyunlar, Medya, Çevrimiçi Toplantılar & Dersler İçin Evrensel Ses Altyazısı · %100 Çevrimdışı · Sıfır Bulut · Botsuz & Anti-Cheat Korumalı · 4GB Laptoplardan 24GB+ GPU'lara Tam Ölçeklenebilir</em></p>
 
   <p>
     <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Sürüm-v1.4.0-brightgreen.svg" alt="Son Sürüm v1.4.0" /></a>
+    <a href="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml"><img src="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml/badge.svg" alt="CI Testleri" /></a>
     <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white" alt="Python 3.10+" /></a>
     <a href="https://github.com/k2-fsa/sherpa-onnx"><img src="https://img.shields.io/badge/sherpa--onnx-CPU%200MB%20VRAM-EE4C2C.svg" alt="sherpa-onnx CPU" /></a>
     <a href="https://github.com/OpenNMT/CTranslate2"><img src="https://img.shields.io/badge/CTranslate2-CUDA%20INT8-brightgreen.svg" alt="CTranslate2" /></a>
@@ -30,12 +31,13 @@
 
 Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu pahalı bulut API'lerine (OpenAI Whisper API, DeepL, Google Cloud) bağımlıdır. Bu araçlar 2 ila 5 saniyelik tahammül edilemez gecikmelere yol açar, özel seslerinizi dış sunuculara sızdırır ve her kelimede fatura üretir. Ekran okuma (OCR) tabanlı araçlar ise GPU kare hızınızı (FPS) düşürür ve hızlı akan metinleri kaçırır.
 
-**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. GroundEar özellikle **Sesli Oyun Diyalogları, Ara Sahneler (Cutscenes), Anime/Donghua, Görsel Romanlar ve Canlı Yayınlar** için tasarlanmış akustik bir konuşma çevirmenidir (ekrandaki sessiz menüleri okuyan bir OCR tarayıcısı değildir). Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** kadar tam kapasite ölçeklenir:
+**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. GroundEar özellikle **Sesli Oyun Diyalogları, Ara Sahneler (Cutscenes), Anime/Donghua, Görsel Romanlar, Çevrimiçi Toplantılar, Dersler ve Canlı Yayınlar** için tasarlanmış akustik bir konuşma çevirmenidir (ekrandaki sessiz menüleri okuyan bir OCR tarayıcısı değildir). Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** kadar tam kapasite ölçeklenir:
 
 1. **🛡️ %100 Çevrimdışı & Anti-Cheat Korumalı:** Sıfır bulut çağrısı, sıfır telemetri ve sıfır oyun içi kod enjeksiyonu (DLL-free). Sesi doğrudan donanım ses mikserinizden (Windows WASAPI Loopback & Linux PipeWire, < 4 ms gecikme) yakalar.
 2. **⚡ Asimetrik Sıfır VRAM Mimarisi:** Konuşma Tanıma (STT) motoru tamamen CPU çekirdeklerinde **0 MB VRAM** etkisiyle çalışır; tüm ekran kartı kapasitesi oyununuza ve nöral çeviriye kalır.
 3. **🧠 Çift Motorlu Nöral Çeviri:** Hızlı rekabetçi diyaloglar için **Hızlı Mod** (NLLB-200 1.3B, ~60 ms) ile hikaye odaklı edebi yapımlar için **Edebi Mod** (MADLAD-400 3B, ~200 ms) arasında anlık geçiş.
 4. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** Donanım hızlandırmalı, çerçevesiz PySide6 altyazı arayüzü ve erişilebilirlik desteği (EAA 2025/WCAG 2.2). Tıklamalar odağı kaybetmeden arkadaki oyuna kesintisiz geçer.
+5. **🎙️ Botsuz Canlı Toplantı, Konferans & Ders Altyazısı:** Çevrimiçi toplantıları, video konferansları, seminerleri ve dersleri doğrudan kulaklığınızdan dinleyerek anlık yazıya döker ve çevirir; görüşmeye hiçbir dış kayıt botu katılmaz, sesiniz buluta gitmez ve oturum sonunda tek tıkla `.txt` / `.srt` konuşma dökümü alabilirsiniz.
 
 <div align="center">
   <br/>
@@ -92,7 +94,7 @@ python src/main.py
 | **Ses Yakalama Yöntemi** | **Donanım Ses Çıkışı (WASAPI / PipeWire)** | Yok (Görüntü tarar) | Oyun belleğine sızar | Mikrofon / Sanal Kablo |
 | **Anti-Cheat Güvenliği** | **%100 Güvenli (Sıfır Müdahale)** | Güvenli ama gecikmeli | ❌ Ban Riski (Easy Anti-Cheat / Vanguard) | Güvenli |
 | **FPS / GPU Etkisi** | **< %3 GPU Etkisi (CPU STT + INT8 CUDA MT)** | %15-30 GPU kaybı (Ekran OCR) | Düşük | Sıfır |
-| **Hedef İçerik & Medya** | **Seslendirmeli Oyunlar, Ara Sahneler ve Canlı Medya** | Sadece ekranda yazı varsa | Sadece desteklenen oyunlar | Ses anlaşılırsa |
+| **Hedef İçerik & Medya** | **Sesli Oyunlar, Canlı Medya, Toplantılar ve Dersler** | Sadece ekranda yazı varsa | Sadece desteklenen oyunlar | Ses anlaşılırsa |
 | **Oyun İçi Kontrol Kaybı** | **Click-Through: Tıklamalar oyuna geçer** | Fare pencereye takılır | Pencere moduna zorlar | Web arayüzü |
 | **Maliyet & Gizlilik** | **%100 Ücretsiz, Sınırsız & Çevrimdışı** | Sınırlı / API Ücreti | Ücretsiz | Aylık $15 - $50 |
 
@@ -240,9 +242,12 @@ GroundEar/
 
 ---
 
-## 💾 %100 Güvenli & RAM-Only Altyazı Geçmişi (SRT / TXT Export)
-- **Gizlilik İlkesi:** Canlı çeviriler diske otomatik günlük olarak yazılmaz; yalnızca geçici RAM belleğinde tutulur. Program kapandığında bellek sıfırlanır.
-- Altyazı çubuğundaki `💾 Kaydet` butonu ile zaman damgalı `.srt` veya düz `.txt` dosyası üretilebilir.
+## 💾 Canlı Toplantı Dökümü, Ders Notu & Altyazı Geçmişi (RAM-Only SRT / TXT Export)
+
+GroundEar masaüstü hoparlör çıkışını doğrudan donanım düzeyinde dinlediği için; çevrimiçi toplantılarınızda, video konferanslarda, yabancı dildeki seminer ve derslerde **%100 çevrimdışı canlı konuşma dökümü (speech-to-text) ve anlık çeviri asistanı** olarak da kullanılabilir. Görüşmeye üçüncü taraf kayıt botları girmez ve ses verisi dış sunuculara aktarılmaz:
+
+- **Gizlilik İlkesi:** Canlı çeviriler ve konuşma dökümleri diske otomatik günlük olarak yazılmaz; yalnızca geçici RAM belleğinde tutulur. Program kapandığında bellek tamamen sıfırlanır.
+- **İsteğe Bağlı Dışa Aktarma:** Altyazı çubuğundaki `💾 Kaydet` butonu ile zaman damgalı `.srt` altyazı dosyası veya toplantı/ders notu olarak temiz `.txt` konuşma dökümü üretebilirsiniz.
 
 ---
 

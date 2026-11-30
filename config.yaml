@@ -7,7 +7,7 @@ vad:
   mode: silero
   profile: music_anime
   threshold: 0.35
-  silence_threshold_sec: 0.5
+  silence_threshold_sec: 0.75
   pause_tolerance_sec: 1.0
   min_speech_duration_sec: 0.25
   chunk_duration_sec: 8.0
@@ -18,7 +18,7 @@ segmentation:
 translation:
   source_lang: zh
   target_lang: tr
-  engine: madlad400_3b_ct2
+  engine: nllb_ct2_1.3b
   beam_size: 2
   repetition_penalty: 1.0
   no_repeat_ngram_size: 3
@@ -51,7 +51,7 @@ ui:
   opacity: 0.92
   position: bottom
   dual_language: true
-  onboarding_completed: true
+  onboarding_completed: false
   sub_tr_color: '#FFFFFF'
   sub_tr_opacity: 100
   sub_prev_color: '#00F5FF'

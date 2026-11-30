@@ -2,10 +2,11 @@
   <img src="assets/banner.png" alt="GroundEar Banner" width="100%" />
   <br/><br/>
   <p><strong>"The ground has ears. Now your screen does too."</strong></p>
-  <p><em>🎮 Universal Game & Media Subtitler · 100% Offline · Zero-Cloud · Anti-Cheat Safe · Modular Plug-and-Play Engine · Scales from 4GB Laptops to 24GB+ GPUs</em></p>
+  <p><em>🎮 Universal Live Audio Subtitler for Games, Media, Online Meetings & Lectures · 100% Offline · Zero-Cloud · Bot-Free & Anti-Cheat Safe · Scales from 4GB Laptops to 24GB+ GPUs</em></p>
 
   <p>
     <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Release-v1.4.0-brightgreen.svg" alt="Latest Release v1.4.0" /></a>
+    <a href="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml"><img src="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml/badge.svg" alt="CI Tests" /></a>
     <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white" alt="Python 3.10+" /></a>
     <a href="https://github.com/k2-fsa/sherpa-onnx"><img src="https://img.shields.io/badge/sherpa--onnx-CPU%200MB%20VRAM-EE4C2C.svg" alt="sherpa-onnx CPU" /></a>
     <a href="https://github.com/OpenNMT/CTranslate2"><img src="https://img.shields.io/badge/CTranslate2-CUDA%20INT8-brightgreen.svg" alt="CTranslate2" /></a>
@@ -31,12 +32,13 @@
 
 Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools lag behind, murder GPU frames, and fail on fast text.
 
-**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. GroundEar is specifically engineered for **Voiced Game Dialogues, Cutscenes, Anime/Donghua, Visual Novels, and Live Audio Streams** (it is an acoustic speech translator, not an on-screen text OCR scraper). Powered by a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar scales seamlessly from **4 GB VRAM entry laptops** up to **8 GB / 16 GB / 24 GB+ workstation GPUs**:
+**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. GroundEar is specifically engineered for **Voiced Game Dialogues, Cutscenes, Anime/Donghua, Visual Novels, Online Meetings, Lectures, and Live Audio Streams** (it is an acoustic speech translator, not an on-screen text OCR scraper). Powered by a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar scales seamlessly from **4 GB VRAM entry laptops** up to **8 GB / 16 GB / 24 GB+ workstation GPUs**:
 
 1. **🛡️ 100% Offline & Anti-Cheat Safe:** Zero cloud calls, zero telemetry, and zero game process injection (DLL-free). Captures digital audio directly from your hardware mixer via Windows WASAPI Loopback and Linux PipeWire (< 4 ms latency).
 2. **⚡ Asymmetric Zero-VRAM Architecture:** Speech recognition (STT) runs entirely on CPU cores with **0 MB VRAM impact**, reserving your full GPU capacity for gameplay and neural translation.
 3. **🧠 Dual Neural Translation:** Instant on-the-fly switching between **Fast Mode** (NLLB-200 1.3B, ~60 ms) for high-speed dialogue and **Literary Mode** (MADLAD-400 3B, ~200 ms) for story-rich JRPGs and novels.
 4. **👁️ 60 FPS Click-Through Glass HUD:** Hardware-accelerated, frameless PySide6 overlay with full accessibility (EAA 2025/WCAG 2.2). Clicks pass seamlessly straight into your game without losing focus or sacrificing FPS.
+5. **🎙️ Bot-Free Live Subtitles for Meetings & Lectures:** Follow foreign-language online meetings, video conferences, webinars, and lectures directly from your headphones — no recording bots joining the session, zero cloud audio uploads, and instant `.txt` / `.srt` transcript export.
 
 <div align="center">
   <br/>
@@ -86,14 +88,14 @@ python src/main.py
 
 ---
 
-## 🎮 Why GroundEar Excels for Gaming & Live Media
+## 🎮 Why GroundEar Excels for Gaming, Live Media & Online Calls
 
 | Feature / Metric | <img src="assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Screen OCR Tools | 💉 DLL / Memory Injectors | ☁️ Cloud Translation APIs |
 | :--- | :---: | :---: | :---: | :---: |
 | **Audio Capture Method** | **Direct Hardware Mixer (WASAPI / PipeWire)** | None (Scans screen pixels) | Memory Hooking / DLL Inject | Microphone / Virtual Cable |
 | **Anti-Cheat Safety** | **100% Safe (Zero Hook / External)** | Safe but High Latency | ❌ High Ban Risk (EAC / Vanguard) | Safe |
 | **GPU / Frame Rate Impact** | **< 3% GPU Impact (CPU STT + INT8 CUDA MT)** | 15–30% GPU Drop (OCR Overhead) | Low | 0% |
-| **Target Media & Content** | **Voiced Games, Cutscenes & Live Media** | Requires on-screen text | Requires game modding | Speech only |
+| **Target Media & Content** | **Voiced Games, Live Media, Meetings & Lectures** | Requires on-screen text | Requires game modding | Speech only |
 | **Input Focus Loss** | **Click-Through: Mouse clicks pass to game** | Mouse gets trapped | Forces Windowed Mode | Browser / Overlay |
 | **Cost & Privacy** | **100% Free, Unlimited & Offline** | Freemium / API Limits | Free | $15–$50 / month |
 
@@ -243,12 +245,14 @@ GroundEar/
 
 ---
 
-## 💾 Privacy-First Subtitle History (RAM-Only SRT / TXT Export)
+## 💾 Live Meeting, Lecture & Subtitle Transcripts (RAM-Only SRT / TXT Export)
 
-- **Zero Disk Writes:** Subtitles are **never** logged to persistent disk automatically. Translation state resides solely in volatile RAM and is completely erased on exit.
-- **On-Demand Export:** Click `💾 Save Subtitles`:
+Because GroundEar captures desktop speaker output directly at the hardware mixer level, it also works out of the box as a **100% offline live meeting translator and speech-to-text note-taker** for online calls, video conferences, lectures, and seminars — without third-party bots joining your session or sending voice data to external servers:
+
+- **Zero Disk Writes:** Subtitles and live transcriptions are **never** logged to persistent disk automatically. Session text resides solely in volatile RAM and is completely erased on exit.
+- **On-Demand Export:** Click `💾 Save Subtitles` anytime to save your session:
   - **`🎬 Save as SRT`**: Generates timestamped `.srt` subtitles compatible with VLC, MPC, and video editors.
-  - **`📄 Save as TXT`**: Exports a clean text transcript of meetings, gameplay, or streams.
+  - **`📄 Save as TXT`**: Exports a clean, readable text transcript of online meetings, lectures, gameplay, or live streams.
 
 ---
 

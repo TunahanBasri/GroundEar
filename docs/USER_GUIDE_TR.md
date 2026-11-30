@@ -11,6 +11,7 @@
 - **⚡ Asimetrik Donanım Dağılımı (4GB VRAM Dostu):** Konuşma tanıma (STT) CPU üzerinde **0 MB VRAM** ile çalışırken, Nöral Çeviri (MT) GPU üzerinde çalışır. RTX 3050 Ti gibi giriş seviyesi GPU'larda oyun oynarken 60 FPS kaybı yaşatmaz.
 - **👁️ Tıklama Geçirgenliği (Click-Through) HUD:** Şeffaf altyazı penceresi oyununuzun üzerine biner; fare tıklamaları pencereye takılmadan arkadaki oyuna veya videoya geçer.
 - **♿ WCAG 2.2 / EAA 2025 Erişilebilirlik:** Ekran okuyucu uyumluluğu, yüksek kontrastlı klavye gezintisi ve sesli durum bildirimleri içerir.
+- **🎙️ Botsuz Canlı Toplantı ve Ders Dökümü:** Oyun ve videoların yanı sıra çevrimiçi toplantılarınızda, video konferanslarda ve derslerde yabancı dildeki konuşmaları görüşmeye herhangi bir kayıt botu sokmadan %100 çevrimdışı olarak altyazıya ve çeviriye dönüştürür; oturum sonunda `.txt` / `.srt` olarak dışa aktarma imkanı sunar.
 
 ---
 

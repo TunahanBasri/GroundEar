@@ -16,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE_DIR = ROOT / "dist" / "archives"
+import subprocess
+
 SKIP_DIRS = {"models", "logs", "__pycache__", ".cache", ".git", ".venv", "venv"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".log", ".zip", ".tmp", ".lock"}
 LINUX_FILES = (
@@ -24,9 +26,33 @@ LINUX_FILES = (
 )
 
 
-def should_skip(relative: Path) -> bool:
-    """Sadece paket kökündeki model/log dizinlerini dışlar."""
-    return relative.parts and relative.parts[0] in SKIP_DIRS or relative.suffix.lower() in SKIP_SUFFIXES or relative.name == "audit_security.py"
+def _get_tracked_files() -> set[str] | None:
+    """Git deposu mevcutsa yalnızca takip edilen (tracked) dosyaları döndürür."""
+    try:
+        res = subprocess.run(
+            ["git", "ls-files"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        )
+        files = {line.strip() for line in res.stdout.splitlines() if line.strip()}
+        return files if files else None
+    except Exception:
+        return None
+
+
+TRACKED_FILES = _get_tracked_files()
+
+
+def should_skip(relative: Path, root_rel: Path | None = None) -> bool:
+    """Üretilmiş önbellekleri ve takip edilmeyen yerel dosyaları dışlar."""
+    if any(part in SKIP_DIRS for part in relative.parts) or relative.suffix.lower() in SKIP_SUFFIXES:
+        return True
+    if TRACKED_FILES is not None and root_rel is not None:
+        return root_rel.as_posix() not in TRACKED_FILES
+    return False
 
 
 def write_file(archive: zipfile.ZipFile, file_path: Path, arcname: str) -> None:
@@ -49,7 +75,8 @@ def add_tree(archive: zipfile.ZipFile, source: Path, prefix: str) -> None:
         for name in files:
             file_path = current / name
             relative = rel_dir / name
-            if not should_skip(relative):
+            root_rel = file_path.relative_to(ROOT)
+            if not should_skip(relative, root_rel=root_rel):
                 write_file(archive, file_path, f"{prefix}/{relative.as_posix()}")
 
 

@@ -27,6 +27,9 @@ INCLUDED_FILES = (
     "GroundEar.bat", "run_linux.sh", "run_linux.fish", "kur_linux.sh", ".gitignore",
 )
 
+import subprocess
+
+EXCLUDED_DIRS = {"__pycache__", "models", "logs", ".git", ".venv", "venv"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".zip"}
 REQUIRED_ARCHIVE_FILES = {
     f"{ARCHIVE_ROOT}/src/main.py", f"{ARCHIVE_ROOT}/config.yaml",
@@ -34,9 +37,32 @@ REQUIRED_ARCHIVE_FILES = {
 }
 
 
+def _get_tracked_files() -> set[str] | None:
+    try:
+        res = subprocess.run(
+            ["git", "ls-files"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        )
+        files = {line.strip() for line in res.stdout.splitlines() if line.strip()}
+        return files if files else None
+    except Exception:
+        return None
+
+
+TRACKED_FILES = _get_tracked_files()
+
+
 def should_exclude(rel_path: Path) -> bool:
-    """Yalnızca üretilmiş dosyaları dışlar; bağımlılık klasör adlarını elemez."""
-    return rel_path.suffix.lower() in EXCLUDED_SUFFIXES or "__pycache__" in rel_path.parts
+    """Üretilmiş dosyaları ve git tarafından takip edilmeyen yerel dosyaları dışlar."""
+    if rel_path.suffix.lower() in EXCLUDED_SUFFIXES or any(part in EXCLUDED_DIRS for part in rel_path.parts):
+        return True
+    if TRACKED_FILES is not None:
+        return rel_path.as_posix() not in TRACKED_FILES
+    return False
 
 
 def add_file(zip_file: zipfile.ZipFile, path: Path) -> int:
