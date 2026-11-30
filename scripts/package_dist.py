@@ -21,8 +21,8 @@ import subprocess
 SKIP_DIRS = {"models", "logs", "__pycache__", ".cache", ".git", ".venv", "venv"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".log", ".zip", ".tmp", ".lock"}
 LINUX_FILES = (
-    "src", "scripts", "config.yaml", "requirements.txt", "pyproject.toml", "README.md",
-    "GroundEar.sh", "LICENSE",
+    "src", "config.yaml", "requirements.txt", "pyproject.toml",
+    "app_icon.ico", "README.md", "GroundEar.sh", "LICENSE",
 )
 
 
