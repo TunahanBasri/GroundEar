@@ -1433,34 +1433,34 @@ class ControlPanel(QWidget):
             steps = [
                 {
                     "widget": self.combo_devices,
-                    "title": "1/6: Ses Kaynağı",
-                    "desc": "Oyun veya video sesini yakalamak için sistem hoparlörünü (Loopback) buradan seçin."
+                    "title": t("tour_step_1_title"),
+                    "desc": t("tour_step_1_desc")
                 },
                 {
                     "widget": self.audio_bar,
-                    "title": "2/6: Ses Düzeyi",
-                    "desc": "Oyun veya video başladığında bu çubuğun hareket ettiğini doğrulayarak ses sinyalini kontrol edin."
+                    "title": t("tour_step_2_title"),
+                    "desc": t("tour_step_2_desc")
                 },
                 {
                     "widget": self.combo_vad_profile,
-                    "title": "3/6: VAD Profili",
-                    "desc": "Hızlı oyun diyalogları için 'Oyun (400ms)', anime veya şarkılar için 'Müzik (750ms)' seçin."
+                    "title": t("tour_step_3_title"),
+                    "desc": t("tour_step_3_desc")
                 },
                 {
                     "widget": self.combo_tgt_lang,
-                    "title": "4/6: Dil Ayarı",
-                    "desc": "Orijinal ses dilini ve altyazının anlık çevrileceği hedef dili buradan belirleyin."
+                    "title": t("tour_step_4_title"),
+                    "desc": t("tour_step_4_desc")
                 },
                 {
                     "widget": self.btn_overlay,
-                    "title": "5/6: Altyazı Penceresi",
-                    "desc": "Masaüstündeki şeffaf altyazı çubuğunun görünürlüğünü buradan dilediğiniz zaman açıp kapatabilirsiniz."
+                    "title": t("tour_step_5_title"),
+                    "desc": t("tour_step_5_desc")
                 },
                 {
                     "widget": self.btn_download_model,
-                    "title": "6/6: Model Yöneticisi",
-                    "desc": "Çeviriye başlamadan önce buradan gerekli konuşma tanıma ve çeviri modellerinizi tek tıkla indirin. Modeller indikten sonra ana ekrandaki 'Canlı Çeviriyi Başlat' butonuyla çeviriyi başlatabilirsiniz.",
-                    "btn_text": "Anladım, Modelleri Göster",
+                    "title": t("tour_step_6_title"),
+                    "desc": t("tour_step_6_desc"),
+                    "btn_text": t("tour_step_6_btn"),
                     "on_enter": lambda: (self.tabs.setCurrentIndex(1), QApplication.processEvents())
                 }
             ]

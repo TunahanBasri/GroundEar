@@ -21,10 +21,8 @@ if [ ! -d ".venv" ]; then
     python3 -m venv .venv
     echo "[*] Pip güncelleniyor..."
     .venv/bin/pip install --upgrade pip
-    echo "[*] CPU PyTorch kuruluyor (GPU VRAM'i %100 Çeviri Motorlarına kalsın diye)..."
-    .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
     echo "[*] Gerekli kütüphaneler kuruluyor (sherpa-onnx, ctranslate2, PySide6 vb.)..."
-    .venv/bin/pip install -r requirements_linux.txt
+    .venv/bin/pip install -r requirements.txt
 fi
 
 PYTHON_BIN="$PROJECT_ROOT/.venv/bin/python3"

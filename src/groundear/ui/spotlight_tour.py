@@ -7,6 +7,7 @@ ve kullanıcıyı adım adım yönlendirir.
 """
 
 from typing import List, Dict, Any, Optional
+from groundear.ui.i18n import t
 try:
     from PySide6.QtCore import Qt, QRectF, QPoint, Signal, QEvent
     from PySide6.QtGui import QPainter, QColor, QPen, QPainterPath, QFont, QKeyEvent, QMouseEvent
@@ -118,7 +119,7 @@ class SpotlightTourWidget(QWidget):
             parent.installEventFilter(self)
 
         # ── 1. Sağ Üst: Eğitimi Atla Butonu ─────────────────────────
-        self.btn_skip = QPushButton("Eğitimi Atla (Esc)", self)
+        self.btn_skip = QPushButton(t("tour_skip_btn", "Skip Tour (Esc)"), self)
         self.btn_skip.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_skip.setStyleSheet("""
             QPushButton {
@@ -171,7 +172,7 @@ class SpotlightTourWidget(QWidget):
             border: none;
         """)
 
-        self.lbl_card_hint = QLabel("👉 Devam etmek için tıkla")
+        self.lbl_card_hint = QLabel(t("tour_hint_next", "👉 Click to continue"))
         self.lbl_card_hint.setStyleSheet("""
             color: #A1A1AA;
             font-size: 10px;
@@ -186,7 +187,7 @@ class SpotlightTourWidget(QWidget):
         action_row.setContentsMargins(0, 4, 0, 0)
         action_row.addWidget(self.lbl_card_hint)
         action_row.addStretch()
-        self.btn_next = QPushButton("Sonraki →", self.card)
+        self.btn_next = QPushButton(t("tour_next_btn", "Next →"), self.card)
         self.btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_next.setStyleSheet("""
             QPushButton {
@@ -276,11 +277,11 @@ class SpotlightTourWidget(QWidget):
 
         is_last = (step_idx == len(self.steps) - 1)
         if is_last:
-            self.btn_next.setText(step.get("btn_text", "Turu Tamamla"))
-            self.lbl_card_hint.setText("👉 Bitirmek için tıkla")
+            self.btn_next.setText(step.get("btn_text", t("tour_finish_btn", "Finish Tour")))
+            self.lbl_card_hint.setText(t("tour_hint_finish", "👉 Click to finish"))
         else:
-            self.btn_next.setText(step.get("btn_text", "Sonraki →"))
-            self.lbl_card_hint.setText("👉 Devam etmek için tıkla")
+            self.btn_next.setText(step.get("btn_text", t("tour_next_btn", "Next →")))
+            self.lbl_card_hint.setText(t("tour_hint_next", "👉 Click to continue"))
 
         self.card.adjustSize()
 

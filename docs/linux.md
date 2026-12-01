@@ -1,80 +1,74 @@
-# 🐧 GroundEar :: Linux Kurulum ve Çalıştırma Kılavuzu
+# 🐧 GroundEar :: Linux Setup & Configuration Guide
 
-> **%100 Çevrimdışı · Yerel AI · Sıfır Bulut Bağımlılığı · Düşük Gecikme**  
-> Desteklenen Dağıtımlar: **CachyOS**, **Arch Linux**, **Ubuntu 22.04+**, **Fedora**, **Debian**
+> **🌐 Languages:** **🇬🇧 English Guide** · [🇹🇷 Türkçe Kılavuz](LINUX_TR.md)
+>
+> **100% Offline · Edge-Native AI · Zero-Cloud · Anti-Cheat Safe**  
+> Tested Distributions: **Arch Linux / CachyOS**, **Ubuntu 22.04+**, **Fedora**, **Debian**
 
 ---
 
-## 🏗️ Linux Mimarisi ve Donanım Bütçesi
+## 🏗️ Linux Pipeline & Hardware Budget
 
-GroundEar, Linux altında kısıtlı VRAM (4 GB NVIDIA Laptop GPU'ları) bütçesinde bile sıfır gecikmeli ses tanıma ve nöral makine çevirisi sunmak üzere asimetrik işleme mimarisiyle tasarlanmıştır:
+GroundEar decouples speech recognition and neural translation so laptops with entry-level GPUs (4 GB VRAM) run smoothly without dropping game frames or audio buffers:
 
-| Bileşen | Kullanılan Motor | Donanım Dağılımı | VRAM Kullanımı | Gecikme |
+| Component | Engine | Target Device | VRAM Footprint | Latency |
 | :--- | :--- | :--- | :---: | :---: |
-| **STT (Ses Tanıma)** | Alibaba SenseVoice / Paraformer | CPU (4 Çekirdek) | **0 MB** | ~115 ms |
-| **MT - Hızlı Mod** | Meta NLLB-200 1.3B INT8 | GPU (NVIDIA CUDA) | **~1.5 GB** | ~60 ms |
-| **MT - Edebi Mod** | Google MADLAD-400 3B INT8 | GPU (NVIDIA CUDA) | **~3.2 GB** | ~200 ms |
-| **VAD (Ses Aktivite)** | RMS Akustik Enerji Algoritması | CPU Native | **0 MB** | ~0.2 ms |
-| **Ses Yakalama** | PipeWire Native / PulseAudio Loopback | Ses Sunucusu | **0 MB** | < 5 ms |
-| **Arayüz (UI)** | PySide6 Frameless Transparent Overlay | GPU / X11 / Wayland | **~45 MB** | 60 FPS |
+| **STT (Speech-to-Text)** | Alibaba SenseVoice / Paraformer | CPU (4–6 P-Cores) | **0 MB** | ~35–115 ms |
+| **MT - Fast Mode** | Meta NLLB-200 1.3B INT8 | GPU (NVIDIA CUDA) | **~1.5 GB** | ~60 ms |
+| **MT - Literary Mode** | Google MADLAD-400 3B INT8 | GPU (NVIDIA CUDA) | **~3.2 GB** | ~200 ms |
+| **VAD (Voice Activity)** | Silero VAD v5 (ONNX) & RMS | CPU Native | **0 MB** | < 0.5 ms |
+| **Audio Capture** | Native 48kHz PipeWire / PulseAudio | Audio Server | **0 MB** | < 5 ms |
+| **HUD Overlay** | PySide6 Frameless Transparent HUD | GPU / X11 / Wayland | **~45 MB** | 60 FPS |
 
 ---
 
-## ⚡ 1. Kurulum Adımları
+## ⚡ 1. Quickstart: Portable Linux Bundle (Recommended)
 
-Terminali açın ve proje dizininde sanal ortamınızı oluşturun:
+1. Download **`GroundEar-v1.4.0-Linux.zip`** from [Releases](https://github.com/TunahanBasri/GroundEar/releases) and extract it anywhere.
+2. Launch the automated setup & runner script (creates an isolated `.venv` automatically on first launch):
+   ```bash
+   ./GroundEar.sh
+   ```
+
+> 💡 **System Dependencies:** Arch Linux and CachyOS include PipeWire and PortAudio out of the box. On Ubuntu/Debian, ensure `python3-venv`, PortAudio, and `pactl` utilities are installed:
+> ```bash
+> sudo apt install python3-venv libportaudio2 pulseaudio-utils
+> ```
+
+---
+
+## 💻 2. Running from Source
 
 ```bash
-# 1. Sanal ortamı kurun ve aktif edin
 python3 -m venv .venv
 source .venv/bin/activate
-
-# 2. Bağımlılıkları yükleyin
 pip install -r requirements.txt
-```
 
-> 💡 **İpucu:** CachyOS ve Arch Linux kullanıcıları için PipeWire ve PortAudio kütüphaneleri sistemde varsayılan gelir. Ubuntu/Debian kullanıyorsanız `sudo apt install libportaudio2` gerekebilir.
-
----
-
-## 💻 2. Çalıştırma
-
-```bash
-# Sanal ortamı aktif edin
-source .venv/bin/activate
-
-# Arayüzlü (PySide6 / Qt6 Şeffaf HUD) başlatın
+# Launch GUI (PySide6 Transparent HUD + Control Panel)
 python src/main.py
 
-# CLI / Terminal modunda başlatmak için:
+# Launch Headless Terminal (CLI) Mode
 python src/main.py --cli
 ```
 
 ---
 
-## 🔊 3. PipeWire & Ses Yakalama Notları
+## 🔊 3. Native 48 kHz PipeWire & Audio Loopback Notes
 
-- **Otomatik Loopback:** Linux sürücüsü PipeWire ve PulseAudio monitör çıkışlarını otomatik olarak tespit eder.
-- **Wayland Desteği:** Wayland masaüstlerinde şeffaf overlay için `QT_QPA_PLATFORM=wayland;xcb` çevre değişkeni sistem tarafından otomatik ayarlanır.
-
----
-
-## 🖥️ 4. Linux Pencere Yöneticileri (Wayland / X11) ve Tıklama Geçirgenliği (Click-Through)
-
-Windows üzerinde tıklama geçirgenliği (Click-Through) doğrudan `win32gui` (`ctypes.windll.user32`) aracılığıyla `WS_EX_TRANSPARENT | WS_EX_LAYERED` bayraklarıyla işletim sistemi çekirdeği düzeyinde sağlanır.
-
-Linux tarafında ise pencere yönetimi ve güvenlik modeli tamamen kullanılan **Compositor / Display Server** mimarisine bağlıdır:
-
-1. **X11 Ortamı:**
-   - X11 altında `Qt.WindowTransparentForInput` bayrağı ve `XShape` / `XFixes` uzantıları fare girdilerinin arkadaki pencereye geçmesini kusursuz biçimde destekler.
-2. **Wayland Ortamı (KWin, Mutter, Hyprland, Sway):**
-   - Wayland'ın katı güvenlik izolasyonu gereği, bağımsız bir pencerenin diğer pencerelere ait global tuş vuruşlarını dinlemesi veya masaüstünün tamamında keyfi girdi geçirgenliği uygulaması standart XDG protokollerinde kısıtlıdır.
-   - **Tavsiye Edilen Yapılandırma:** Hyprland veya Sway gibi tiling yöneticilerde `windowrule = nofocus,^(GroundEar)$` veya `pin` kuralları tanımlanabilir.
-   - **Oyun Modu:** Oyunlarınızı **Borderless Windowed** veya yerel Wayland modunda çalıştırarak overlay katmanının her zaman üstte kalmasını sağlayabilirsiniz.
+- **Zero-Glitch 48 kHz Capture:** GroundEar enumerates active output sinks via `pactl list sinks` and captures desktop audio at PipeWire's native **48,000 Hz** clock (avoiding server-side resampling underruns / `xrun`), then downsamples cleanly to 16,000 Hz inside its internal `PolyphaseResampler`.
+- **Automatic Display Platform Fallback:** Sets `QT_QPA_PLATFORM=wayland;xcb` automatically for seamless compatibility across Wayland and X11 sessions.
 
 ---
 
-## 📜 Lisans ve Kullanım Koşulları
+## 🖥️ 4. Window Managers (X11 vs. Wayland) & Click-Through Mode
 
-GroundEar, **PolyForm Noncommercial License 1.0.0** ile korunmaktadır — **Kaynağı Görüntülenebilir (Source-Available) Topluluk Sürümü**.  
-Yalnızca kişisel, eğitim ve ticari olmayan amaçlarla kullanılabilir. Ticari kullanım ve lisanslama için [`LICENSE`](../LICENSE) belgesini inceleyin.
+1. **X11 Sessions:** `Qt.WindowTransparentForInput` and `XShape` / `XFixes` extensions natively pass mouse clicks straight through the subtitle HUD into underlying games and applications.
+2. **Wayland Compositors (KWin, Mutter, Hyprland, Sway):** Due to Wayland's strict client isolation model, global hotkey capture and input pass-through depend on compositor window rules:
+   - On tiling compositors like **Hyprland** or **Sway**, you can add `windowrule = nofocus,^(GroundEar)$` and `pin` rules for persistent click-through behavior.
+   - Configure games to run in **Borderless Windowed** mode so the subtitle overlay renders cleanly on top.
+
+---
+
+## 📜 License
+
+GroundEar is licensed under the **PolyForm Noncommercial License 1.0.0** — **Source-Available Community Edition**. Free for personal, educational, and noncommercial use. See [`LICENSE`](../LICENSE) for full terms.

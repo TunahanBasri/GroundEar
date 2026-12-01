@@ -753,7 +753,7 @@ class ApplicationPipeline:
                 except Exception:
                     pass
         if hasattr(self.overlay, "update_status") and not self._model_loading:
-            self.overlay.update_status("● DURDURULDU — 'Başlat' düğmesine tıklayın", "#8E8E93")
+            self.overlay.update_status(t("status_stopped"), "#8E8E93")
         logger.info("[Pipeline] GroundEar Motoru Durduruldu.")
 
     def toggle(self, active: bool):
@@ -798,12 +798,12 @@ def main():
         try:
             import ctypes
             user32 = ctypes.windll.user32
-            hwnd = user32.FindWindowW(None, "GroundEar - Kontrol Masası")
+            hwnd = user32.FindWindowW(None, t("control_panel_title")) or user32.FindWindowW(None, "GroundEar - Kontrol Masası") or user32.FindWindowW(None, "GroundEar - Control Panel")
             if hwnd:
                 user32.ShowWindow(hwnd, 9)  # SW_RESTORE
                 user32.SetForegroundWindow(hwnd)
             else:
-                user32.MessageBoxW(0, "GroundEar zaten arka planda çalışıyor!\nGörev çubuğunu veya sistem tepsisini kontrol edin.", "GroundEar", 0x40)
+                user32.MessageBoxW(0, t("single_instance_msg"), "GroundEar", 0x40)
         except Exception:
             pass
         sys.exit(0)

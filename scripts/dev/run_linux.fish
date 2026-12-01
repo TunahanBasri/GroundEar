@@ -19,8 +19,7 @@ if not test -d ".venv"
     python3 -m venv .venv
     echo "[*] Gerekli kütüphaneler kuruluyor..."
     .venv/bin/pip install --upgrade pip
-    .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
-    .venv/bin/pip install -r requirements_linux.txt
+    .venv/bin/pip install -r requirements.txt
 end
 
 set PYTHON_BIN "$PROJECT_ROOT/.venv/bin/python3"

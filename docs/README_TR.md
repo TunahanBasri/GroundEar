@@ -83,7 +83,7 @@ pip install -r requirements.txt
 python src/main.py
 ```
 
-> 🐧 **Linux Kullanıcıları:** PipeWire, ALSA ve Wayland ayarları için özel [docs/linux.md](linux.md) rehberimizi inceleyin.
+> 🐧 **Linux Kullanıcıları:** PipeWire, ALSA ve Wayland ayarları için özel [docs/LINUX_TR.md](LINUX_TR.md) rehberimizi inceleyin.
 
 ---
 

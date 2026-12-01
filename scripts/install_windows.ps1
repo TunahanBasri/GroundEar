@@ -89,14 +89,7 @@ Write-Ok "Sanal ortam aktif."
 # pip güncelle
 python -m pip install --upgrade pip --quiet
 
-# ── CUDA Varsa PyTorch Özel Index'ten Kur ─────────────────────────────────────
-if ($hasCuda -and ($Profile -eq "full-windows")) {
-    Write-Info "PyTorch CUDA sürümü kuruluyor (cu121)…"
-    pip install torch --index-url https://download.pytorch.org/whl/cu121 --quiet
-    Write-Ok "PyTorch CUDA kuruldu."
-}
-
-# ── GroundEar Kur ──────────────────────────────────────────────────────────
+# ── GroundEar Kur (CTranslate2 + sherpa-onnx ONNX Runtime) ────────────────────
 Write-Info "GroundEar[$Profile] kuruluyor…"
 pip install -e ".[$Profile]" --quiet
 Write-Ok "GroundEar kuruldu."

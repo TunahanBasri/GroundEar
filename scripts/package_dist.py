@@ -64,7 +64,10 @@ def write_file(archive: zipfile.ZipFile, file_path: Path, arcname: str) -> None:
     else:
         zinfo.external_attr = (0o644 << 16) | (zinfo.external_attr & 0xFFFF)
     with open(file_path, "rb") as f:
-        archive.writestr(zinfo, f.read(), compress_type=zipfile.ZIP_DEFLATED)
+        data = f.read()
+    if file_path.suffix.lower() in {".sh", ".fish"}:
+        data = data.replace(b"\r\n", b"\n")
+    archive.writestr(zinfo, data, compress_type=zipfile.ZIP_DEFLATED)
 
 
 def add_tree(archive: zipfile.ZipFile, source: Path, prefix: str) -> None:

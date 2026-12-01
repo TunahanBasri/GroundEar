@@ -39,17 +39,9 @@ PIP_BIN="$PROJECT_ROOT/.venv/bin/pip"
 echo "[*] pip ve temel araçlar güncelleniyor..."
 "$PIP_BIN" install --upgrade pip setuptools wheel
 
-# 3. CPU PyTorch Kurulumu
-echo "[*] PyTorch CPU sürümü kuruluyor..."
-"$PIP_BIN" install torch --index-url https://download.pytorch.org/whl/cpu
-
-# 4. Gerekli Kütüphaneler
+# 3. Gerekli Kütüphaneler (Hafif C++ ONNX & CTranslate2)
 echo "[*] Bağımlılıklar yükleniyor (requirements.txt)..."
-if [ -f "requirements_linux.txt" ]; then
-    "$PIP_BIN" install -r requirements_linux.txt
-elif [ -f "requirements.txt" ]; then
-    "$PIP_BIN" install -r requirements.txt
-fi
+"$PIP_BIN" install -r requirements.txt
 
 # 5. Model Kurulumu
 echo "[*] Modeller yapılandırılıyor..."
