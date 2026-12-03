@@ -1,119 +1,109 @@
-# 🏆 GroundEar: Acoustic Game Sound & Speech Inference Benchmark
+# GroundEar: Acoustic Audio & Speech Inference Benchmark
 
-> **Benchmark Objective:** Quantitative evaluation of real-time speech recognition (STT) and neural machine translation (MT) under edge hardware constraints (NVIDIA RTX 3050 Ti 4GB VRAM), measuring end-to-end inference latency, memory footprint, and acoustic stability in gaming audio environments.
+> **Benchmark Objective:** Quantitative evaluation of real-time speech recognition (STT) and neural machine translation (MT) under consumer hardware constraints (NVIDIA RTX 3050 Ti 4 GB VRAM), measuring post-VAD inference latency, memory footprint, and acoustic stability under background music.
 
 ---
 
-## 🖥️ Benchmark Hardware & Test Environment
+## Benchmark Hardware & Test Environment
 
-All benchmarks were evaluated under an active gaming session profile to measure true edge-compute capabilities without causing GPU out-of-memory (OOM) crashes:
+All measurements below were recorded on the following baseline system:
 
 - **Host Machine:** Laptop Workstation
-- **GPU:** NVIDIA GeForce RTX 3050 Ti Laptop GPU (**Strict 4 GB VRAM Cap**)
+- **GPU:** NVIDIA GeForce RTX 3050 Ti Laptop GPU (**4 GB VRAM Cap**)
 - **CPU:** Intel Core i7-12700H (14 Cores / 20 Threads, 4 P-Cores allocated to CPU inference)
 - **RAM:** 16 GB DDR4-3200 MHz
-- **Audio Capture Driver:** Windows WASAPI Loopback (< 4 ms latency, 16 kHz bit-perfect resampled stream)
-- **Inference Engines:** ONNX Runtime (CPU MKL / OpenVINO), CTranslate2 INT8 (CUDA 12.x)
+- **Audio Capture Driver:** Windows WASAPI Loopback (< 4 ms latency, 48 kHz -> 16 kHz polyphase resampled stream)
+- **Inference Runtimes:** `sherpa-onnx` / ONNX Runtime INT8 (CPU), `CTranslate2` INT8 (CUDA 12.x)
 
 ---
 
-## 1. Executive Summary & Model Performance Matrix
+## 1. Model Performance Matrix
 
 | Model | Component | Execution Device | VRAM Footprint | Avg. Latency (ms) | Real-Time Factor (RTF) | Target Use-Case |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **SenseVoice-Small** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~35 ms** | **0.02x** | Ultra-Fast Live Gaming, Dialogue Filtering |
-| **Alibaba Paraformer** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~115 ms** | **0.07x** | High-Phonetic Precision, CJK Accents |
-| **NVIDIA Parakeet-TDT 0.6B** | STT | **CPU (4 P-Cores) / CUDA** | **0 MB / ~650 MB** | **~347 ms / ~35 ms** | **0.047x** | English Accuracy Leader (Auto-Punctuation) |
-| **Whisper-Large-v3-Turbo** | STT | CUDA INT8 / FP16 | ~1.6 GB VRAM | ~180 ms | 0.12x | Quiet Studio Audio, Extended Vocabulary |
-| **Meta NLLB-200 1.3B** | MT | **CUDA INT8** | **~1.5 GB VRAM** | **~60 ms** | — | Ultra-Low Latency Competitive Gaming |
-| **Google MADLAD-400 3B** | MT | **CUDA INT8** | **~3.2 GB VRAM** | **~200 ms** | — | Literary Dialogue, Idiom Context (JRPG/Anime) |
-| **Meta NLLB-200 3.3B** | MT | CUDA INT8 | ~3.1 GB VRAM | ~650 ms | — | Deep Lexicon, Extended Language Coverage |
+| **SenseVoice-Small** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~35 ms** | **0.02x** | Low-latency live gaming & dialogue filtering |
+| **Alibaba Paraformer** | STT | **CPU (4 P-Cores)** | **0 MB VRAM** | **~115 ms** | **0.07x** | High phonetic precision, CJK tonal speech |
+| **NVIDIA Parakeet-TDT 0.6B** | STT | **CPU (4 P-Cores) / CUDA** | **0 MB / ~650 MB** | **~347 ms / ~35 ms** | **0.047x** | English transcription with auto-punctuation |
+| **Whisper-Large-v3-Turbo** | STT | CUDA INT8 / FP16 | ~1.6 GB VRAM | ~180 ms | 0.12x | Quiet audio, broad multilingual vocabulary |
+| **Meta NLLB-200 1.3B** | MT | **CUDA INT8** | **~1.5 GB VRAM** | **~60 ms** | — | Low-latency dialogue translation |
+| **Google MADLAD-400 3B** | MT | **CUDA INT8** | **~3.2 GB** | **~200 ms** | — | Literary dialogue & idiomatic context |
+| **Meta NLLB-200 3.3B** | MT | CUDA INT8 | ~3.1 GB VRAM | ~650 ms | — | Extended language coverage |
 
 ---
 
 ## 2. Speech Recognition (STT) Analysis: Acoustic Resilience & Latency
 
-```
+```text
 Latency vs VRAM Distribution (STT Models):
 
-SenseVoice-Small (CPU)  | [ 35 ms ] -> 0 MB VRAM  (Leaves 100% GPU free for game rendering)
-Paraformer-Large (CPU)  | [ 115 ms ] -> 0 MB VRAM (Zero GPU impact, high grammar stability)
-Whisper-Turbo (CUDA)    | [ 180 ms ] -> 1,600 MB VRAM (Competes with game graphics memory)
+SenseVoice-Small (CPU)  | [  35 ms ] ->     0 MB VRAM  (Zero GPU memory contention)
+Paraformer-Large (CPU)  | [ 115 ms ] ->     0 MB VRAM  (Non-autoregressive stability)
+Whisper-Turbo (CUDA)    | [ 180 ms ] -> 1,600 MB VRAM  (Shares GPU memory with game/OS)
 ```
 
-### Key Technical Findings:
+### Key Technical Findings
 1. **Asymmetric Offloading (Zero VRAM STT):**
-   - Running **SenseVoice-Small** or **Paraformer** on 4 dedicated CPU P-cores completely avoids GPU memory contention.
-   - The entire 4 GB VRAM budget remains available for the game engine (DirectX 12 / Vulkan) and the machine translation model.
-2. **Background Sound Effects & BGM Handling:**
-   - **SenseVoice-Small** features intrinsic audio event detection (AED) that naturally suppresses background music (BGM) and ambient noise without hallucinating repetitive tokens.
-   - **Paraformer-Large** excels in non-autoregressive transcription, maintaining consistent latency regardless of sentence length.
+   - Running **SenseVoice-Small** (`6.78% CER` on 18-segment CJK dialogue stress test) or **Paraformer-Large** (`3.75% CER`) on 4 CPU P-Cores avoids GPU memory contention completely.
+2. **Background Music (BGM) Handling:**
+   - **SenseVoice-Small** incorporates intrinsic audio event detection (AED) that suppresses instrumental background music without entering autoregressive hallucination loops.
+   - **Paraformer-Large** uses non-autoregressive decoding, keeping latency predictable across longer utterances.
 
 ---
 
-## 3. Neural Machine Translation (MT) Analysis: Throughput & Idiomatic Accuracy
+## 3. Neural Machine Translation (MT) Analysis
 
-| Architecture | Model | Quantization | VRAM | Avg. Inference | SOV Syntax Accuracy | Complex Idiom Handling |
+| Architecture | Model | Quantization | VRAM | Avg. Inference | SOV Syntax Quality | Idiom Handling |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **M2M / Seq2Seq** | Meta NLLB-200 1.3B | INT8 | ~1.5 GB | **~60 ms** ⚡ | 8.8 / 10 | Direct, Concise |
-| **T5 Encoder-Decoder** | Google MADLAD-400 3B | INT8 | **~3.2 GB** | **~200 ms** ⚡ | **9.4 / 10** | Rich Contextual & Idiomatic |
-| **M2M / Seq2Seq** | Meta NLLB-200 3.3B | INT8 | ~3.1 GB | ~650 ms | 9.0 / 10 | Extended Nuance |
+| **M2M / Seq2Seq** | Meta NLLB-200 1.3B | INT8 | ~1.5 GB | **~60 ms** | 8.8 / 10 | Direct, concise |
+| **T5 Encoder-Decoder** | Google MADLAD-400 3B | INT8 | **~3.2 GB** | **~200 ms** | **9.4 / 10** | Contextual & idiomatic |
+| **M2M / Seq2Seq** | Meta NLLB-200 3.3B | INT8 | ~3.1 GB | ~650 ms | 9.0 / 10 | Extended lexicon |
 
-### Highlights on MADLAD-400 3B Optimization:
-- **CTranslate2 INT8 Acceleration:** MADLAD-400 3B runs approximately **3x faster** than NLLB 3.3B on CTranslate2, delivering deep contextual translation in ~200–350 ms.
-- **Idiom Translation Quality:** Successfully parses contextual East Asian idioms (e.g., figurative expressions in JRPG and Donghua dialogue) into natural target grammar without literal word-by-word misinterpretations.
-- **Repetition Penalty Tuning:** Configured with `repetition_penalty=1.2` and `beam_size=2` in the GroundEar driver to eliminate T5 loop degeneration on short phrases.
+### Notes on MADLAD-400 3B Tuning
+- **CTranslate2 INT8 Execution:** Runs roughly 3x faster than NLLB 3.3B on CTranslate2 (`~200–350 ms` per sentence depending on token count).
+- **Repetition Guards:** Configured with `no_repeat_ngram_size=3` and `beam_size=2` to prevent T5 decoding loops on short utterances.
 
 ---
 
-## 4. End-to-End Pipeline Combinations & Real-Time Profiles
+## 4. End-to-End Pipeline Profiles
 
-Depending on hardware capacity and content pacing, GroundEar provides three pre-tuned pipeline profiles.
+> [!NOTE]
+> **Latency Measurement Scope:** Values below represent **Post-VAD Pure Inference Latency** (elapsed time after VAD signals end-of-utterance until rendered on the HUD). Total perceived delay in live use also includes the selected **VAD Endpointing Window** (`0.40s` in Gaming mode or `0.75s` in Media/Anime mode).
 
-> ⏱️ **Latency Transparency Note:**  
-> Measurements are reported as **Pure Post-VAD Inference Latency** (time elapsed after the VAD signals end-of-speech until the subtitle appears on the HUD). In live conditions, the total time to display also includes the **VAD Endpointing Window** (the silence threshold required to confirm the speaker has finished, preventing mid-sentence clipping).
-
-### ⚡ Profile 1: Fast Gaming (Recommended for Competitive / Fast Dialogue)
+### Profile 1: Fast Mode (Low-VRAM Gaming & Calls)
 - **STT:** SenseVoice-Small (CPU Native)
 - **MT:** Meta NLLB-200 1.3B (CUDA INT8)
-- **Pure Post-VAD Inference Latency:** **~95 ms** (SenseVoice ~35ms + NLLB ~60ms + UI Compositor ~4ms)
-- **VAD Endpointing Window:** `0.40s` (400 ms silence threshold for rapid response)
-- **Total VRAM Consumption:** **~1.5 GB** (leaves remaining VRAM on 4 GB cards available for OS compositing and lighter 3D titles / media)
+- **Post-VAD Inference Latency:** **~95 ms** (SenseVoice ~35 ms + NLLB ~60 ms + UI ~4 ms)
+- **VAD Endpointing Window:** `0.40s`
+- **GPU VRAM Footprint:** **~1.5 GB** (leaves remaining VRAM on 4 GB cards available for OS compositing and lighter 3D titles / media)
 
-### 📖 Profile 2: Literary & Cinematic (Recommended for JRPG, Story Games & Anime)
+### Profile 2: Literary Mode (Story Games, Visual Novels & Media)
 - **STT:** Alibaba Paraformer / SenseVoice (CPU Native)
 - **MT:** Google MADLAD-400 3B (CUDA INT8)
-- **Pure Post-VAD Inference Latency:** **~315 ms** (Paraformer ~115ms + MADLAD ~200ms)
-- **VAD Endpointing Window:** `0.75s` (750 ms breathing margin protection for songs and dramatic pauses)
-- **Total VRAM Consumption:** **~3.2 GB** (20% of 4GB VRAM free)
+- **Post-VAD Inference Latency:** **~315 ms** (Paraformer ~115 ms + MADLAD ~200 ms)
+- **VAD Endpointing Window:** `0.75s`
+- **GPU VRAM Footprint:** **~3.2 GB**
 
-### 💻 Profile 3: Pure CPU Edge (Laptops without Dedicated GPU)
-- **STT:** SenseVoice-Small (ONNX CPU MKL)
+### Profile 3: Pure CPU Mode (Systems Without Dedicated GPU)
+- **STT:** SenseVoice-Small (ONNX CPU)
 - **MT:** Meta NLLB-200 600M / 1.3B (CPU INT8)
-- **Pure Post-VAD Inference Latency:** **~240 ms**
-- **VAD Endpointing Window:** `0.50s` (500 ms)
-- **Total VRAM Consumption:** **0 MB** (Works entirely in system RAM)
+- **Post-VAD Inference Latency:** **~240 ms**
+- **VAD Endpointing Window:** `0.50s`
+- **GPU VRAM Footprint:** **0 MB** (runs entirely in system RAM)
 
 ---
 
-## 5. Language Pair Context & Community Model Expansion
+## 5. Language Pair Scope & Community Contributions
 
-> 💡 **Why Chinese / English Focus in Initial Benchmarks?**  
-> Modern open-weights speech and language models (Alibaba SenseVoice, Paraformer, Qwen, Whisper, Meta NLLB) possess their deepest training corpora and highest optimizations in **Chinese and English**. Chinese was selected as our primary stress-test language due to its tonal acoustic properties, rapid syllable pacing, and dense phonetics, providing an ideal benchmark for low-latency edge inference and non-autoregressive transcription robustness.
-
-### 🤝 Community Call: Recommend & Benchmark More Models!
-If you find GroundEar helpful, we want to continuously expand support for more language pairs (Japanese, Korean, German, Spanish, French, Russian, Arabic, and more):
-- **Have model recommendations?** If you have tested fast quantized models (CTranslate2, ONNX, GGUF) for specific language pairs (e.g., Japanese ➔ English, Korean ➔ Turkish, German ➔ English), please share them in **[GitHub Issues](https://github.com/TunahanBasri/GroundEar/issues)**!
-- With your feedback and community interest, we will benchmark and integrate new specialized models for every language family.
+Initial stress tests focused on **Chinese and English** audio streams due to rapid syllable pacing, homophone density, and tonal acoustics. If you benchmark quantized `CTranslate2` or `ONNX` models on other language pairs (Japanese, Korean, German, Spanish, French, Russian, Arabic), please share reproducible logs in [Issue #1](https://github.com/TunahanBasri/GroundEar/issues/1).
 
 ---
 
-## 6. Conclusion
+## 6. Summary
 
-By decoupling speech recognition to CPU cores and dedicating lightweight INT8 tensor pipelines to GPU translation, **GroundEar achieves ~95–175 ms post-VAD inference latency on our RTX 3050 Ti (4 GB VRAM) + i7-12700H test laptop**, offering a practical local alternative without recurring cloud API costs or audio uploads.
+By isolating speech recognition on CPU P-Cores and running INT8 `CTranslate2` translation on the GPU, **GroundEar achieves ~95–175 ms post-VAD inference latency on an RTX 3050 Ti (4 GB VRAM) + i7-12700H laptop**, providing a practical local desktop alternative without recurring cloud API costs.
 
 ---
 
-## 📜 License & Inquiries
+## License
 
-GroundEar is licensed under the **PolyForm Noncommercial License 1.0.0** — **Source-Available Community Edition**. Free for personal, research, and noncommercial benchmarking. For commercial licensing and deployment inquiries, see [`LICENSE`](../../LICENSE).
+GroundEar is licensed under the **PolyForm Noncommercial License 1.0.0** — **Source-Available Community Edition**. See [`LICENSE`](../../LICENSE) for full terms.
