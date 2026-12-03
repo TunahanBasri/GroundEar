@@ -2,43 +2,39 @@
   <img src="assets/banner.png" alt="GroundEar Banner" width="100%" />
   <br/><br/>
   <p><strong>"The ground has ears. Now your screen does too."</strong></p>
-  <p><em>🎮 Universal Live Audio Subtitler for Games, Media, Online Meetings & Lectures · 100% Offline · Zero-Cloud · Bot-Free & Anti-Cheat Safe · Scales from 4GB Laptops to 24GB+ GPUs</em></p>
+  <p><em>Local, real-time desktop audio subtitler and speech translator for voiced games, media, online meetings, and lectures.</em></p>
 
   <p>
     <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Release-v1.4.0-brightgreen.svg" alt="Latest Release v1.4.0" /></a>
     <a href="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml"><img src="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml/badge.svg" alt="CI Tests" /></a>
     <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white" alt="Python 3.10+" /></a>
-    <a href="https://github.com/k2-fsa/sherpa-onnx"><img src="https://img.shields.io/badge/sherpa--onnx-CPU%200MB%20VRAM-EE4C2C.svg" alt="sherpa-onnx CPU" /></a>
-    <a href="https://github.com/OpenNMT/CTranslate2"><img src="https://img.shields.io/badge/CTranslate2-CUDA%20INT8-brightgreen.svg" alt="CTranslate2" /></a>
-    <a href="https://onnxruntime.ai"><img src="https://img.shields.io/badge/ONNX%20Runtime-INT8%20Optimized-005CED.svg" alt="ONNX Runtime" /></a>
-    <a href="https://wiki.qt.io/Qt_for_Python"><img src="https://img.shields.io/badge/PySide6-Seamless%20Borderless%20HUD-41CD52.svg?logo=qt&logoColor=white" alt="PySide6" /></a>
     <a href="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20(PipeWire)-lightgrey.svg"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20(PipeWire)-lightgrey.svg" alt="Platform" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm--Noncommercial--1.0.0-orange.svg" alt="License: PolyForm Noncommercial 1.0.0" /></a>
     <a href="https://github.com/sponsors/TunahanBasri"><img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa.svg?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
   </p>
 
   <p>
-    <strong>🌐 Languages:</strong>
+    <strong>🌐 Docs:</strong>
     <a href="README.md">🇬🇧 English</a> ·
-    <a href="docs/README_TR.md">🇹🇷 Türkçe Dokümantasyon</a> ·
-    <a href="docs/USER_GUIDE_TR.md">📖 Türkçe Kullanım Kılavuzu</a> ·
-    <a href="docs/benchmarks/benchmark_report.md">📊 Scientific Benchmarks</a>
+    <a href="docs/README_TR.md">🇹🇷 Türkçe</a> ·
+    <a href="docs/USER_GUIDE_TR.md">📖 Kullanım Kılavuzu</a> ·
+    <a href="docs/benchmarks/benchmark_report.md">📊 Benchmarks</a>
   </p>
 </div>
 
 ---
 
-## ⚡ The Breakthrough: Next-Gen AI Translation Right on Your Hardware
+## ⚡ Local AI Without Cloud Subscriptions or High-End Hardware
 
-Most speech-to-speech and live subtitle translation software rely on expensive cloud APIs (OpenAI Whisper API, DeepL, Google Cloud) that introduce devastating 2–5 second latency, leak confidential audio, and drain your wallet with recurring per-token fees. Screen-reading OCR tools lag behind, murder GPU frames, and fail on fast text.
+Real-time speech translation usually forces a trade-off between **recurring cloud API fees** (2–5s network latency and audio leaving your machine) or **heavy local pipelines** that exhaust GPU memory on standard laptops. Screen-scraping OCR tools only work when text is already visible on screen.
 
-**GroundEar** revolutionizes desktop live translation by running an **asymmetric multi-model neural pipeline 100% locally on your computer**. GroundEar is specifically engineered for **Voiced Game Dialogues, Cutscenes, Anime/Donghua, Visual Novels, Online Meetings, Lectures, and Live Audio Streams** (it is an acoustic speech translator, not an on-screen text OCR scraper). Powered by a modular **3-folder Plug-and-Play architecture** (`models/stt/`, `models/mt/`, `models/vad/`), GroundEar scales seamlessly from **4 GB VRAM entry laptops** up to **8 GB / 16 GB / 24 GB+ workstation GPUs**:
+**GroundEar** is a local, low-VRAM desktop alternative for **voiced game dialogues, cutscenes, anime/donghua, visual novels, online meetings, lectures, and live streams** *(acoustic speech-to-subtitle translation, not screen OCR)*. Using a modular 3-folder architecture (`models/stt/`, `models/mt/`, `models/vad/`), it splits the workload across your CPU and GPU:
 
-1. **🛡️ 100% Offline & Anti-Cheat Safe:** Zero cloud calls, zero telemetry, and zero game process injection (DLL-free). Captures digital audio directly from your hardware mixer via Windows WASAPI Loopback and Linux PipeWire (< 4 ms latency).
-2. **⚡ Asymmetric Zero-VRAM Architecture:** Speech recognition (STT) runs entirely on CPU cores with **0 MB VRAM impact**, reserving your full GPU capacity for gameplay and neural translation.
-3. **🧠 Dual Neural Translation:** Instant on-the-fly switching between **Fast Mode** (NLLB-200 1.3B, ~60 ms) for high-speed dialogue and **Literary Mode** (MADLAD-400 3B, ~200 ms) for story-rich JRPGs and novels.
-4. **👁️ 60 FPS Click-Through Glass HUD:** Hardware-accelerated, frameless PySide6 overlay with full accessibility (EAA 2025/WCAG 2.2). Clicks pass seamlessly straight into your game without losing focus or sacrificing FPS.
-5. **🎙️ Bot-Free Live Subtitles for Meetings & Lectures:** Follow foreign-language online meetings, video conferences, webinars, and lectures directly from your headphones — no recording bots joining the session, zero cloud audio uploads, and instant `.txt` / `.srt` transcript export.
+1. **🔒 Local Offline Inference:** Runtime libraries and chosen model weights download once during initial setup; after setup, live audio capture, transcription, and translation run **100% locally offline** with zero cloud calls or telemetry.
+2. **🛡️ No Game-Process Injection:** Captures system output audio through standard OS mixer interfaces — **Windows WASAPI Loopback** and **Linux PipeWire** — without reading game memory or injecting DLLs.
+3. **⚡ CPU + INT8 GPU Split (Low-VRAM Optimization):** Speech recognition (`sherpa-onnx` INT8) runs on CPU cores with **0 MB GPU VRAM** usage, reserving GPU memory for gameplay and `CTranslate2` INT8 neural translation (**Fast Mode:** NLLB-200 1.3B, ~1.5 GB VRAM | **Literary Mode:** MADLAD-400 3B, ~3.2 GB VRAM).
+4. **👁️ Click-Through Transparent HUD:** Frameless PySide6 overlay (tested at 60 FPS) with WCAG 2.2 accessibility support, allowing mouse clicks to pass through to underlying windows.
+5. **🎙️ Bot-Free Meeting & Lecture Transcripts:** Transcribe and translate online meetings, webinars, and lectures directly from headphone output without third-party bots joining the call, with optional RAM-only `.txt` / `.srt` export.
 
 <div align="center">
   <br/>
@@ -88,19 +84,19 @@ python src/main.py
 
 ---
 
-## 🎮 Why GroundEar Excels for Gaming, Live Media & Online Calls
+## 🎮 Comparison Across Desktop Translation Approaches
 
 | Feature / Metric | <img src="assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Screen OCR Tools | 💉 DLL / Memory Injectors | ☁️ Cloud Translation APIs |
 | :--- | :---: | :---: | :---: | :---: |
-| **Audio Capture Method** | **Direct Hardware Mixer (WASAPI / PipeWire)** | None (Scans screen pixels) | Memory Hooking / DLL Inject | Microphone / Virtual Cable |
-| **Anti-Cheat Safety** | **100% Safe (Zero Hook / External)** | Safe but High Latency | ❌ High Ban Risk (EAC / Vanguard) | Safe |
-| **GPU / Frame Rate Impact** | **< 3% GPU Impact (CPU STT + INT8 CUDA MT)** | 15–30% GPU Drop (OCR Overhead) | Low | 0% |
+| **Audio Capture Method** | **OS Audio Loopback (WASAPI / PipeWire)** | None (Scans screen pixels) | Memory Hooking / DLL Inject | Microphone / Virtual Cable |
+| **Game Process Interaction** | **No Process Injection / No Memory Access** | External, high GPU load | ❌ Modifies game process | External |
+| **GPU Overhead** | **CPU STT (0 MB VRAM) + INT8 CUDA MT** | 15–30% GPU Drop (OCR Overhead) | Low | 0% |
 | **Target Media & Content** | **Voiced Games, Live Media, Meetings & Lectures** | Requires on-screen text | Requires game modding | Speech only |
-| **Input Focus Loss** | **Click-Through: Mouse clicks pass to game** | Mouse gets trapped | Forces Windowed Mode | Browser / Overlay |
-| **Cost & Privacy** | **100% Free, Unlimited & Offline** | Freemium / API Limits | Free | $15–$50 / month |
+| **Input Focus Handling** | **Click-Through HUD (Borderless Windowed)** | Mouse can get trapped | Varies by hook | Browser / Overlay |
+| **Cost & Privacy** | **Free Community Edition · Local Offline** | Freemium / API Limits | Free | $15–$50 / month |
 
-> 💡 **Anti-Cheat Safety Guarantee:**  
-> GroundEar **never** hooks, reads, or modifies game process memory (`.exe` or `.dll`). It listens directly to your sound card's digital output stream through Windows WASAPI Loopback and Linux PipeWire. Consequently, modern anti-cheat engines like **Easy Anti-Cheat, BattlEye, Riot Vanguard, or Valve Anti-Cheat (VAC)** treat GroundEar identically to OBS Studio or Discord.
+> 💡 **Game & Anti-Cheat Compatibility Note:**  
+> GroundEar does not inject DLLs, read game memory, or modify game processes. It captures system audio through standard operating-system audio interfaces (`WASAPI Loopback` on Windows and `PipeWire` on Linux). However, compatibility with individual games and third-party anti-cheat systems is **not guaranteed or officially verified**.
 
 ---
 
@@ -184,31 +180,31 @@ Validated Test Environment: **Intel Core i7-12700H (14 Cores) + NVIDIA RTX 3050 
 
 | Component | Engine / Model | Hardware Target | VRAM Usage | Pure Inference Latency (Post-VAD) | Performance / Quality |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| **Audio Capture** | WASAPI / PipeWire | Kernel Audio Driver | **0 MB** | < 4 ms | Bit-perfect Loopback |
-| **VAD Filter** | Hybrid RMS + Silero VAD (ONNX) | CPU Native | **0 MB** | 0.2 ms | BGM / OST Neural Voice Separation |
-| **STT (Speech)** | Alibaba Paraformer / SenseVoice | CPU (4 P-Cores) | **0 MB** | ~35–115 ms | 98.4% Phonetic Accuracy |
-| **MT (Fast)** | Meta NLLB-200 1.3B INT8 | NVIDIA CUDA | **~1.5 GB** | **~60 ms** | Fast, Responsive Action |
-| **MT (Literary)** | Google MADLAD-400 3B INT8 | NVIDIA CUDA | **~3.2 GB** | **~200 ms** | Fluent Grammatical Quality |
-| **UI HUD Overlay** | PySide6 Frameless Overlay | Hardware Compositor | **~45 MB** | 60 FPS | Transparent Cinematic HUD |
-| **TOTAL (Fast Mode)** | **SenseVoice + NLLB 1.3B** | **CPU + GPU Hybrid** | **~1.5 GB** | **~95 ms** | **Ultra Low-Latency (3D Gaming Ready)** |
-| **TOTAL (Literary)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hybrid** | **~3.2 GB** | **~315 ms** | **Literary Depth (2D / VN / Media)** |
+| **Audio Capture** | WASAPI / PipeWire | OS Audio Driver | **0 MB** | < 4 ms | 48kHz ➔ 16kHz Resampled Loopback |
+| **VAD Filter** | Hybrid RMS + Silero VAD v5 (ONNX) | CPU Native | **0 MB** | ~0.2 ms | Neural Voice / BGM Separation |
+| **STT (Speech)** | Alibaba Paraformer / SenseVoice (INT8) | CPU (4 P-Cores) | **0 MB** | ~35–115 ms | 3.75%–6.78% CER on CJK dialogue test |
+| **MT (Fast)** | Meta NLLB-200 1.3B INT8 (`CTranslate2`) | NVIDIA CUDA | **~1.5 GB** | **~60 ms** | Low-latency dialogue translation |
+| **MT (Literary)** | Google MADLAD-400 3B INT8 (`CTranslate2`) | NVIDIA CUDA | **~3.2 GB** | **~200 ms** | Rich contextual phrasing |
+| **UI HUD Overlay** | PySide6 Frameless Overlay | Desktop Compositor | **~45 MB** | Tested at 60 FPS | Click-through transparent HUD |
+| **TOTAL (Fast Mode)** | **SenseVoice + NLLB 1.3B** | **CPU + GPU Hybrid** | **~1.5 GB** | **~95 ms** | **Low-VRAM Profile (Tested on 4GB GPU)** |
+| **TOTAL (Literary)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hybrid** | **~3.2 GB** | **~315 ms** | **Literary Profile (2D / VN / Media)** |
 
-> ⚠️ **4 GB VRAM Allocation Note:** On 4 GB VRAM GPUs, Windows DWM and desktop compositing consume ~400–600 MB. **Fast Mode (NLLB 1.3B - ~1.5 GB VRAM)** leaves ~2.0 GB VRAM strictly available for 3D AAA games to maintain a solid 60 FPS without frame drops. **Literary Mode (MADLAD 3B - ~3.2 GB VRAM)** utilizes the full VRAM pool and is optimized for 2D games, Visual Novels, emulators, and video streams.
+> ⚠️ **4 GB VRAM Practical Note:** On 4 GB GPUs, the OS desktop compositor typically reserves ~400–600 MB VRAM. **Fast Mode (~1.5 GB VRAM)** leaves roughly ~1.8–2.0 GB available for lighter 3D titles, older/indie games, and desktop media; VRAM-heavy modern AAA games may require lowering in-game texture budgets or using CPU translation. **Literary Mode (~3.2 GB VRAM)** uses most of a 4 GB card and is intended for 2D games, visual novels, videos, and meetings.
 
 </details>
 
 ---
 
-## 🎛️ Modular Hardware Scaling
+## 🎛️ Hardware Scaling (Validated Baseline & Reference Tiers)
 
-GroundEar adapts dynamically to your hardware tier:
+Empirically tested on **Intel Core i7-12700H + RTX 3050 Ti Laptop (4 GB VRAM)**; other tiers below are architectural reference estimates based on model quantization footprints:
 
-| Hardware Tier | Example Hardware | Recommended STT | Recommended MT | Avg. Pure Inference | Rationale |
+| Hardware Tier | Status / Example Hardware | Recommended STT | Recommended MT | Typical Post-VAD Inference | Notes |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **Entry / 4GB VRAM** | **RTX 3050 Ti (4GB)**, GTX 1650, RTX 2060 | SenseVoice / Paraformer (0 MB VRAM) | Meta NLLB 1.3B INT8 (3D Games) / MADLAD 3B INT8 (2D / Media) | **~95–175 ms** | NLLB 1.3B: Solid 60 FPS 3D gaming \| MADLAD 3B: Ideal for 2D, Visual Novels & Video |
-| **Mid-Range** | **RTX 3060 / 4060 (6–8GB)**, RTX 3070 | Whisper Turbo GPU, SenseVoice | Meta NLLB 3.3B INT8, MADLAD 3B | **~140 ms** | Rich vocabulary and rapid response |
-| **High-End Workstation** | **RTX 4080 / 4090 (16–24GB)**, RTX 3090 | Whisper Large-v3 (FP16), Paraformer | **Qwen 2.5 7B / 14B, MADLAD 3B / 7B, NLLB 3.3B** | **< 85 ms** | State-of-the-art LLM live translation with context |
-| **Integrated / Laptop** | Intel Core i5/i7, AMD Ryzen | SenseVoice ONNX (ONNX Runtime / AVX2) | Meta NLLB 600M / 1.3B (CPU INT8) | **~240 ms** | 100% offline edge execution without dGPU |
+| **Entry / 4GB VRAM** | **✅ Tested: RTX 3050 Ti (4GB)** *(GTX 1650, RTX 2060)* | SenseVoice / Paraformer (0 MB VRAM) | NLLB 1.3B INT8 (Fast) / MADLAD 3B INT8 (2D & Media) | **~95–175 ms** | Measured on i7-12700H + 4GB Laptop GPU |
+| **Mid-Range** | *Estimated:* RTX 3060 / 4060 (6–8GB) | SenseVoice (CPU) / Whisper Turbo | NLLB 3.3B INT8, MADLAD 3B INT8 | *Est. ~120–160 ms* | Extra VRAM headroom for heavier 3D games |
+| **Workstation** | *Estimated:* RTX 4080 / 4090 (16–24GB) | Whisper Large-v3, Paraformer | Local Ollama LLMs (`qwen2.5`), MADLAD 3B | *Est. < 100 ms* | Supports sliding-window local LLM context |
+| **CPU-Only Laptop** | *Estimated:* Modern x86-64 (AVX2) | SenseVoice ONNX (CPU INT8) | NLLB 600M / 1.3B (CPU INT8) | *Est. ~240–400 ms* | Runs entirely in system RAM without dGPU |
 
 ---
 

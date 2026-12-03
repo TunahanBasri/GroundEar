@@ -2,42 +2,37 @@
   <img src="../assets/banner.png" alt="GroundEar Banner" width="100%" />
   <br/><br/>
   <p><strong>"Yerin kulağı var. Artık ekranınızın da var."</strong></p>
-  <p><em>Endüstri Standardında, Gerçek Zamanlı ve Yerel (Edge-Native) Canlı Altyazı, Oyun & Toplantı Çevirmeni</em></p>
-  <p><em>🎮 Oyunlar, Medya, Çevrimiçi Toplantılar & Dersler İçin Evrensel Ses Altyazısı · %100 Çevrimdışı · Sıfır Bulut · Botsuz & Anti-Cheat Korumalı · 4GB Laptoplardan 24GB+ GPU'lara Tam Ölçeklenebilir</em></p>
+  <p><em>Sesli oyunlar, medya, çevrimiçi toplantılar ve dersler için yerel, gerçek zamanlı masaüstü ses altyazısı ve konuşma çevirmeni.</em></p>
 
   <p>
     <a href="https://github.com/TunahanBasri/GroundEar/releases"><img src="https://img.shields.io/badge/Sürüm-v1.4.0-brightgreen.svg" alt="Son Sürüm v1.4.0" /></a>
     <a href="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml"><img src="https://github.com/TunahanBasri/GroundEar/actions/workflows/ci.yml/badge.svg" alt="CI Testleri" /></a>
     <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white" alt="Python 3.10+" /></a>
-    <a href="https://github.com/k2-fsa/sherpa-onnx"><img src="https://img.shields.io/badge/sherpa--onnx-CPU%200MB%20VRAM-EE4C2C.svg" alt="sherpa-onnx CPU" /></a>
-    <a href="https://github.com/OpenNMT/CTranslate2"><img src="https://img.shields.io/badge/CTranslate2-CUDA%20INT8-brightgreen.svg" alt="CTranslate2" /></a>
-    <a href="https://onnxruntime.ai"><img src="https://img.shields.io/badge/ONNX%20Runtime-INT8%20Optimize-005CED.svg" alt="ONNX Runtime" /></a>
-    <a href="https://wiki.qt.io/Qt_for_Python"><img src="https://img.shields.io/badge/PySide6-Çerçevesiz%20HUD-41CD52.svg?logo=qt&logoColor=white" alt="PySide6" /></a>
     <a href="../LICENSE"><img src="https://img.shields.io/badge/Lisans-PolyForm--Gayriticari--1.0.0-orange.svg" alt="Lisans: PolyForm Gayriticari 1.0.0" /></a>
     <a href="https://github.com/sponsors/TunahanBasri"><img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa.svg?logo=githubsponsors&logoColor=white" alt="GitHub'da Sponsor Ol" /></a>
   </p>
 
   <p>
-    <a href="../README.md">🇬🇧 English Documentation</a> ·
-    <a href="README_TR.md">🇹🇷 Türkçe Dokümantasyon</a> ·
+    <a href="../README.md">🇬🇧 English</a> ·
+    <a href="README_TR.md">🇹🇷 Türkçe</a> ·
     <a href="USER_GUIDE_TR.md">📖 Kullanım Kılavuzu</a> ·
-    <a href="benchmarks/benchmark_report.md">📊 Bilimsel Benchmarklar</a>
+    <a href="benchmarks/benchmark_report.md">📊 Benchmarklar</a>
   </p>
 </div>
 
 ---
 
-## ⚡ Devrimsel Yaklaşım: Donanımınızda Koşan Yeni Nesil Yapay Zeka
+## ⚡ Bulut Aboneliği ve Ağır Donanım Gerektirmeyen Yerel Yapay Zeka
 
-Mevcut ses çeviri ve canlı altyazı yazılımlarının ezici çoğunluğu pahalı bulut API'lerine (OpenAI Whisper API, DeepL, Google Cloud) bağımlıdır. Bu araçlar 2 ila 5 saniyelik tahammül edilemez gecikmelere yol açar, özel seslerinizi dış sunuculara sızdırır ve her kelimede fatura üretir. Ekran okuma (OCR) tabanlı araçlar ise GPU kare hızınızı (FPS) düşürür ve hızlı akan metinleri kaçırır.
+Gerçek zamanlı konuşma çevirisi genellikle ya **ücretli bulut API'lerine** (2–5 saniye ağ gecikmesi ve sesin dış sunuculara gitmesi) ya da standart laptoplarda ekran kartı belleğini tüketen ağır modellere dayanır. Ekran okuma (OCR) araçları ise yalnızca ekranda hazır metin varken çalışır.
 
-**GroundEar**, **asimetrik çok modelli sinir ağı boru hattını %100 yerel olarak kendi donanımınızda** çalıştırır. GroundEar özellikle **Sesli Oyun Diyalogları, Ara Sahneler (Cutscenes), Anime/Donghua, Görsel Romanlar, Çevrimiçi Toplantılar, Dersler ve Canlı Yayınlar** için tasarlanmış akustik bir konuşma çevirmenidir (ekrandaki sessiz menüleri okuyan bir OCR tarayıcısı değildir). Modüler **3 klasörlü Tak-Çalıştır (Plug-and-Play) mimarisi** (`models/stt/`, `models/mt/`, `models/vad/`) sayesinde **4 GB VRAM giriş seviyesi laptop GPU'larından 8 GB, 16 GB ve 24 GB+ üst düzey iş istasyonu kartlarına** kadar tam kapasite ölçeklenir:
+**GroundEar**, **sesli oyun diyalogları, ara sahneler, anime/donghua, görsel romanlar, çevrimiçi toplantılar, dersler ve canlı yayınlar** için geliştirilmiş düşük VRAM odaklı yerel bir masaüstü alternatifidir *(ekran OCR tarayıcısı değil, akustik konuşma çevirmenidir)*. Modüler 3 klasörlü yapısı (`models/stt/`, `models/mt/`, `models/vad/`) ile iş yükünü CPU ve GPU arasında paylaştırır:
 
-1. **🛡️ %100 Çevrimdışı & Anti-Cheat Korumalı:** Sıfır bulut çağrısı, sıfır telemetri ve sıfır oyun içi kod enjeksiyonu (DLL-free). Sesi doğrudan donanım ses mikserinizden (Windows WASAPI Loopback & Linux PipeWire, < 4 ms gecikme) yakalar.
-2. **⚡ Asimetrik Sıfır VRAM Mimarisi:** Konuşma Tanıma (STT) motoru tamamen CPU çekirdeklerinde **0 MB VRAM** etkisiyle çalışır; tüm ekran kartı kapasitesi oyununuza ve nöral çeviriye kalır.
-3. **🧠 Çift Motorlu Nöral Çeviri:** Hızlı rekabetçi diyaloglar için **Hızlı Mod** (NLLB-200 1.3B, ~60 ms) ile hikaye odaklı edebi yapımlar için **Edebi Mod** (MADLAD-400 3B, ~200 ms) arasında anlık geçiş.
-4. **👁️ 60 FPS Şeffaf Tıklama Geçirgenliği (Click-Through) HUD:** Donanım hızlandırmalı, çerçevesiz PySide6 altyazı arayüzü ve erişilebilirlik desteği (EAA 2025/WCAG 2.2). Tıklamalar odağı kaybetmeden arkadaki oyuna kesintisiz geçer.
-5. **🎙️ Botsuz Canlı Toplantı, Konferans & Ders Altyazısı:** Çevrimiçi toplantıları, video konferansları, seminerleri ve dersleri doğrudan kulaklığınızdan dinleyerek anlık yazıya döker ve çevirir; görüşmeye hiçbir dış kayıt botu katılmaz, sesiniz buluta gitmez ve oturum sonunda tek tıkla `.txt` / `.srt` konuşma dökümü alabilirsiniz.
+1. **🔒 Kurulum Sonrası %100 Çevrimdışı Çıkarım:** Çalışma ortamı ve seçilen model ağırlıkları ilk kurulumda bir kez indirilir; sonrasında canlı ses yakalama, konuşma tanıma ve çeviri **%100 yerel ve çevrimdışı** çalışır (sıfır bulut çağrısı, sıfır telemetri).
+2. **🛡️ Oyun Sürecine Müdahalesiz Ses Yakalama:** Oyun belleğini okumaz ve DLL enjeksiyonu yapmaz; sistem sesini standart işletim sistemi mikser arayüzlerinden (**Windows WASAPI Loopback** ve **Linux PipeWire**) dinler.
+3. **⚡ CPU + INT8 GPU İş Yükü Ayrımı (Düşük VRAM Optimizasyonu):** Konuşma tanıma (`sherpa-onnx` INT8) tamamen CPU çekirdeklerinde **0 MB GPU VRAM** kullanımıyla çalışır; ekran kartı belleği oyunlara ve `CTranslate2` INT8 çeviri motoruna ayrılır (**Hızlı Mod:** NLLB-200 1.3B, ~1.5 GB VRAM | **Edebi Mod:** MADLAD-400 3B, ~3.2 GB VRAM).
+4. **👁️ Tıklama Geçirgen Şeffaf HUD:** Çerçevesiz PySide6 altyazı katmanı (60 FPS'te test edilmiştir) ve erişilebilirlik desteği (WCAG 2.2) ile fare tıklamaları arkadaki pencereye geçer.
+5. **🎙️ Botsuz Canlı Toplantı & Ders Dökümü:** Çevrimiçi toplantıları, seminerleri ve dersleri görüşmeye dış kayıt botu sokmadan doğrudan kulaklık çıkışından yazıya döker ve çevirir; isteğe bağlı `.txt` / `.srt` kaydı sunar.
 
 <div align="center">
   <br/>
@@ -87,19 +82,19 @@ python src/main.py
 
 ---
 
-## 🎮 Özel Oyun & Medya Özelliği: Neden Her Oyunda Kusursuz Çalışır?
+## 🎮 Masaüstü Çeviri Yaklaşımlarının Karşılaştırması
 
 | Özellik / Fark | <img src="../assets/logo.png" width="16" height="16" /> **GroundEar** | 📸 Ekran OCR Araçları | 💉 DLL / Bellek Kancalama Araçları | ☁️ Bulut Tabanlı Araçlar |
 | :--- | :---: | :---: | :---: | :---: |
-| **Ses Yakalama Yöntemi** | **Donanım Ses Çıkışı (WASAPI / PipeWire)** | Yok (Görüntü tarar) | Oyun belleğine sızar | Mikrofon / Sanal Kablo |
-| **Anti-Cheat Güvenliği** | **%100 Güvenli (Sıfır Müdahale)** | Güvenli ama gecikmeli | ❌ Ban Riski (Easy Anti-Cheat / Vanguard) | Güvenli |
-| **FPS / GPU Etkisi** | **< %3 GPU Etkisi (CPU STT + INT8 CUDA MT)** | %15-30 GPU kaybı (Ekran OCR) | Düşük | Sıfır |
-| **Hedef İçerik & Medya** | **Sesli Oyunlar, Canlı Medya, Toplantılar ve Dersler** | Sadece ekranda yazı varsa | Sadece desteklenen oyunlar | Ses anlaşılırsa |
-| **Oyun İçi Kontrol Kaybı** | **Click-Through: Tıklamalar oyuna geçer** | Fare pencereye takılır | Pencere moduna zorlar | Web arayüzü |
-| **Maliyet & Gizlilik** | **%100 Ücretsiz, Sınırsız & Çevrimdışı** | Sınırlı / API Ücreti | Ücretsiz | Aylık $15 - $50 |
+| **Ses Yakalama Yöntemi** | **İS Ses Loopback (WASAPI / PipeWire)** | Yok (Görüntü tarar) | Oyun belleğine sızar | Mikrofon / Sanal Kablo |
+| **Oyun Süreciyle Etkileşim** | **Süreç Enjeksiyonu / Bellek Okuma Yok** | Harici ama yüksek GPU yükü | ❌ Oyun sürecini değiştirir | Harici |
+| **GPU / Bellek Yükü** | **CPU STT (0 MB VRAM) + INT8 CUDA MT** | %15–30 GPU yükü (OCR) | Düşük | Sıfır |
+| **Hedef İçerik & Medya** | **Sesli Oyunlar, Canlı Medya, Toplantılar ve Dersler** | Sadece ekranda yazı varsa | Sadece desteklenen oyunlar | Sadece konuşma |
+| **Oyun İçi Kontrol** | **Click-Through HUD (Borderless Windowed)** | Fare pencereye takılabilir | Kancaya göre değişir | Web arayüzü |
+| **Maliyet & Gizlilik** | **Ücretsiz Topluluk Sürümü · Yerel Çevrimdışı** | Sınırlı / API Ücreti | Ücretsiz | Aylık $15 – $50 |
 
-> 💡 **Anti-Cheat Güvenlik Garantisi:**  
-> GroundEar, çalışan hiçbir oyunun `.exe` dosyasına veya bellek adresine kanca (hook/inject) **atmaz**. Windows ve Linux işletim sistemlerinin kendi resmi ses karıştırıcı API'si (WASAPI Loopback) üzerinden, hoparlörünüze veya kulaklığınıza giden saf dijital sesi doğrudan dinler. Bu nedenle **Easy Anti-Cheat, BattlEye, Riot Vanguard veya VAC** gibi hile koruma sistemleri tarafından asla bir tehdit olarak algılanmaz.
+> 💡 **Oyun ve Anti-Cheat Uyumluluk Notu:**  
+> GroundEar oyunlara DLL enjekte etmez, oyun belleğini okumaz veya oyun süreçlerini değiştirmez; sistem sesini standart işletim sistemi ses arayüzleri (`WASAPI Loopback` ve `PipeWire`) üzerinden yakalar. Bununla birlikte, tekil oyunlar ve üçüncü taraf anti-cheat sistemleriyle uyumluluk **resmi olarak doğrulanmamıştır ve garanti edilmez**.
 
 ---
 
@@ -183,29 +178,31 @@ Test Ortamı: **Intel Core i7-12700H (14 Çekirdek) + NVIDIA RTX 3050 Ti Laptop 
 
 | Bileşen | Motor / Model | Çalıştığı Donanım | VRAM Kullanımı | Saf Çıkarım Gecikmesi (Post-VAD) | Başarı / Kalite |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| **Ses Yakalama** | WASAPI / PipeWire | Çekirdek Sürücü | **0 MB** | < 4 ms | Bit-perfect Loopback |
-| **VAD (Ses Filtresi)**| Hibrit RMS + Silero VAD (ONNX) | CPU Native | **0 MB** | 0.2 ms | BGM / OST Nöral Ses Ayrıştırma |
-| **STT (Ses Tanıma)** | Alibaba Paraformer / SenseVoice | CPU (4 P-Cores) | **0 MB** | ~35–115 ms | %98.4 Yüksek Doğruluk |
-| **MT (Hızlı Çeviri)** | Meta NLLB-200 1.3B INT8 | NVIDIA CUDA | **~1.5 GB** | **~60 ms** | Hızlı, Canlı Diyaloglar |
-| **MT (Edebi Çeviri)**| Google MADLAD-400 3B INT8 | NVIDIA CUDA | **~3.2 GB** | **~200 ms** | Akıcı Edebi SOV Türkçe |
-| **UI HUD Arayüzü** | PySide6 Frameless Overlay | Donanım Kompozitörü | **~45 MB** | 60 FPS | Şeffaf, Sinematik Render |
-| **TOPLAM (Hızlı)** | **SenseVoice + NLLB 1.3B** | **CPU + GPU Hibrit** | **~1.5 GB** | **~95 ms** | **Ultra Düşük Gecikme (3D Oyuna Hazır)** |
-| **TOPLAM (Edebi)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hibrit** | **~3.2 GB** | **~315 ms** | **Edebi Derinlik (2D / VN / Medya)** |
+| **Ses Yakalama** | WASAPI / PipeWire | İS Ses Sürücüsü | **0 MB** | < 4 ms | 48kHz ➔ 16kHz Loopback |
+| **VAD (Ses Filtresi)**| Hibrit RMS + Silero VAD v5 (ONNX) | CPU Native | **0 MB** | ~0.2 ms | Nöral Ses / BGM Ayrıştırma |
+| **STT (Ses Tanıma)** | Alibaba Paraformer / SenseVoice (INT8) | CPU (4 P-Cores) | **0 MB** | ~35–115 ms | CJK diyalog testinde %3.75–%6.78 CER |
+| **MT (Hızlı Çeviri)** | Meta NLLB-200 1.3B INT8 (`CTranslate2`) | NVIDIA CUDA | **~1.5 GB** | **~60 ms** | Düşük gecikmeli diyalog çevirisi |
+| **MT (Edebi Çeviri)**| Google MADLAD-400 3B INT8 (`CTranslate2`) | NVIDIA CUDA | **~3.2 GB** | **~200 ms** | Akıcı bağlamsal Türkçe |
+| **UI HUD Arayüzü** | PySide6 Frameless Overlay | Masaüstü Kompozitörü | **~45 MB** | 60 FPS'te test edildi | Tıklama geçirgen şeffaf HUD |
+| **TOPLAM (Hızlı)** | **SenseVoice + NLLB 1.3B** | **CPU + GPU Hibrit** | **~1.5 GB** | **~95 ms** | **Düşük VRAM Profili (4GB GPU'da Test Edildi)** |
+| **TOPLAM (Edebi)** | **Paraformer + MADLAD 3B** | **CPU + GPU Hibrit** | **~3.2 GB** | **~315 ms** | **Edebi Profil (2D / VN / Medya)** |
 
-> ⚠️ **4 GB VRAM Tahsis Notu:** 4 GB VRAM'e sahip kartlarda Windows DWM ve masaüstü kompozitörü 400–600 MB VRAM tüketir. **Hızlı Mod (NLLB 1.3B - ~1.5 GB VRAM)**, 3D AAA oyunların 60 FPS akıcılığını koruması için ~2.0 GB VRAM'i boş bırakır. **Edebi Mod (MADLAD 3B - ~3.2 GB VRAM)** ise tüm VRAM havuzunu kullanır; 2D oyunlar, Görsel Romanlar (Visual Novel), emülatörler ve video yayınları için uygundur.
+> ⚠️ **4 GB VRAM Pratik Notu:** 4 GB VRAM kartlarda masaüstü kompozitörü tipik olarak ~400–600 MB VRAM kullanır. **Hızlı Mod (~1.5 GB VRAM)**, daha hafif 3D yapımlar, bağımsız/eski oyunlar ve masaüstü medya için ~1.8–2.0 GB civarı bellek bırakır; yüksek doku belleği isteyen modern AAA oyunlarda doku ayarlarını düşürmek veya CPU çevirisi kullanmak gerekebilir. **Edebi Mod (~3.2 GB VRAM)** 4 GB havuzunun büyük kısmını kullanır; 2D oyunlar, görsel romanlar, videolar ve toplantılar için uygundur.
 
 </details>
 
 ---
 
-## 🎛️ Donanım Esnekliği ve Modüler Model Desteği
+## 🎛️ Donanım Ölçeklenmesi (Test Edilen Referans & Tahmini Seviyeler)
 
-| Donanım Seviyesi | Örnek Donanım | Önerilen STT | Önerilen MT (Çeviri) | Ort. Saf Çıkarım | Neden Bu Tercih? |
+Doğrudan **Intel Core i7-12700H + RTX 3050 Ti Laptop (4 GB VRAM)** üzerinde ölçülmüştür; diğer kademeler model kuantizasyon boyutlarına dayalı mimari referans tahminleridir:
+
+| Donanım Seviyesi | Durum / Örnek Donanım | Önerilen STT | Önerilen MT (Çeviri) | Tipik Post-VAD Çıkarım | Notlar |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **Giriş / Kısıtlı VRAM** | **RTX 3050 Ti (4GB)**, GTX 1650, RTX 2060 | SenseVoice / Paraformer (0 MB VRAM) | Meta NLLB 1.3B INT8 (3D Oyunlar) / MADLAD 3B INT8 (2D / Medya) | **~95–175 ms** | NLLB 1.3B: Katı 60 FPS 3D oyunculuk \| MADLAD 3B: Görsel Romanlar & Video için ideal |
-| **Orta Segment** | **RTX 3060 / 4060 (6–8GB)**, RTX 3070 | Whisper Turbo GPU, SenseVoice | Meta NLLB 3.3B INT8, MADLAD 3B | **~140 ms** | Zengin kelime dağarcığı |
-| **Yüksek Güç & İş İstasyonu** | **RTX 4080 / 4090 (16–24GB)**, RTX 3090 | Whisper Large-v3 (FP16), Paraformer | **Qwen 2.5 7B / 14B, MADLAD 3B / 7B, NLLB 3.3B** | **< 85 ms** | Üst düzey LLM kalitesinde canlı bağlamsal çeviri |
-| **Harici E. Kartsız / Laptop** | Intel Core i5/i7/i9, AMD Ryzen | SenseVoice ONNX (ONNX Runtime / AVX2) | Meta NLLB 600M / 1.3B (CPU INT8) | **~240 ms** | GPU olmadan her yerde çevrimdışı çalışma |
+| **Giriş / 4GB VRAM** | **✅ Test Edildi: RTX 3050 Ti (4GB)** *(GTX 1650, RTX 2060)* | SenseVoice / Paraformer (0 MB VRAM) | NLLB 1.3B INT8 (Hızlı) / MADLAD 3B INT8 (2D & Medya) | **~95–175 ms** | i7-12700H + 4GB Laptop GPU ölçümü |
+| **Orta Segment** | *Tahmini:* RTX 3060 / 4060 (6–8GB) | SenseVoice (CPU) / Whisper Turbo | NLLB 3.3B INT8, MADLAD 3B INT8 | *Tahm. ~120–160 ms* | Ağır 3D oyunlar için ek VRAM payı |
+| **İş İstasyonu** | *Tahmini:* RTX 4080 / 4090 (16–24GB) | Whisper Large-v3, Paraformer | Yerel Ollama LLM (`qwen2.5`), MADLAD 3B | *Tahm. < 100 ms* | Kayar pencereli yerel LLM bağlamı |
+| **Sadece CPU Laptop** | *Tahmini:* Modern x86-64 (AVX2) | SenseVoice ONNX (CPU INT8) | NLLB 600M / 1.3B (CPU INT8) | *Tahm. ~240–400 ms* | Harici GPU olmadan sistem RAM'inde çalışır |
 
 ---
 

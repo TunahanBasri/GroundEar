@@ -7,7 +7,7 @@
 ## 🌟 Öne Çıkan Özellikler
 
 - **🔒 %100 Çevrimdışı ve Sıfır Telemetri:** Hiçbir ses veya metin verisi internete ya da bulut sunucularına iletilmez. Tüm modeller doğrudan kendi bilgisayarınızda koşar.
-- **🛡️ Anti-Cheat Korumalı Donanım Ses Yakalama:** Oyun dosyalarına veya belleğe kanca (hook/inject) atmaz; Windows WASAPI Loopback ve Linux PipeWire üzerinden saf donanım sesini dinler. Easy Anti-Cheat, BattlEye, Riot Vanguard veya VAC korumalı oyunlarda %100 güvenlidir.
+- **🛡️ Oyun Sürecine Müdahalesiz Ses Yakalama:** Oyun dosyalarına veya belleğe kanca (hook/inject) atmaz; Windows WASAPI Loopback ve Linux PipeWire üzerinden işletim sistemi ses çıkışını dinler (bireysel oyun ve üçüncü taraf anti-cheat uyumluluğu garanti edilmez).
 - **⚡ Asimetrik Donanım Dağılımı (4GB VRAM Dostu):** Konuşma tanıma (STT) CPU üzerinde **0 MB VRAM** ile çalışırken, Nöral Çeviri (MT) GPU üzerinde çalışır. RTX 3050 Ti gibi giriş seviyesi GPU'larda oyun oynarken 60 FPS kaybı yaşatmaz.
 - **👁️ Tıklama Geçirgenliği (Click-Through) HUD:** Şeffaf altyazı penceresi oyununuzun üzerine biner; fare tıklamaları pencereye takılmadan arkadaki oyuna veya videoya geçer.
 - **♿ WCAG 2.2 / EAA 2025 Erişilebilirlik:** Ekran okuyucu uyumluluğu, yüksek kontrastlı klavye gezintisi ve sesli durum bildirimleri içerir.

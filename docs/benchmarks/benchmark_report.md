@@ -78,7 +78,7 @@ Depending on hardware capacity and content pacing, GroundEar provides three pre-
 - **MT:** Meta NLLB-200 1.3B (CUDA INT8)
 - **Pure Post-VAD Inference Latency:** **~95 ms** (SenseVoice ~35ms + NLLB ~60ms + UI Compositor ~4ms)
 - **VAD Endpointing Window:** `0.40s` (400 ms silence threshold for rapid response)
-- **Total VRAM Consumption:** **~1.5 GB** (62% of 4GB VRAM free for 60 FPS gaming)
+- **Total VRAM Consumption:** **~1.5 GB** (leaves remaining VRAM on 4 GB cards available for OS compositing and lighter 3D titles / media)
 
 ### 📖 Profile 2: Literary & Cinematic (Recommended for JRPG, Story Games & Anime)
 - **STT:** Alibaba Paraformer / SenseVoice (CPU Native)
@@ -110,7 +110,7 @@ If you find GroundEar helpful, we want to continuously expand support for more l
 
 ## 6. Conclusion
 
-By decoupling speech recognition to CPU cores and dedicating lightweight INT8 tensor pipelines to GPU translation, **GroundEar achieves sub-150ms end-to-end live translation on standard consumer laptops with 4 GB VRAM**. This enables flawless 60 FPS gameplay, zero cloud latency, and 100% offline data privacy.
+By decoupling speech recognition to CPU cores and dedicating lightweight INT8 tensor pipelines to GPU translation, **GroundEar achieves ~95–175 ms post-VAD inference latency on our RTX 3050 Ti (4 GB VRAM) + i7-12700H test laptop**, offering a practical local alternative without recurring cloud API costs or audio uploads.
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **🌐 Languages:** **🇬🇧 English Guide** · [🇹🇷 Türkçe Kılavuz](LINUX_TR.md)
 >
-> **100% Offline · Edge-Native AI · Zero-Cloud · Anti-Cheat Safe**  
+> **100% Offline Inference · Edge-Native AI · Zero-Cloud · No Game-Process Injection**  
 > Tested Distributions: **Arch Linux / CachyOS**, **Ubuntu 22.04+**, **Fedora**, **Debian**
 
 ---
