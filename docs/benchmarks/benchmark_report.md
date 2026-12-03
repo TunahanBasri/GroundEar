@@ -11,7 +11,7 @@ All benchmarks were evaluated under an active gaming session profile to measure 
 - **Host Machine:** Laptop Workstation
 - **GPU:** NVIDIA GeForce RTX 3050 Ti Laptop GPU (**Strict 4 GB VRAM Cap**)
 - **CPU:** Intel Core i7-12700H (14 Cores / 20 Threads, 4 P-Cores allocated to CPU inference)
-- **RAM:** 32 GB DDR5-4800 MHz
+- **RAM:** 16 GB DDR4-3200 MHz
 - **Audio Capture Driver:** Windows WASAPI Loopback (< 4 ms latency, 16 kHz bit-perfect resampled stream)
 - **Inference Engines:** ONNX Runtime (CPU MKL / OpenVINO), CTranslate2 INT8 (CUDA 12.x)
 
